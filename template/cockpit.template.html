@@ -14184,6 +14184,8 @@ function aplicarVisaoPorPapel() {
       if (saudacao) saudacao.textContent = `Bem-vindo(a), ${(sessaoAtual.nome || '').split(' ')[0] || ''}!`;
       activateTab('viewOnboarding');
       viewsDesenhadas.add('viewOnboarding');
+      /* trilha de entrada: para quem entra a partir de janeiro de 2027, ela ocupa as boas-vindas */
+      if (typeof TE !== 'undefined' && TE.valeParaNovato()) TE.novatoNaTela();
     } else {
       // ETAPA 2: home fixa do executivo é "Hoje" — nunca o Cockpit coletivo, nunca dependendo
       // do dia da semana (a regra de segunda-feira do Resumo é exclusiva do gestor).
@@ -68904,5 +68906,593 @@ if (typeof window !== 'undefined' && window.__gv2PreEmail && GV2.preler && !GV2.
 
 GV2.instalar();
 </script><!-- /gv2-js -->
+<!-- te:inicio -->
+<style id="te-css">
+/* TRILHA DE ENTRADA (28/11/26). Tokens proprios: a trilha aparece dentro do cockpit do gestor
+   (aba de teste) e na tela do novato, que tem outra moldura. Nada aqui depende da moldura. */
+.te{--te-bg:#F6F4EF;--te-card:#FFFFFF;--te-sub:#F1EEE7;--te-ink:#111418;--te-ink2:#414852;--te-mute:#5B6370;
+  --te-line:#DDD8CE;--te-red:#E51A31;--te-red-ink:#C3152A;--te-red-bg:#FDE8EA;--te-ok:#15803D;--te-ok-bg:#DCFCE7;--te-ok-line:#BBF7D0;
+  --te-av:#B45309;--te-av-bg:#FEF3C7;--te-palco:#111418;--te-palco-ink:#F4F5F7;--te-palco-mute:#AEB4BE;
+  font-family:inherit;color:var(--te-ink);max-width:880px;margin:0 auto;padding:8px 20px 56px;box-sizing:border-box;}
+:root[data-tema="escuro"] .te{--te-bg:#121417;--te-card:#1F2228;--te-sub:#262A31;--te-ink:#F4F5F7;--te-ink2:#C9CDD3;--te-mute:#AEB4BE;
+  --te-line:#2E333B;--te-red:#E51A31;--te-red-ink:#FF6B7C;--te-red-bg:#3A1218;--te-ok:#4ADE80;--te-ok-bg:#0F2E1B;--te-ok-line:#1E4D31;
+  --te-av:#F5B731;--te-av-bg:#3A2A06;--te-palco:#0B0C0E;--te-palco-ink:#F4F5F7;--te-palco-mute:#AEB4BE;}
+.te *{box-sizing:border-box;}
+.te button{font-family:inherit;cursor:pointer;}
+.te h1,.te h2,.te h3{font-family:Poppins,system-ui,-apple-system,sans-serif;margin:0;color:var(--te-ink);}
+.te-pagina{padding-top:28px;}
+
+/* faixa do modo de teste (so o gestor ve) */
+.te-teste{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--te-av-bg);color:var(--te-ink);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-size:13px;line-height:1.45;}
+.te-teste b{font-weight:700;}
+.te-teste span{flex:1;min-width:220px;}
+.te-link{background:none;border:0;padding:6px 2px;font-size:13px;font-weight:600;color:var(--te-red-ink);text-decoration:underline;text-underline-offset:3px;min-height:32px;}
+
+/* abertura */
+.te-heroi{background:var(--te-palco);color:var(--te-palco-ink);border-radius:20px;padding:28px 28px 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;}
+.te-heroi small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--te-palco-mute);margin-bottom:8px;}
+.te-heroi h1{color:var(--te-palco-ink);font-size:28px;font-weight:800;line-height:1.2;}
+.te-heroi p{margin:10px 0 0;font-size:15px;line-height:1.55;color:var(--te-palco-mute);max-width:52ch;}
+.te-anel{position:relative;width:104px;height:104px;flex:none;}
+.te-anel svg{width:104px;height:104px;transform:rotate(-90deg);}
+.te-anel circle{fill:none;stroke-width:9;}
+.te-anel .tr{stroke:rgba(255,255,255,.14);}
+.te-anel .pg{stroke:var(--te-red);stroke-linecap:round;transition:stroke-dashoffset .6s ease;}
+.te-anel div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;}
+.te-anel b{font:800 24px Poppins,system-ui,sans-serif;color:var(--te-palco-ink);}
+.te-anel span{font-size:11px;color:var(--te-palco-mute);margin-top:2px;}
+.te-heroi-pe{grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px;}
+.te-cta{display:inline-flex;align-items:center;gap:10px;background:var(--te-red);color:#FFFFFF;border:0;border-radius:999px;padding:0 24px;min-height:48px;font-size:15px;font-weight:700;}
+.te-cta:hover{filter:brightness(1.06);}
+.te-cta:disabled{background:var(--te-sub);color:var(--te-mute);cursor:not-allowed;filter:none;}
+.te-cta svg,.te-sec svg{width:16px;height:16px;flex:none;}
+.te-pts{font-size:13px;color:var(--te-palco-mute);}
+.te-pts b{color:var(--te-palco-ink);font-weight:700;}
+
+/* fases e etapas */
+.te-fase{margin-top:28px;}
+.te-fase-cab{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.te-fase-cab h2{font-size:18px;font-weight:700;}
+.te-fase-cab span{font-size:13px;color:var(--te-mute);}
+.te-selo{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;background:var(--te-sub);color:var(--te-mute);}
+.te-selo.is-on{background:var(--te-ok-bg);color:var(--te-ok);}
+.te-selo svg{width:13px;height:13px;}
+.te-lista{background:var(--te-card);border:1px solid var(--te-line);border-radius:16px;overflow:hidden;}
+.te-et{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--te-line);padding:14px 18px;color:var(--te-ink);min-height:68px;}
+.te-et:first-child{border-top:0;}
+.te-et:not(:disabled):hover{background:var(--te-sub);}
+.te-et:disabled{cursor:default;}
+.te-et i{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 15px Poppins,system-ui,sans-serif;font-style:normal;background:var(--te-sub);color:var(--te-mute);}
+.te-et i svg{width:18px;height:18px;}
+.te-et.is-feita i{background:var(--te-ok-bg);color:var(--te-ok);}
+.te-et.is-vez i{background:var(--te-red);color:#FFFFFF;}
+.te-et b{display:block;font-size:15px;font-weight:600;line-height:1.3;}
+.te-et small{display:block;font-size:13px;color:var(--te-mute);margin-top:2px;line-height:1.4;}
+.te-et.is-fechada b{color:var(--te-mute);}
+.te-et em{font-style:normal;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;background:var(--te-sub);color:var(--te-mute);}
+.te-et.is-feita em{background:var(--te-ok-bg);color:var(--te-ok);}
+.te-et.is-vez em{background:var(--te-red-bg);color:var(--te-red-ink);}
+
+/* dentro de uma etapa */
+.te-topo{display:flex;align-items:center;gap:14px;margin-bottom:18px;}
+.te-volta{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--te-line);background:var(--te-card);color:var(--te-ink);flex:none;}
+.te-volta svg{width:18px;height:18px;}
+.te-topo-tx{flex:1;min-width:0;}
+.te-topo-tx small{display:block;font-size:12px;color:var(--te-mute);}
+.te-topo-tx b{display:block;font:700 16px Poppins,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.te-barra{display:grid;gap:4px;margin-bottom:22px;}
+.te-barra i{height:5px;border-radius:3px;background:var(--te-line);}
+.te-barra i.ok{background:var(--te-red);}
+.te-cena{background:var(--te-card);border:1px solid var(--te-line);border-radius:20px;padding:28px;}
+.te-rot{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--te-red-ink);margin-bottom:10px;}
+.te-cena h2{font-size:24px;font-weight:700;line-height:1.25;}
+.te-cena p{font-size:16px;line-height:1.6;color:var(--te-ink2);margin:12px 0 0;max-width:62ch;}
+.te-cena ul{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:10px;}
+.te-cena li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;font-size:15px;line-height:1.5;color:var(--te-ink2);background:var(--te-sub);border-radius:12px;padding:12px 14px;}
+.te-cena li b{color:var(--te-ink);font-weight:700;}
+.te-cena li span.n{font:800 15px Poppins,system-ui,sans-serif;color:var(--te-red-ink);min-width:22px;}
+.te-frase{font:600 20px/1.4 Poppins,system-ui,sans-serif;color:var(--te-ink);border-left:4px solid var(--te-red);padding-left:16px;margin:16px 0 0;}
+.te-pe{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:24px;}
+.te-sec{display:inline-flex;align-items:center;gap:8px;background:none;border:1px solid var(--te-line);color:var(--te-ink);border-radius:999px;padding:0 20px;min-height:48px;font-size:15px;font-weight:600;}
+.te-dica{font-size:13px;color:var(--te-mute);}
+
+/* video */
+.te-video{background:#000000;border-radius:14px;overflow:hidden;margin-top:16px;aspect-ratio:16/9;display:flex;}
+.te-video video,.te-video iframe{width:100%;height:100%;border:0;display:block;background:#000000;}
+.te-breve{background:var(--te-sub);border:1px dashed var(--te-line);border-radius:14px;padding:22px;margin-top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;}
+.te-breve i{width:52px;height:52px;border-radius:50%;background:var(--te-card);display:flex;align-items:center;justify-content:center;color:var(--te-mute);}
+.te-breve i svg{width:22px;height:22px;}
+.te-breve b{display:block;font-size:15px;font-weight:700;}
+.te-breve span{display:block;font-size:14px;line-height:1.5;color:var(--te-mute);margin-top:2px;}
+
+/* pergunta */
+.te-ops{display:grid;gap:10px;margin-top:18px;}
+.te-op{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--te-card);border:1.5px solid var(--te-line);border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.45;color:var(--te-ink);min-height:56px;}
+.te-op:not(:disabled):hover{border-color:var(--te-ink2);}
+.te-op i{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--te-line);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:700;color:var(--te-mute);}
+.te-op i svg{width:14px;height:14px;}
+.te-op.is-certa{border-color:var(--te-ok);background:var(--te-ok-bg);}
+.te-op.is-certa i{background:var(--te-ok);border-color:var(--te-ok);color:#FFFFFF;}
+.te-op.is-errada{border-color:var(--te-red);background:var(--te-red-bg);}
+.te-op.is-errada i{background:var(--te-red);border-color:var(--te-red);color:#FFFFFF;}
+.te-op:disabled{cursor:default;}
+.te-volta-tx{margin-top:16px;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.5;}
+.te-volta-tx.is-ok{background:var(--te-ok-bg);color:var(--te-ink);}
+.te-volta-tx.is-nao{background:var(--te-red-bg);color:var(--te-ink);}
+.te-volta-tx b{font-weight:700;}
+
+/* por em ordem */
+.te-ord{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;}
+.te-ord h3{font-size:13px;font-weight:600;color:var(--te-mute);margin-bottom:8px;font-family:inherit;}
+.te-ord-col{display:grid;gap:8px;align-content:start;}
+.te-ficha{display:flex;align-items:center;gap:10px;text-align:left;background:var(--te-card);border:1.5px solid var(--te-line);border-radius:12px;padding:0 14px;min-height:48px;font-size:15px;font-weight:600;color:var(--te-ink);}
+.te-ficha:hover{border-color:var(--te-ink2);}
+.te-ficha.is-nao{border-color:var(--te-red);background:var(--te-red-bg);animation:te-treme .3s;}
+.te-posto{display:flex;align-items:center;gap:10px;border-radius:12px;padding:0 14px;min-height:48px;font-size:15px;font-weight:600;background:var(--te-ok-bg);color:var(--te-ink);}
+.te-posto span,.te-vago span{font:800 13px Poppins,system-ui,sans-serif;color:var(--te-ok);min-width:18px;}
+.te-vago{display:flex;align-items:center;gap:10px;border-radius:12px;padding:0 14px;min-height:48px;font-size:14px;border:1.5px dashed var(--te-line);color:var(--te-mute);}
+.te-vago span{color:var(--te-mute);}
+@keyframes te-treme{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+
+/* simulador do funil inverso */
+.te-seg{display:inline-grid;grid-auto-flow:column;gap:4px;background:var(--te-sub);border-radius:999px;padding:4px;margin-top:16px;}
+.te-seg button{border:0;background:none;border-radius:999px;min-width:64px;min-height:44px;padding:0 14px;font:700 16px Poppins,system-ui,sans-serif;color:var(--te-mute);}
+.te-seg button.is-on{background:var(--te-red);color:#FFFFFF;}
+.te-funil{display:grid;gap:10px;margin-top:18px;}
+.te-funil div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;border-radius:14px;padding:14px 18px;background:var(--te-sub);margin:0 auto;width:100%;}
+.te-funil div:nth-child(2){width:86%;}
+.te-funil div:nth-child(3){width:72%;}
+.te-funil div:nth-child(4){width:58%;background:var(--te-palco);}
+.te-funil b{font:800 28px Poppins,system-ui,sans-serif;color:var(--te-ink);grid-column:2;grid-row:1 / span 2;text-align:right;white-space:nowrap;}
+.te-funil strong{font-size:15px;font-weight:700;color:var(--te-ink);grid-column:1;grid-row:1;}
+.te-funil small{font-size:13px;color:var(--te-mute);line-height:1.4;grid-column:1;grid-row:2;}
+.te-funil div:nth-child(4) b,.te-funil div:nth-child(4) strong{color:var(--te-palco-ink);}
+.te-funil div:nth-child(4) small{color:var(--te-palco-mute);}
+
+/* fim da etapa */
+.te-fim{text-align:center;padding:36px 28px;}
+.te-fim .te-medalha{width:84px;height:84px;border-radius:50%;background:var(--te-ok-bg);color:var(--te-ok);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+.te-fim .te-medalha svg{width:38px;height:38px;}
+.te-fim p{margin-left:auto;margin-right:auto;}
+.te-placar{display:flex;justify-content:center;gap:28px;flex-wrap:wrap;margin-top:20px;}
+.te-placar div b{display:block;font:800 26px Poppins,system-ui,sans-serif;}
+.te-placar div span{font-size:13px;color:var(--te-mute);}
+.te-fim .te-pe{justify-content:center;}
+
+@media (max-width:640px){
+  .te{padding:4px 14px 40px;}
+  .te-heroi{grid-template-columns:minmax(0,1fr);padding:22px 20px;border-radius:16px;}
+  .te-heroi h1{font-size:23px;}
+  .te-anel{order:-1;width:84px;height:84px;}
+  .te-anel svg{width:84px;height:84px;}
+  .te-anel b{font-size:20px;}
+  .te-cta,.te-sec{width:100%;justify-content:center;}
+  .te-et{grid-template-columns:36px minmax(0,1fr);padding:12px 14px;}
+  .te-et i{width:36px;height:36px;}
+  .te-et em{grid-column:2;justify-self:start;}
+  .te-cena{padding:20px 18px;border-radius:16px;}
+  .te-cena h2{font-size:20px;}
+  .te-frase{font-size:17px;}
+  .te-ord{grid-template-columns:minmax(0,1fr);}
+  .te-ord > div:last-child{order:-1;}
+  .te-vago:not(.is-vez){display:none;}
+  .te-posto,.te-vago{min-height:40px;}
+  .te-funil div,.te-funil div:nth-child(2),.te-funil div:nth-child(3),.te-funil div:nth-child(4){width:100%;}
+  .te-seg{display:grid;width:100%;}
+  .te-seg button{min-width:0;}
+  .te-breve{grid-template-columns:minmax(0,1fr);}
+}
+</style>
+<script id="te-js">
+/* ══ TRILHA DE ENTRADA DO NOVATO (28/11/26) ═══════════════════════════════════════════════
+   Pedido do Julyan: "uma trilha para os novatos nesse cockpit, tudo que eles precisam saber
+   sobre o field sales, takeat, algo gamificado... o playbook tem muito conteudo escrito".
+   Vale so para quem entra a partir de janeiro de 2027 (TE.liberadaEm). Ate la, o gestor ve a
+   trilha numa aba de teste do proprio cockpit; o progresso do teste fica so no navegador.
+
+   Fatia 1: o mapa da trilha inteira e o Dia 1 jogavel. Semana 1, Mes 1 e os marcos aparecem
+   fechados ("em construcao"). O progresso ainda NAO vai para o banco: mora no localStorage, e a
+   tabela entra numa fatia seguinte, com o ok do Julyan.
+
+   De onde sai cada fato: etapas do funil = pagina Pipeline do playbook; 4 pilares = pagina
+   Ecossistema; funil inverso = Metas e Cadencia (8 clientes, 20 demos, 120 visitas, 6 por dia,
+   40 por cento, ticket de 375). As perguntas sobre os videos usam so o que esta escrito na tela
+   dos dois filmes e nao muda quando os numeros do mes forem regravados. */
+const TE = window.TE = {};
+TE.liberadaEm = '2027-01-01';
+/* enderecos dos videos. Vazio = a etapa mostra "video em gravacao" e segue pelos cartoes. */
+TE.videos = { tour: '', filme: '', takeat: '', field: '' };
+TE.estado = { tela: 'mapa', etapa: null, passo: 0, modo: 'novato', erro: {}, feito: {}, visto: {}, ord: [], ordErro: -1, meta: 0, pulos: 0 };
+
+TE.e = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+TE.ic = {
+  seta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  volta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  nao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  cadeado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3zM15 10.5l6-3v9l-6-3"/></svg>',
+  trofeu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4a4 4 0 004 4M16 6h4a4 4 0 01-4 4M12 13v4M8 20h8"/></svg>'
+};
+
+/* ── o conteudo ─────────────────────────────────────────────────────────────────────── */
+TE.pilares = ['Aumentar vendas', 'Reduzir custos', 'Melhorar a experiência do cliente', 'Aumentar o tempo livre'];
+TE.funilEtapas = ['Prospecção', 'Visita', 'Conversa com Decisor', 'Demo/Proposta', 'Negociação', 'Ag. Pagamento', 'Ganho', 'Enviado Onboarding'];
+/* a ordem em que as fichas aparecem embaralhadas (fixa, para o teste ser o mesmo para todos) */
+TE.funilMistura = [3, 6, 0, 5, 2, 7, 1, 4];
+
+TE.fases = [
+  { id: 'd1', nome: 'Dia 1', sub: 'Entender onde você chegou', selo: 'Primeiro dia', etapas: ['boasvindas', 'takeat', 'field', 'funil', 'inverso'] },
+  { id: 's1', nome: 'Semana 1', sub: 'O app, o Cockpit e a rua', selo: 'Primeira semana', etapas: ['app', 'cockpit', 'rotina', 'porta', 'objecoes'] },
+  { id: 'm1', nome: 'Mês 1', sub: 'Da demo ao cliente', selo: 'Primeiro mês', etapas: ['demo', 'followup', 'rampagem'] },
+  { id: 'd60', nome: 'Até o dia 60', sub: 'Os marcos que o próprio app confere', selo: 'Rampa concluída', etapas: ['marcos'] }
+];
+
+TE.etapas = {
+  boasvindas: { n: 1, titulo: 'Bem-vindo ao Field', meta: '2 vídeos · 3 perguntas · 8 min', pronta: true, passos: [
+    { t: 'cartao', rot: 'Comece por aqui', h: 'Você entrou no time que vende de porta em porta.', p: 'Nos próximos minutos você assiste a dois filmes curtos: o primeiro mostra a ferramenta, o segundo conta a história do time. Depois de cada um, uma pergunta rápida.', frase: 'Etapas curtas. Um vídeo, uma prática, e você avança.' },
+    { t: 'video', v: 'tour', rot: 'Vídeo 1 de 2 · 1 min 37', h: 'O Cockpit em um minuto e meio', p: 'Repare em três coisas: o mapa, o botão Cheguei e os três toques do registro.', filmado: true, breve: 'O tour da ferramenta já está filmado. Ele toca aqui assim que for publicado num endereço de vídeo.' },
+    { t: 'pergunta', q: 'Você chegou na porta do restaurante. O que você toca no app?', ops: ['Cheguei', 'Registrar venda', 'Nova rota', 'Nada: a visita se registra sozinha'], certa: 0, porque: 'O Cheguei faz o check-in: o GPS confere que você está na porta e a visita passa a existir para o placar.' },
+    { t: 'video', v: 'filme', rot: 'Vídeo 2 de 2 · 4 min', h: 'Cockpit, o filme', p: 'A história do Field Sales em 2026: como era sem ferramenta e o que mudou.', filmado: true, breve: 'O filme do Cockpit já está filmado. Ele toca aqui assim que for publicado num endereço de vídeo.' },
+    { t: 'pergunta', q: 'O filme repete uma regra sobre a visita. Qual?', ops: ['Sem prova, não conta', 'Visita boa é visita longa', 'Só conta a visita que vira venda', 'A visita conta se você avisar o gestor'], certa: 0, porque: 'Visita sem check-in não existe para a conta: não entra no placar, não pontua no bônus e não mostra o seu esforço.' },
+    { t: 'pergunta', q: 'Na porta, você toca em "Falei com quem decide" e depois em "Apresentei agora". O que o app faz sozinho?', ops: ['Escreve a nota no HubSpot, leva o negócio para Demo e soma os pontos da semana', 'Manda uma proposta por e-mail para o dono', 'Gera a cobrança do cliente', 'Nada: você ainda precisa abrir o HubSpot e preencher'], certa: 0, porque: 'Três toques e o app escreve o resto: nota da visita, etapa do negócio, ficha no Cockpit do gestor e os pontos da semana.' }
+  ] },
+  takeat: { n: 2, titulo: 'A Takeat', meta: 'vídeo · 4 situações · 6 min', pronta: true, passos: [
+    { t: 'video', v: 'takeat', rot: 'Vídeo · 2 min', h: 'A história da Takeat', p: 'De onde a empresa veio, o que ela resolve e para onde está indo.', breve: 'A história da Takeat, contada por quem a construiu. Este vídeo ainda vai ser gravado.' },
+    { t: 'cartao', rot: 'O que a gente vende', h: 'Tudo do restaurante no mesmo lugar.', p: 'A Takeat integra atendimento, PDV, canais digitais, cozinha, delivery, CRM e gestão. Em campo, o seu papel é traduzir isso em efeito prático para o restaurante.', frase: 'Você não vende um PDV nem um cardápio digital. Você vende o fato de que todas as dores do restaurante se resolvem no mesmo lugar.' },
+    { t: 'cartao', rot: 'A moldura de toda venda', h: 'Os 4 pilares', p: 'Toda solução da Takeat serve a pelo menos um destes pilares. A sua habilidade é descobrir qual deles dói mais naquele restaurante e conduzir a conversa por ali.', lista: [
+      ['1', 'Aumentar vendas', 'upsell automático, giro de mesa mais rápido, cliente que volta'],
+      ['2', 'Reduzir custos', 'CMV controlado, menos gente em função repetitiva'],
+      ['3', 'Melhorar a experiência do cliente', 'autoatendimento, pagamento rápido, cardápio bonito'],
+      ['4', 'Aumentar o tempo livre', 'automação do que hoje consome a hora do dono']
+    ] },
+    { t: 'pergunta', rot: 'Qual pilar dói? · 1 de 4', q: '"Meu domingo inteiro vai embora fechando planilha e conferindo caixa."', pilar: true, certa: 3, porque: 'É o tempo do dono que está sendo consumido. A conversa começa pela automação da gestão.' },
+    { t: 'pergunta', rot: 'Qual pilar dói? · 2 de 4', q: 'O cliente da mesa do canto olha para os lados tentando pedir uma bebida. Tem fila no caixa para pagar.', pilar: true, certa: 2, porque: 'Quem está sofrendo é o cliente dele. Autoatendimento e pagamento rápido resolvem.' },
+    { t: 'pergunta', rot: 'Qual pilar dói? · 3 de 4', q: '"Eu vendo bastante, mas não sei quanto custa cada prato. No fim do mês não sobra."', pilar: true, certa: 1, porque: 'Vende e não sobra: é custo sem controle. A conversa começa pelo CMV.' },
+    { t: 'pergunta', rot: 'Qual pilar dói? · 4 de 4', q: '"Ninguém aqui oferece sobremesa nem adicional. E o cliente vem uma vez e some."', pilar: true, certa: 0, porque: 'Ticket parado e cliente que não volta: é venda. Upsell automático e recorrência.' }
+  ] },
+  field: { n: 3, titulo: 'O que é Field Sales', meta: 'vídeo · 2 perguntas · 5 min', pronta: true, passos: [
+    { t: 'video', v: 'field', rot: 'Vídeo · 1 min', h: 'Um dia de Field', p: 'O líder da sua praça mostra como é o dia de quem vende na rua.', breve: 'Um dia de Field, contado pelo líder da praça. Este vídeo ainda vai ser gravado.' },
+    { t: 'cartao', rot: 'O canal', h: 'Gente na rua. Restaurante por restaurante.', p: 'Field Sales é a venda presencial da Takeat. Você tem uma praça, sai de casa com a rota do dia montada e faz a demonstração ali, na mesa do dono.', frase: 'O amador acorda para ver o que a rua vai dar. O executivo sai de casa sabendo qual praça vai dominar hoje.' },
+    { t: 'cartao', rot: 'Quem está com você', h: 'Você não aprende sozinho.', p: 'A rampa tem dono e tem companhia.', lista: [
+      ['', 'Líder da praça', 'toca a daily, acompanha a sua rampa e tira a dúvida do dia'],
+      ['', 'Padrinho', 'um executivo experiente da sua praça, que vai com você nas primeiras visitas'],
+      ['', 'Gestor de Field Sales', 'define praça, meta e território, e decide os marcos da rampa']
+    ] },
+    { t: 'pergunta', q: 'Você conversou dez minutos com o garçom, que adorou a ideia. Você falou com o decisor?', ops: ['Não. Decisor é o dono ou o gerente com poder de compra', 'Sim. Ele trabalha lá e vai contar para o dono', 'Sim, se ele pediu o seu contato', 'Depende do tamanho do restaurante'], certa: 0, porque: 'A conversa que move o negócio é com quem decide. Com o garçom você descobre o nome do dono e a melhor hora de voltar.' },
+    { t: 'pergunta', q: 'O que nasce primeiro numa boa venda de rua?', ops: ['A dor real que você enxerga na operação', 'O slide bonito do tablet', 'O desconto', 'A lista de todos os módulos'], certa: 0, porque: 'Trinta segundos lendo o salão antes do bom-dia: garçom correndo com papel, fila no caixa, cliente sem ser atendido. A venda nasce dali.' }
+  ] },
+  funil: { n: 4, titulo: 'O funil do Field', meta: 'pôr em ordem · 2 perguntas · 6 min', pronta: true, passos: [
+    { t: 'cartao', rot: 'O caminho do negócio', h: 'Oito etapas, da porta ao cliente.', p: 'Todo restaurante que você trabalha é um negócio no HubSpot, e ele anda por uma esteira de oito etapas. Etapa não se pula: negócio na etapa errada é funil que mente para você e para o gestor.', frase: 'Na maior parte do tempo, quem move o negócio é o app: você registra a visita e ele muda a etapa.' },
+    { t: 'ordenar', rot: 'Sua vez', h: 'Ponha as oito etapas em ordem', p: 'Toque nas etapas na ordem em que o negócio anda, da primeira à última.' },
+    { t: 'pergunta', q: 'O dono disse "vou pensar, me liga semana que vem". Você pode mover o negócio para Ag. Pagamento?', ops: ['Não. Essa etapa gera a cobrança de verdade: só com o "de acordo" real do dono', 'Sim, para reservar a venda no mês', 'Sim, e se ele desistir é só voltar', 'Sim, desde que avise o gestor'], certa: 0, porque: 'Entrar em Ag. Pagamento dispara a cobrança do cliente na hora. Mover por engano gera cobrança errada.' },
+    { t: 'pergunta', q: 'Você fez a visita, mas só o gerente de salão estava e ele não decide compra. Para onde vai o negócio?', ops: ['Fica em Visita, com a volta marcada para falar com o dono', 'Vai para Conversa com Decisor', 'Vai para Demo/Proposta', 'Vai para Perdido'], certa: 0, porque: 'Só entra em Conversa com Decisor quando o decisor real foi confirmado. No app: "Quem decide não estava" e você marca a volta.' }
+  ] },
+  inverso: { n: 5, titulo: 'O funil inverso', meta: 'simulador · 2 perguntas · 6 min', pronta: true, passos: [
+    { t: 'cartao', rot: 'De onde vem o seu dia', h: 'Por que cobramos o processo, e não só a venda', p: 'A venda é o resultado: ela aparece semanas depois do trabalho que a gerou. A visita e a conversão aparecem hoje.', lista: [
+      ['1', 'A venda chega atrasada', 'se a gente só olhar a venda, descobre no dia 25 que o mês não fecha'],
+      ['2', 'A visita está na sua mão', 'você não decide se o dono assina; decide quantos restaurantes visita'],
+      ['3', 'O check-in é a sua prova', 'visita sem check-in não entra no placar nem no bônus'],
+      ['4', 'A conversão mostra onde ajudar', 'nem sempre a resposta é "visite mais"']
+    ] },
+    { t: 'simulador', rot: 'Faça a conta', h: 'Parta da meta e volte até o seu dia', p: 'O funil inverso começa pelo fim: "quero tantos clientes; quanto preciso fazer em cada etapa?" Escolha a meta do mês.' },
+    { t: 'pergunta', q: 'Na meta plena, de 8 clientes no mês, como fica o seu dia?', ops: ['6 visitas com check-in e 1 demo', '2 visitas bem feitas', '12 visitas e 4 demos', '8 visitas e nenhuma demo: a demo é do Inside'], certa: 0, porque: '120 visitas no mês dão 20 demos, e 2 em cada 5 demos fecham. Por dia: 6 visitas e 1 demo.' },
+    { t: 'pergunta', q: 'Na semana você fez 30 visitas com check-in e só 2 demos. A meta da semana era 5 demos. O que os números dizem?', ops: ['O volume está certo; o que precisa de ajuda é a abordagem, da visita até a demo', 'Você precisa visitar mais', 'Está tudo bem: 30 visitas era a meta', 'O problema está no fechamento'], certa: 0, porque: 'Quem visita muito e não gera demo precisa de abordagem. Medir cada etapa é o que evita a resposta única de "visite mais".' }
+  ] },
+  app: { n: 6, titulo: 'O app na rua', meta: 'vídeo · 3 tarefas de verdade', resumo: 'Primeiro check-in, primeira ficha, primeiro plano do dia: o app confere.' },
+  cockpit: { n: 7, titulo: 'O seu Cockpit', meta: 'tour guiado nas suas telas', resumo: 'Hoje, Minha conversão, Planejamento e Propostas.' },
+  rotina: { n: 8, titulo: 'A rotina: daily, placar e bônus', meta: 'vídeo · jogo dos pontos', resumo: 'Venda 100, demo 25, visita 3: quanto vale a sua semana.' },
+  porta: { n: 9, titulo: 'Porta a porta e o decisor', meta: 'vídeo · simulação de conversa', resumo: '"O dono não está." O que você responde?' },
+  objecoes: { n: 10, titulo: 'Objeções', meta: 'simulação · role-play com o líder', resumo: '"Já tenho sistema." "Está caro." "Vou pensar."' },
+  demo: { n: 11, titulo: 'Demo e proposta', meta: 'vídeo · primeira demo', resumo: 'A demo é ali, na hora. O app confere a sua primeira.' },
+  followup: { n: 12, titulo: 'Follow-up e próximo passo', meta: 'vídeo · 5 negócios com próximo passo', resumo: 'A volta marcada entra sozinha no plano do dia.' },
+  rampagem: { n: 13, titulo: 'A sua rampagem', meta: 'as metas mês a mês', resumo: 'O que se espera de você em cada mês e como se mede.' },
+  marcos: { n: 14, titulo: 'Marcos da rua', meta: 'conferidos pelo app', resumo: '6 visitas num dia, 30 na semana, primeira demo, primeira venda.' }
+};
+
+/* ── progresso (por enquanto no navegador) ──────────────────────────────────────────── */
+TE.chave = function () {
+  const u = (typeof sessaoAtual !== 'undefined' && sessaoAtual) || {};
+  return 'te.prog.' + (TE.estado.modo === 'teste' ? 'teste' : (u.ownerId || u.email || 'eu'));
+};
+TE.ler = function () {
+  try { const j = JSON.parse(localStorage.getItem(TE.chave()) || '{}'); return j && typeof j === 'object' && j.feitas ? j : { feitas: {} }; }
+  catch (e) { return { feitas: {} }; }
+};
+TE.gravar = function (p) { try { localStorage.setItem(TE.chave(), JSON.stringify(p)); } catch (e) { /* sem storage: vale só nesta visita */ } };
+TE.ordem = function () { return TE.fases.reduce(function (a, f) { return a.concat(f.etapas); }, []); };
+TE.aberta = function (id, prog) {
+  const et = TE.etapas[id];
+  if (!et || !et.pronta) return false;
+  const o = TE.ordem(), i = o.indexOf(id);
+  return i === 0 || !!prog.feitas[o[i - 1]];
+};
+TE.proxima = function (prog) { return TE.ordem().filter(function (id) { return TE.etapas[id].pronta && !prog.feitas[id]; })[0] || null; };
+TE.pontos = function (prog) { return Object.keys(prog.feitas).reduce(function (s, k) { return s + (prog.feitas[k].pts || 0); }, 0); };
+TE.maximo = function (id) {
+  return 50 + TE.etapas[id].passos.reduce(function (s, p) { return s + (p.t === 'pergunta' ? 10 : p.t === 'ordenar' ? 20 : 0); }, 0);
+};
+TE.primeiroNome = function () {
+  const u = (typeof sessaoAtual !== 'undefined' && sessaoAtual) || {};
+  return String(u.nome || '').split(' ')[0] || '';
+};
+TE.hojeISO = function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+/* a trilha vale para o novato que entra a partir de janeiro; antes disso so a previa de teste */
+TE.valeParaNovato = function () {
+  const u = (typeof sessaoAtual !== 'undefined' && sessaoAtual) || {};
+  if (u.role !== 'rep' || !u.aComecar) return false;
+  let previa = false;
+  try { previa = localStorage.getItem('te.previa') === '1'; } catch (e) { previa = false; }
+  return previa || TE.hojeISO() >= TE.liberadaEm;
+};
+
+/* ── telas ─────────────────────────────────────────────────────────────────────────── */
+TE.mapaHTML = function () {
+  const prog = TE.ler(), prox = TE.proxima(prog), dia1 = TE.fases[0].etapas;
+  const feitasD1 = dia1.filter(function (id) { return prog.feitas[id]; }).length;
+  const C = 2 * Math.PI * 42, frac = feitasD1 / dia1.length;
+  const nome = TE.primeiroNome();
+  const tudo = !prox;
+  const heroi = '<section class="te-heroi"><div><small>Trilha de entrada · Field Sales</small>'
+    + '<h1>' + TE.e(tudo ? 'Dia 1 concluído' + (nome ? ', ' + nome : '') + '.' : feitasD1 ? 'Bom te ver de volta' + (nome ? ', ' + nome : '') + '.' : 'Bem-vindo(a)' + (nome ? ', ' + nome : '') + '.') + '</h1>'
+    + '<p>' + TE.e(tudo ? 'Você já sabe onde chegou, o que a Takeat vende, como o negócio anda e de onde vem o seu dia. ' + TE.depoisDoDia1() : 'Tudo o que você precisa saber para sair para a rua, em etapas curtas: um vídeo, uma prática, e você avança.') + '</p></div>'
+    + '<div class="te-anel"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="42"/><circle class="pg" cx="50" cy="50" r="42" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - frac)).toFixed(1) + '"/></svg>'
+    + '<div><b>' + feitasD1 + '/' + dia1.length + '</b><span>Dia 1</span></div></div>'
+    + '<div class="te-heroi-pe">' + (prox ? '<button type="button" class="te-cta" data-te="abrir:' + prox + '">' + TE.e((feitasD1 ? 'Continuar: ' : 'Começar: ') + TE.etapas[prox].titulo) + TE.ic.seta + '</button>' : '')
+    + '<span class="te-pts"><b>' + TE.pontos(prog) + '</b> pontos na trilha</span></div></section>';
+  const fases = TE.fases.map(function (f) {
+    const n = f.etapas.filter(function (id) { return prog.feitas[id]; }).length, completa = n === f.etapas.length;
+    return '<section class="te-fase"><div class="te-fase-cab"><h2>' + TE.e(f.nome) + '</h2><span>' + TE.e(f.sub) + '</span>'
+      + '<span class="te-selo' + (completa ? ' is-on' : '') + '">' + TE.ic.trofeu + TE.e('Selo: ' + f.selo) + '</span></div><div class="te-lista">'
+      + f.etapas.map(function (id) {
+        const et = TE.etapas[id], feita = prog.feitas[id], vez = id === prox, aberta = TE.aberta(id, prog);
+        const cls = feita ? ' is-feita' : vez ? ' is-vez' : ' is-fechada';
+        const tag = feita ? feita.pts + ' pts' : vez ? 'Sua vez' : et.pronta ? 'Fechada' : 'Em construção';
+        return '<button type="button" class="te-et' + cls + '"' + (aberta ? ' data-te="abrir:' + id + '"' : ' disabled') + '>'
+          + '<i>' + (feita ? TE.ic.ok : vez ? et.n : et.pronta ? et.n : TE.ic.cadeado) + '</i>'
+          + '<span><b>' + TE.e(et.titulo) + '</b><small>' + TE.e(et.pronta ? et.meta : et.resumo) + '</small></span><em>' + TE.e(tag) + '</em></button>';
+      }).join('') + '</div></section>';
+  }).join('');
+  return heroi + fases;
+};
+
+TE.videoHTML = function (p) {
+  const url = TE.videoUrl(p.v);
+  if (!url) return '<div class="te-breve"><i>' + TE.ic.camera + '</i><span><b>' + (p.filmado ? 'Filme pronto, falta o endereço' : 'Vídeo em gravação') + '</b><span>' + TE.e(p.breve) + '</span></span></div>';
+  const yt = TE.youtubeId(url);
+  if (yt) return '<div class="te-video"><iframe src="https://www.youtube-nocookie.com/embed/' + TE.e(yt) + '?rel=0&modestbranding=1" title="' + TE.e(p.h) + '" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>';
+  return '<div class="te-video"><video controls playsinline preload="metadata" data-te-video="' + TE.e(p.v) + '" src="' + TE.e(url) + '"></video></div>';
+};
+TE.videoUrl = function (k) { return (window.teVideosLocais && window.teVideosLocais[k]) || TE.videos[k] || ''; };
+TE.youtubeId = function (url) {
+  const s = String(url);
+  let i = s.indexOf('youtu.be/');
+  if (i >= 0) return s.slice(i + 9).split(/[?&#/]/)[0];
+  i = s.indexOf('v=');
+  if (s.indexOf('youtube.com') >= 0 && i >= 0) return s.slice(i + 2).split(/[?&#/]/)[0];
+  return '';
+};
+/* o video conta como visto com 85 por cento assistido; link do YouTube nao avisa, entao libera */
+TE.videoVisto = function (p) {
+  const url = TE.videoUrl(p.v);
+  return !url || !!TE.youtubeId(url) || !!TE.estado.visto[p.v];
+};
+
+TE.simula = function (m) {
+  const demos = m * 2.5, visitas = demos * 6, dia = visitas / 20;
+  const porDia = dia === Math.floor(dia) ? String(dia) : Math.floor(dia) + ' a ' + Math.ceil(dia);
+  const demoDia = demos / 20 >= 1 ? '1 por dia' : demos / 5 === Math.floor(demos / 5) ? (demos / 5) + ' por semana' : Math.floor(demos / 5) + ' a ' + Math.ceil(demos / 5) + ' por semana';
+  return { clientes: m, demos: demos, visitas: visitas, porDia: porDia, demoDia: demoDia, mrr: m * 375 };
+};
+
+TE.passoHTML = function (et, p, i) {
+  const E = TE.estado, ch = E.etapa + ':' + i;
+  const pe = function (pode, dica) {
+    return '<div class="te-pe"><button type="button" class="te-cta" data-te="prox"' + (pode ? '' : ' disabled') + '>' + (i === et.passos.length - 1 ? 'Concluir etapa' : 'Continuar') + TE.ic.seta + '</button>'
+      + (dica ? '<span class="te-dica">' + TE.e(dica) + '</span>' : '') + '</div>';
+  };
+  const cab = '<span class="te-rot">' + TE.e(p.rot || 'Pergunta') + '</span>';
+  if (p.t === 'cartao') {
+    return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.h) + '</h2><p>' + TE.e(p.p) + '</p>'
+      + (p.lista ? '<ul>' + p.lista.map(function (l) { return '<li><span class="n">' + TE.e(l[0] || '•') + '</span><span><b>' + TE.e(l[1]) + '</b>: ' + TE.e(l[2]) + '</span></li>'; }).join('') + '</ul>' : '')
+      + (p.frase ? '<div class="te-frase">' + TE.e(p.frase) + '</div>' : '') + pe(true) + '</div>';
+  }
+  if (p.t === 'video') {
+    const visto = TE.videoVisto(p);
+    return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.h) + '</h2><p>' + TE.e(p.p) + '</p>' + TE.videoHTML(p)
+      + '<div class="te-pe"><button type="button" class="te-cta" data-te="prox" data-te-espera="' + TE.e(p.v) + '"' + (visto ? '' : ' disabled') + '>Continuar' + TE.ic.seta + '</button>'
+      + (visto ? '' : '<span class="te-dica" data-te-dica="' + TE.e(p.v) + '">Assista até o fim para continuar.</span>')
+      + (!visto && E.modo === 'teste' ? '<button type="button" class="te-link" data-te="pular">Pular o vídeo (só no teste)</button>' : '') + '</div></div>';
+  }
+  if (p.t === 'pergunta') {
+    const ops = p.pilar ? TE.pilares : p.ops, ordem = p.pilar ? [0, 1, 2, 3] : TE.ordemOps(ch, ops.length), feito = E.feito[ch], errou = E.erro[ch];
+    return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.q) + '</h2><div class="te-ops">'
+      + ordem.map(function (k, pos) {
+        const certa = feito && k === p.certa, errada = !feito && errou === k;
+        return '<button type="button" class="te-op' + (certa ? ' is-certa' : errada ? ' is-errada' : '') + '" data-te="resp:' + k + '"' + (feito ? ' disabled' : '') + '>'
+          + '<i>' + (certa ? TE.ic.ok : errada ? TE.ic.nao : 'ABCD'.charAt(pos)) + '</i><span>' + TE.e(ops[k]) + '</span></button>';
+      }).join('') + '</div>'
+      + (feito ? '<div class="te-volta-tx is-ok"><b>Isso.</b> ' + TE.e(p.porque) + '</div>' : errou != null ? '<div class="te-volta-tx is-nao"><b>Ainda não.</b> Tente outra resposta.</div>' : '')
+      + pe(!!feito) + '</div>';
+  }
+  if (p.t === 'ordenar') {
+    const postas = E.ord, total = TE.funilEtapas.length, fim = postas.length === total;
+    const banco = TE.funilMistura.filter(function (k) { return postas.indexOf(k) < 0; });
+    return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.h) + '</h2><p>' + TE.e(fim ? 'É essa a esteira: o negócio entra em Prospecção e sai em Enviado Onboarding.' : p.p) + '</p><div class="te-ord">'
+      + '<div><h3>' + (fim ? 'Tudo no lugar' : 'Toque na próxima etapa') + '</h3><div class="te-ord-col">' + banco.map(function (k) {
+        return '<button type="button" class="te-ficha' + (E.ordErro === k ? ' is-nao' : '') + '" data-te="ord:' + k + '">' + TE.e(TE.funilEtapas[k]) + '</button>';
+      }).join('') + '</div></div>'
+      + '<div><h3>A esteira</h3><div class="te-ord-col">' + TE.funilEtapas.map(function (nome, k) {
+        return k < postas.length ? '<div class="te-posto"><span>' + (k + 1) + '</span>' + TE.e(nome) + '</div>' : '<div class="te-vago' + (k === postas.length ? ' is-vez' : '') + '"><span>' + (k + 1) + '</span>' + (k === postas.length ? 'qual vem aqui?' : '') + '</div>';
+      }).join('') + '</div></div></div>' + pe(fim, fim ? '' : postas.length + ' de ' + total + ' no lugar') + '</div>';
+  }
+  if (p.t === 'simulador') {
+    const m = E.meta, S = m ? TE.simula(m) : null;
+    return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.h) + '</h2><p>' + TE.e(p.p) + '</p>'
+      + '<div class="te-seg" role="group" aria-label="Meta de clientes no mês">' + [2, 4, 6, 8].map(function (n) {
+        return '<button type="button" class="' + (m === n ? 'is-on' : '') + '" data-te="meta:' + n + '" aria-pressed="' + (m === n) + '">' + n + '</button>';
+      }).join('') + '</div>'
+      + (S ? '<div class="te-funil">'
+        + '<div><strong>Visitas com check-in no mês</strong><small>' + TE.e(S.porDia + ' por dia, em 20 dias úteis') + '</small><b>' + S.visitas + '</b></div>'
+        + '<div><strong>Demos no mês</strong><small>' + TE.e('1 demo a cada 6 visitas · ' + S.demoDia) + '</small><b>' + S.demos + '</b></div>'
+        + '<div><strong>Clientes no mês</strong><small>2 em cada 5 demos fecham</small><b>' + S.clientes + '</b></div>'
+        + '<div><strong>Mensalidades novas</strong><small>ticket médio de R$ 375</small><b>R$ ' + S.mrr.toLocaleString('pt-BR') + '</b></div></div>'
+        + '<p>' + TE.e(m === 8 ? 'Esta é a meta plena: 6 visitas e 1 demo por dia, 2 clientes por semana.' : 'Agora veja a meta plena: toque no 8.') + '</p>' : '')
+      + pe(m === 8, m === 8 ? '' : 'Monte o mês de 8 clientes para continuar.') + '</div>';
+  }
+  return '';
+};
+/* as respostas mudam de lugar de uma pergunta para outra, sempre do mesmo jeito para a mesma pergunta */
+TE.ordemOps = function (ch, n) {
+  let h = 7;
+  for (let i = 0; i < ch.length; i++) h = (h * 31 + ch.charCodeAt(i)) % 9973;
+  const idx = []; for (let i = 0; i < n; i++) idx.push(i);
+  const gira = h % n, vira = (Math.floor(h / n) % 2) === 1;
+  const r = idx.slice(gira).concat(idx.slice(0, gira));
+  return vira ? r.reverse() : r;
+};
+
+TE.etapaHTML = function () {
+  const E = TE.estado, et = TE.etapas[E.etapa];
+  const topo = '<div class="te-topo"><button type="button" class="te-volta" data-te="mapa" aria-label="Voltar para a trilha">' + TE.ic.volta + '</button>'
+    + '<div class="te-topo-tx"><small>Etapa ' + et.n + ' · ' + TE.e(TE.faseDe(E.etapa).nome) + '</small><b>' + TE.e(et.titulo) + '</b></div></div>';
+  if (E.tela === 'fim') {
+    const prog = TE.ler(), f = prog.feitas[E.etapa] || { pts: 0, acertos: 0, perguntas: 0 }, prox = TE.proxima(prog);
+    const fase = TE.faseDe(E.etapa), faseCompleta = fase.etapas.every(function (id) { return prog.feitas[id]; });
+    return topo + '<div class="te-cena te-fim"><div class="te-medalha">' + (faseCompleta ? TE.ic.trofeu : TE.ic.ok) + '</div>'
+      + '<h2>' + TE.e(faseCompleta ? 'Selo conquistado: ' + fase.selo : 'Etapa concluída') + '</h2>'
+      + '<p>' + TE.e(faseCompleta ? 'Você fechou o ' + fase.nome + '. ' + TE.depoisDoDia1() : et.titulo + ' está feita. A próxima já abriu.') + '</p>'
+      + '<div class="te-placar"><div><b>+' + f.pts + '</b><span>pontos</span></div>'
+      + (f.perguntas ? '<div><b>' + f.acertos + ' de ' + f.perguntas + '</b><span>de primeira</span></div>' : '')
+      + '<div><b>' + TE.pontos(prog) + '</b><span>na trilha</span></div></div>'
+      + '<div class="te-pe">' + (prox ? '<button type="button" class="te-cta" data-te="abrir:' + prox + '">' + TE.e('Próxima: ' + TE.etapas[prox].titulo) + TE.ic.seta + '</button>' : '')
+      + '<button type="button" class="te-sec" data-te="mapa">Ver a trilha</button></div></div>';
+  }
+  const n = et.passos.length;
+  const barra = '<div class="te-barra" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))" role="img" aria-label="' + TE.e('passo ' + (E.passo + 1) + ' de ' + n) + '">'
+    + et.passos.map(function (_, k) { return '<i class="' + (k <= E.passo ? 'ok' : '') + '"></i>'; }).join('') + '</div>';
+  return topo + barra + TE.passoHTML(et, et.passos[E.passo], E.passo);
+};
+/* enquanto a Semana 1 nao estiver pronta, a tela nao promete o que ainda nao abre */
+TE.depoisDoDia1 = function () {
+  return TE.etapas[TE.fases[1].etapas[0]].pronta ? 'A Semana 1 já abriu: o app, o Cockpit e a rua.' : 'A Semana 1 (o app, o Cockpit e a rua) ainda está em construção.';
+};
+TE.faseDe = function (id) { return TE.fases.filter(function (f) { return f.etapas.indexOf(id) >= 0; })[0]; };
+
+TE.html = function () {
+  const E = TE.estado;
+  const teste = E.modo === 'teste' ? '<div class="te-teste"><span><b>Modo de teste.</b> Você vê a trilha como o novato vai ver a partir de janeiro. O seu progresso fica só neste navegador e não conta para ninguém.</span>'
+    + '<button type="button" class="te-link" data-te="reiniciar">Recomeçar do zero</button></div>' : '';
+  return teste + (E.tela === 'mapa' ? TE.mapaHTML() : TE.etapaHTML());
+};
+TE.pintar = function () {
+  document.querySelectorAll('.te-raiz').forEach(function (r) { r.innerHTML = TE.html(); });
+  TE.depois();
+};
+/* liga o "assistiu ate o fim" de cada video que acabou de entrar na tela */
+TE.depois = function () {
+  document.querySelectorAll('.te-raiz video[data-te-video]').forEach(function (v) {
+    if (v._te) return;
+    v._te = true;
+    const k = v.getAttribute('data-te-video');
+    /* conta o tempo ASSISTIDO, nao a posicao: arrastar a barra ate o fim nao libera a etapa.
+       Um salto (ou o video correndo em segundo plano) nao soma; 85 por cento do filme libera. */
+    let visto = 0, antes = v.currentTime;
+    const confere = function () {
+      const passo = (v.currentTime - antes) / (v.playbackRate || 1);
+      antes = v.currentTime;
+      if (passo > 0 && passo < 1.5 && !v.paused) visto += passo * (v.playbackRate || 1);
+      if (v.duration && visto >= v.duration * 0.85 && !TE.estado.visto[k]) {
+        TE.estado.visto[k] = true;
+        const b = document.querySelector('.te-raiz [data-te-espera="' + k + '"]'); if (b) b.disabled = false;
+        document.querySelectorAll('.te-raiz [data-te-dica="' + k + '"], .te-raiz [data-te="pular"]').forEach(function (el) { el.remove(); });
+      }
+    };
+    v.addEventListener('timeupdate', confere);
+    v.addEventListener('seeking', function () { antes = v.currentTime; });
+    v.addEventListener('seeked', function () { antes = v.currentTime; });
+  });
+};
+
+TE.abrir = function (id) {
+  const E = TE.estado;
+  if (!TE.aberta(id, TE.ler())) return;
+  E.tela = 'etapa'; E.etapa = id; E.passo = 0; E.erro = {}; E.feito = {}; E.errou = {}; E.ord = []; E.ordErro = -1; E.ordErros = 0; E.meta = 0;
+};
+TE.concluir = function () {
+  const E = TE.estado, et = TE.etapas[E.etapa], prog = TE.ler();
+  let pts = 50, acertos = 0, perguntas = 0;
+  et.passos.forEach(function (p, i) {
+    if (p.t === 'pergunta') { perguntas++; if (!E.errou[E.etapa + ':' + i]) { acertos++; pts += 10; } }
+    if (p.t === 'ordenar') pts += E.ordErros ? 10 : 20;
+  });
+  /* refazer uma etapa nunca tira ponto: fica a melhor marca */
+  const antes = prog.feitas[E.etapa];
+  if (!antes || pts > antes.pts) prog.feitas[E.etapa] = { em: new Date().toISOString(), pts: pts, acertos: acertos, perguntas: perguntas };
+  TE.gravar(prog);
+  E.tela = 'fim';
+};
+TE.clique = function (ev) {
+  const el = ev.target.closest && ev.target.closest('[data-te]');
+  if (!el || el.disabled || !el.closest('.te-raiz')) return;
+  const E = TE.estado, a = el.getAttribute('data-te').split(':'), et = E.etapa ? TE.etapas[E.etapa] : null;
+  if (a[0] === 'abrir') TE.abrir(a[1]);
+  else if (a[0] === 'mapa') { E.tela = 'mapa'; E.etapa = null; }
+  else if (a[0] === 'reiniciar') { TE.gravar({ feitas: {} }); E.tela = 'mapa'; E.etapa = null; E.visto = {}; }
+  else if (a[0] === 'pular' && E.modo === 'teste') { E.visto[et.passos[E.passo].v] = true; }
+  else if (a[0] === 'prox') { if (E.passo < et.passos.length - 1) E.passo++; else TE.concluir(); }
+  else if (a[0] === 'resp') {
+    const ch = E.etapa + ':' + E.passo, k = Number(a[1]);
+    if (k === et.passos[E.passo].certa) { E.feito[ch] = true; delete E.erro[ch]; } else { E.erro[ch] = k; E.errou[ch] = true; }
+  }
+  else if (a[0] === 'ord') {
+    const k = Number(a[1]);
+    if (k === E.ord.length) { E.ord.push(k); E.ordErro = -1; } else { E.ordErro = k; E.ordErros = (E.ordErros || 0) + 1; }
+  }
+  else if (a[0] === 'meta') E.meta = Number(a[1]);
+  else return;
+  TE.pintar();
+  const r = el.closest('.gv2-corpo') || document.scrollingElement;
+  if (r && a[0] !== 'resp' && a[0] !== 'ord' && a[0] !== 'meta' && a[0] !== 'pular') r.scrollTop = 0;
+};
+document.addEventListener('click', TE.clique);
+
+/* ── o novato: a trilha ocupa a tela de boas-vindas ─────────────────────────────────── */
+TE.novatoNaTela = function () {
+  const v = document.getElementById('viewOnboarding');
+  if (!v) return false;
+  /* a sessao e reaplicada varias vezes; a trilha que ja esta na tela fica como esta */
+  if (v.querySelector('.te-raiz')) return true;
+  TE.estado.modo = 'novato';
+  v.innerHTML = '<div class="te te-pagina te-raiz"></div>';
+  TE.pintar();
+  return true;
+};
+
+/* ── o gestor: uma aba de teste no menu, para ver a trilha antes do novato ──────────── */
+if (typeof GV2 !== 'undefined' && GV2.ABAS && GV2.render) {
+  GV2.ABAS.push(['trilha', 'Trilha', 'M5 21V4M5 4h12l-2.5 4L17 12H5']);
+  GV2.render.trilha = function () {
+    TE.estado.modo = 'teste';
+    return GV2.cabHTML('Trilha de entrada', 'em teste · é o que o novato vai ver a partir de janeiro', '')
+      + '<div class="gv2-corpo"><div class="te te-raiz">' + TE.html() + '</div></div>';
+  };
+  /* o cockpit do gestor repinta a tela inteira quando chega dado novo. A trilha que ja esta na
+     tela volta para o lugar depois da repintura, senao o video recomecaria do zero. */
+  const tePintarDoGestor = GV2.pintar;
+  GV2.pintar = function () {
+    const vivo = GV2.estado.aba === 'trilha' ? document.querySelector('#gv2Raiz .te-raiz') : null;
+    const video = vivo ? vivo.querySelector('video') : null, tocando = !!(video && !video.paused && !video.ended);
+    const r = tePintarDoGestor.apply(this, arguments);
+    const novo = GV2.estado.aba === 'trilha' ? document.querySelector('#gv2Raiz .te-raiz') : null;
+    if (vivo && novo && vivo !== novo) {
+      novo.replaceWith(vivo);
+      if (tocando) { const p = video.play(); if (p && p.catch) p.catch(function () { /* o navegador pode recusar: fica pausado */ }); }
+    } else if (novo) TE.depois();
+    return r;
+  };
+}
+</script>
+<!-- te:fim -->
 </body>
 </html>
