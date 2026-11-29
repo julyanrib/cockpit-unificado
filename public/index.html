@@ -58782,11 +58782,20 @@ GV2.instalar();
 .te-tl-num b{font:700 16px Poppins,system-ui,sans-serif;}
 .te-tl em{justify-self:end;font-style:normal;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;background:var(--te-ok-bg);color:var(--te-ok);}
 .te-tl.is-av em{background:var(--te-av-bg);color:var(--te-av);}
+
+.te-tl-rp{grid-column:1 / -1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.te-tl .te-tl-rp small{margin:0 4px 0 0;font-size:12px;color:var(--te-mute);}
+.te-rp{display:inline-flex;align-items:center;gap:6px;min-height:40px;border-radius:999px;border:1.5px solid var(--te-line);background:var(--te-card);color:var(--te-ink2);padding:0 14px;font-size:13px;font-weight:600;}
+.te-rp:hover{border-color:var(--te-ink2);}
+.te-rp.is-on{background:var(--te-ok-bg);border-color:var(--te-ok);color:var(--te-ok);}
+.te-rp svg{width:13px;height:13px;}
+.te-tl .te-tl-rp small.te-rp-erro{color:var(--te-red-ink);font-weight:600;}
 @media (max-width:760px){
   .te-tl{grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;}
   .te-tl-onde{grid-column:1 / -1;order:3;}
   .te-tl-barra{grid-column:1 / -1;order:4;}
   .te-tl em{grid-column:1 / -1;order:5;justify-self:start;}
+  .te-tl-rp{order:6;}
 }
 
 
@@ -58920,6 +58929,7 @@ GV2.instalar();
 
 .te-aviso{margin-top:14px;background:var(--te-av-bg);color:var(--te-ink);border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.5;}
 .te-aviso b{font-weight:700;}
+
 
 @media (max-width:640px){
   .te-cheia{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left;background:var(--te-palco);color:var(--te-palco-ink);border:0;border-radius:14px;padding:12px 16px;min-height:60px;}
@@ -59149,7 +59159,7 @@ TE.etapas = {
       ['3', 'Cortesia ou desconto fora da tabela', 'só com aprovação do gestor'],
       ['4', '"Use o totem que quiser"', 'o Totem tem regra própria']
     ] },
-    { t: 'cartao', rot: 'Missão com o seu líder', h: 'Três role-plays', p: 'Combine com o líder da sua praça três simulações ao vivo: o pitch, a descoberta da dor e uma objeção. É na repetição que a fala fica sua.' }
+    { t: 'cartao', rp: true, rot: 'Missão com o seu líder', h: 'Três role-plays', p: 'Combine com o líder da sua praça três simulações ao vivo. É na repetição que a fala fica sua. Quando vocês fizerem, o seu líder marca aqui.' }
   ] },
 
    
@@ -59259,6 +59269,7 @@ TE.lerDoBanco = function () {
   if (!TE.vaiProBanco()) return Promise.resolve(false);
   return Promise.resolve().then(function () { return supa.rpc('trilha_ler'); }).then(function (r) {
     const eu = r && r.data && r.data.eu;
+    TE.lider = (eu && eu.lider) || {};
     if (r && (r.error || (r.data && r.data.erro))) { TE.bancoFalhou = true; return false; }
     TE.bancoFalhou = false;
     const local = TE.ler(), junto = TE.juntar(eu, local);
@@ -59396,7 +59407,7 @@ TE.metaDe = function (et) {
 };
 TE.videoHTML = function (p) {
   return '<div class="te-video"><video controls playsinline preload="metadata" data-te-video="' + TE.e(p.v) + '" src="' + TE.e(TE.videoUrl(p.v)) + '"></video></div>'
-
+     
     + '<button type="button" class="te-cheia" data-te-cheia="' + TE.e(p.v) + '">' + TE.ic.cheia + '<span><b>Assistir em tela cheia</b><small>Vire o celular de lado: o filme foi feito para a tela larga.</small></span></button>';
 };
  
@@ -59428,7 +59439,7 @@ TE.passoHTML = function (et, p, i) {
   if (p.t === 'cartao') {
     return '<div class="te-cena">' + cab + '<h2>' + TE.e(p.h) + '</h2><p>' + TE.e(p.p) + '</p>'
       + (p.lista ? '<ul>' + p.lista.map(function (l) { return '<li><span class="n">' + TE.e(l[0] || '•') + '</span><span><b>' + TE.e(l[1]) + '</b>: ' + TE.e(l[2]) + '</span></li>'; }).join('') + '</ul>' : '')
-      + (p.frase ? '<div class="te-frase">' + TE.e(p.frase) + '</div>' : '') + pe(true) + '</div>';
+      + (p.rp ? TE.rpHTML() : '') + (p.frase ? '<div class="te-frase">' + TE.e(p.frase) + '</div>' : '') + pe(true) + '</div>';
   }
   if (p.t === 'video') {
     const visto = TE.videoVisto(p);
@@ -59559,20 +59570,50 @@ TE.lerTurma = function () {
 TE.turmaLinhas = function (time, rampas) {
   const porDono = {}, linhas = [], agora = Date.now();
   time.forEach(function (t) { porDono[String(t.ownerId)] = t; });
-  const monta = function (nome, rampa, t) {
+  const monta = function (nome, ownerId, rampa, t) {
     const prog = { feitas: (t && t.feitas) || {}, marcos: (t && t.marcos) || {} };
     const fase = TE.faseAtual(prog), prox = TE.proxima(prog);
     const quando = t && t.atualizadoEm ? Math.floor((agora - new Date(t.atualizadoEm).getTime()) / 86400000) : null;
-    return { nome: nome, dia: rampa ? rampa.dia : null, padrinho: rampa ? rampa.padrinhoNome : null, comecou: !!t,
+    return { nome: nome, ownerId: ownerId, rp: (t && t.lider && t.lider.roleplay) || {}, dia: rampa ? rampa.dia : null, padrinho: rampa ? rampa.padrinhoNome : null, comecou: !!t && Object.keys(prog.feitas).length + Object.keys(prog.marcos).length > 0,
       etapas: TE.ordem().filter(function (id) { return !TE.etapas[id].marcos && prog.feitas[id]; }).length,
       marcos: Object.keys(prog.marcos).filter(function (k) { return TE.marcos.some(function (m) { return m.id === k; }); }).length,
       fase: fase ? fase.nome : 'Trilha completa', prox: prox ? TE.etapas[prox].titulo : (fase ? 'marcos da rua' : ''), dias: quando, pontos: TE.pontos(prog) };
   };
   rampas.filter(function (r) { return String(r.inicio || '') >= TE.liberadaEm; }).forEach(function (r) {
-    linhas.push(monta(r.nome, r, porDono[String(r.ownerId)])); delete porDono[String(r.ownerId)];
+    linhas.push(monta(r.nome, r.ownerId, r, porDono[String(r.ownerId)])); delete porDono[String(r.ownerId)];
   });
-  Object.keys(porDono).forEach(function (k) { const t = porDono[k]; linhas.push(monta(t.nome, null, t)); });
+  Object.keys(porDono).forEach(function (k) { const t = porDono[k]; linhas.push(monta(t.nome, t.ownerId, null, t)); });
   return linhas.sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome)); });
+};
+ 
+TE.rp = [['pitch', 'O pitch'], ['dor', 'A descoberta da dor'], ['objecao', 'Uma objeção']];
+TE.rpLinha = function (l) {
+  return '<span class="te-tl-rp"><small>Role-plays com o líder</small>' + TE.rp.map(function (r) {
+    const feito = l.rp[r[0]];
+    return '<button type="button" class="te-rp' + (feito ? ' is-on' : '') + '" data-te="rp:' + TE.e(l.ownerId) + ':' + r[0] + '" aria-pressed="' + !!feito + '">' + (feito ? TE.ic.ok : '') + TE.e(r[1]) + '</button>';
+  }).join('') + (TE.rpFalhou === String(l.ownerId) ? '<small class="te-rp-erro">Não gravou. Tente de novo.</small>' : '') + '</span>';
+};
+TE.rpMarca = function (ownerId, qual) {
+  const l = ((TE.turma && TE.turma.linhas) || []).filter(function (x) { return String(x.ownerId) === String(ownerId); })[0];
+  if (!l || typeof supa === 'undefined' || !supa || !supa.rpc) return;
+  const antes = l.rp, feito = !antes[qual], novo = {};
+  Object.keys(antes).forEach(function (k) { if (k !== qual) novo[k] = antes[k]; });
+  if (feito) novo[qual] = { em: new Date().toISOString(), por: '' };
+  l.rp = novo; TE.rpFalhou = null; TE.pintar();
+  Promise.resolve().then(function () { return supa.rpc('trilha_roleplay', { p_owner: String(ownerId), p_qual: qual, p_feito: feito }); }).then(function (r) {
+    const d = r && r.data;
+    if (!d || d.erro || r.error) throw new Error('nao gravou');
+    l.rp = d.roleplay || {}; TE.pintar();
+  }).catch(function () { l.rp = antes; TE.rpFalhou = String(ownerId); TE.pintar(); });
+};
+ 
+TE.rpHTML = function () {
+  const rp = (TE.lider && TE.lider.roleplay) || {};
+  return '<ul>' + TE.rp.map(function (r, n) {
+    const f = rp[r[0]];
+    const quando = f && f.em ? new Date(f.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+    return '<li><span class="n">' + (f ? '✓' : n + 1) + '</span><span><b>' + TE.e(r[1]) + '</b>: ' + TE.e(f ? 'feito' + (f.por ? ' com ' + f.por : '') + (quando ? ' em ' + quando : '') : 'a combinar com o seu líder') + '</span></li>';
+  }).join('') + '</ul>';
 };
 TE.turmaHTML = function () {
   const T = TE.turma, total = TE.ordem().length - 1;
@@ -59588,7 +59629,7 @@ TE.turmaHTML = function () {
       + '<span class="te-tl-barra" role="img" aria-label="' + TE.e(l.etapas + ' de ' + total + ' etapas') + '"><i style="width:' + Math.round(100 * l.etapas / total) + '%"></i></span>'
       + '<span class="te-tl-num"><b>' + l.etapas + '/' + total + '</b><small>etapas</small></span>'
       + '<span class="te-tl-num"><b>' + l.marcos + '/' + TE.marcos.length + '</b><small>marcos</small></span>'
-      + '<em>' + TE.e(sit) + '</em></div>';
+      + '<em>' + TE.e(sit) + '</em>' + TE.rpLinha(l) + '</div>';
   }).join('') + '</div></section>';
 };
 
@@ -59672,6 +59713,7 @@ TE.clique = function (ev) {
   if (a[0] === 'abrir') TE.abrir(a[1]);
   else if (a[0] === 'mapa') { E.tela = 'mapa'; E.etapa = null; }
   else if (a[0] === 'reiniciar') { TE.gravar({ feitas: {}, marcos: {} }); E.tela = 'mapa'; E.etapa = null; E.visto = {}; }
+  else if (a[0] === 'rp' && E.modo === 'teste') { TE.rpMarca(a[1], a[2]); return; }
   else if (a[0] === 'marco' && E.modo === 'teste') { const prog = TE.ler(); prog.marcos[a[1]] = new Date().toISOString(); TE.gravar(prog); }
   else if (a[0] === 'conferir') {
     E.lendo = true; TE.pintar();
