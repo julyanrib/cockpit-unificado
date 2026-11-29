@@ -7505,6 +7505,14 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-passo > div{flex-wrap:nowrap;min-width:0;width:100%;}
   .kb7-passo b{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .kb7-passo span{flex:none;white-space:nowrap;}
+  /* NA TELA DE VERDADE (1536 x 700): a coluna tem 212 px e a janela mostra menos de 3 cartoes.
+     O paragrafo de instrucao sai (todo mundo ja leu), a coluna perde respiro lateral e o quadro
+     ocupa a altura que sobra, sem a pagina rolar junto. */
+  .kb7-topo-txt p{display:none;}
+  .kb7-col{padding:10px 8px;gap:8px;}
+  .kb7-col.is-vazia{flex-basis:44px;min-width:44px;max-width:44px;padding:10px 4px;}
+  .kb7-quadro{gap:10px;height:clamp(380px, calc(100vh - 268px), 900px);}
+  .kb7-card{gap:6px;padding:9px 10px;}
   .kb7-passo{padding:6px 9px;border-radius:8px;}
   .kb7-passo > div{flex-direction:row;column-gap:6px;align-items:baseline;}
   .kb7-avanca{width:28px;height:28px;border-radius:8px;font-size:14px;}
@@ -19241,8 +19249,10 @@ function kb7Coluna(col, itens, acesos) {
 function kb7PassoHTML(l, et) {
   const pp = v5ProximoPasso(l);
   return '<div class="kb7-passo' + (pp.falta ? ' is-falta' : '') + (pp.vencido ? ' is-vencido' : '') + '"><div><b>' + esc(pp.vencido ? pp.texto : pp.falta ? (et === KB7_RECIC ? 'sem retorno marcado' : 'sem próximo passo') : pp.texto) + '</b>'
-    + (pp.data ? '<span>' + esc(String(pp.data).replace(' · remarque', '')) + '</span>' : '') + '</div></div>';
+    + (pp.data ? '<span title="' + esc(pp.data) + '">' + esc(kb7DataCurta(pp.data)) + '</span>' : '') + '</div></div>';
 }
+/* no cartao a data do passo e so dia/mes: a frase inteira ("era ter., 06/10 · remarque") esta na dica e na ficha */
+function kb7DataCurta(txt) { const m = /(d{1,2}/d{1,2})/.exec(String(txt || '')); return m ? m[1] : String(txt || ''); }
 /* O PASSO APARECE NO CARTÃO NA HORA (16/11/26, Julyan: "quando eles colocam próximo passo já tem que
    atualizar na hora, sem o executivo ter que dar F5"). O dado já era espelhado na memória
    (espelharPassoNoFunilLocal); faltava a tela. Troca só a faixa do passo do cartão que mudou: não
@@ -19282,7 +19292,8 @@ function kb7Card(item, acesos) {
   const valor = Number(item.valor) || 0;
   const lugar = [l.bairro, l.cidade].filter(Boolean)[0];
   const dono = KB7.time ? kb7NomeDoDono(l.ownerId) : '';
-  const sub = [dono, lugar, valor ? kb7Rs(valor) + '/mês' : '', KB7_ESCADA.indexOf(et) >= 0 && kb7SemPino(id) ? 'sem pino' : ''].filter(Boolean).join(' · ');
+  const semPino = KB7_ESCADA.indexOf(et) >= 0 && kb7SemPino(id);
+  const sub = [dono, lugar || (semPino ? 'sem pino no mapa' : ''), valor ? kb7Rs(valor) + '/mês' : ''].filter(Boolean).join(' · ');
   const faixa = l.tempFaixa;
   const corTemp = faixa === 'quente' ? 'var(--quente)' : faixa === 'morno' ? 'var(--morno)' : faixa === 'frio' ? 'var(--frio)' : 'var(--perdido)';
   const nota = l.temp != null ? String(Math.round(Number(l.temp))) : '·';
@@ -19297,7 +19308,8 @@ function kb7Card(item, acesos) {
     passo = kb7PassoHTML(l, et);
   }
   const sem = v5DiasSemToque(l);
-  const toque = v5ToqueEhSoTarefa(l) ? 'toque não medido' : sem == null ? 'sem toque' : sem === 0 ? 'tocado hoje' : sem + ' d sem toque';
+  const toque = v5ToqueEhSoTarefa(l) ? '' : sem == null ? 'sem toque' : sem === 0 ? 'tocado hoje' : 'toque há ' + sem + ' d';
+  const toqueDica = v5ToqueEhSoTarefa(l) ? 'toque não medido' : sem == null ? 'sem toque registrado' : sem === 0 ? 'tocado hoje' : sem + (sem === 1 ? ' dia' : ' dias') + ' sem toque';
   const prox = kb7Proxima(et);
   const podeAvancar = prox && !kb7Pode(et, prox) && !item.naFila;
   const arrasta = et !== KB7_ONB && !item.naFila;
@@ -19310,7 +19322,7 @@ function kb7Card(item, acesos) {
     + '<span class="kb7-temp" title="' + (l.temp != null ? 'nota ' + nota : 'temperatura não medida') + '"><i style="background:' + corTemp + '"></i>' + nota + '</span></div>'
     + passo
     + '<div class="kb7-pe">' + (kb7EhNovo(l) ? '<span class="kb7-novo" title="Criado nas últimas 72 horas: fica no topo da coluna">novo</span>' : '') + '<span class="kb7-dias ' + kb7TomDaRegua(dias, regua) + '" title="' + dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa' + (regua != null ? ' · régua de ' + regua + ' dias' : '') + '">' + (dias === 0 ? 'chegou hoje' : dias + ' d aqui') + '</span>'
-    + '<span class="kb7-toque">' + esc(toque) + '</span>'
+    + '<span class="kb7-toque" title="' + esc(toqueDica) + '">' + esc(toque) + '</span>'
     + (et === KB7_GANHO && !item.naFila
       ? '<button type="button" class="kb7-onb" data-kb7-onb="' + esc(id) + '">Enviar para onboarding</button>'
       : podeAvancar ? '<button type="button" class="kb7-avanca" data-kb7-avanca="' + esc(id) + '" title="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '" aria-label="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '">→</button>' : '')
