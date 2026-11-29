@@ -7381,7 +7381,7 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-quadro{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
     padding:2px 2px 10px;min-width:0;-webkit-overflow-scrolling:touch;
     height:clamp(460px, calc(100vh - 230px), 720px);box-sizing:border-box;}
-  .kb7-col{flex:0 0 272px;min-width:0;min-height:0;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;scroll-snap-align:start;
+  .kb7-col{flex:1 1 212px;min-width:212px;max-width:340px;min-height:0;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;scroll-snap-align:start;
     background:var(--bg);border:1.5px solid var(--line);border-radius:18px;padding:12px;
     transition:border-color .15s,background .15s,opacity .15s;}
   .kb7-col.is-recic{border:2px dashed var(--cor);}
@@ -7479,6 +7479,28 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-mais{min-height:36px;border:1px dashed var(--line2);border-radius:10px;background:none;
     font:700 12px var(--font-body);color:var(--mute);cursor:pointer;}
   .kb7-mais:hover{border-color:var(--acao);color:var(--ink);}
+
+  /* ══ O QUADRO INTEIRO NA TELA, CARTÃO ENXUTO (29/11/26, Julyan: "tudo encaixado") ════
+     Medido na tela dele (1536 px): 4 das 9 colunas apareciam e o resto ficava atrás da
+     rolagem lateral, com 5 colunas vazias de 272 px cada. Agora a coluna com cartão divide
+     a largura e a vazia vira um trilho de 48 px, que continua aceitando o cartão solto.
+     O cartão perdeu as linhas que só diziam o que falta no CRM. */
+  .kb7-col.is-vazia{flex:0 0 48px;min-width:48px;max-width:48px;padding:12px 6px;align-items:center;gap:0;}
+  .kb7-col.is-vazia .kb7-col-cab{border-bottom:0;padding-bottom:0;align-items:center;}
+  .kb7-col.is-vazia .kb7-col-l1{flex-direction:column;gap:8px;}
+  .kb7-col.is-vazia .kb7-col-l1 b{writing-mode:vertical-rl;overflow:visible;text-overflow:clip;font-weight:700;font-size:12px;color:var(--muted);}
+  .kb7-col.is-vazia .kb7-q{margin-left:0;}
+  .kb7-col.is-vazia .kb7-col-l2,.kb7-col.is-vazia .kb7-saude,.kb7-col.is-vazia .kb7-cards,.kb7-col.is-vazia .kb7-dica{display:none !important;}
+  .kb7.is-arrastando .kb7-col.is-vazia.is-aceita{border-color:var(--green);background:var(--ok-bg);}
+  .kb7-card{gap:7px;padding:10px 11px;border-radius:12px;}
+  .kb7-quem b{font-size:13.5px;line-height:1.25;}
+  .kb7-quem span{font-size:11.5px;}
+  .kb7-quem span:empty{display:none;}
+  .kb7-passo{padding:6px 9px;border-radius:8px;}
+  .kb7-passo > div{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline;}
+  .kb7-avanca{width:28px;height:28px;border-radius:8px;font-size:14px;}
+  .kb7-novo{flex:none;font:800 10px var(--font-body);letter-spacing:.04em;text-transform:uppercase;border-radius:var(--r-pill);padding:2px 7px;background:var(--ok-bg);color:var(--regua-ok);}
+  .kb7-pe .kb7-sempino{display:inline;flex:none;margin:0;white-space:nowrap;}
 
   .kb7-solta{display:none;}
   .kb7.is-arrastando .kb7-solta{display:flex;gap:10px;position:fixed;z-index:9000;left:50%;
@@ -19148,10 +19170,22 @@ function kb7QuadroHTML(r, todos, acesos, laterais, opts) {
 
 /* o que acabou de chegar sobe para o topo da coluna — senão o cartão movido entra depois
    do 10º e some atrás do "+ N cartões" */
+/* NEGÓCIO RECÉM-CRIADO FICA NO TOPO, SEMPRE (29/11/26, Julyan). A ordem por risco joga o
+   negócio de hoje para o fim da coluna (0 dias é o menor risco), atrás do "+ N cartões": quem
+   acabou de criar não achava o que criou. Novo = criado nas últimas 72 h, o mais novo primeiro;
+   vale também depois de recarregar, porque lê a data de criação do HubSpot e não a sessão. */
+const KB7_NOVO_MS = 72 * 3600000;
+function kb7CriadoEm(l) { const t = l && l.criadoEm ? Date.parse(l.criadoEm) : NaN; return isNaN(t) ? 0 : t; }
+function kb7EhNovo(l) { const t = kb7CriadoEm(l); return !!t && Date.now() - t < KB7_NOVO_MS; }
+function kb7MaisNovo(a, b) {
+  if (!kb7EhNovo(a.lead) || !kb7EhNovo(b.lead)) return 0;
+  return kb7CriadoEm(b.lead) - kb7CriadoEm(a.lead);
+}
 function kb7Recente(x) {
   const id = String(x.lead.id);
-  if (x.pendente) return 2;
-  if ((typeof FN3_RECEM !== 'undefined' && FN3_RECEM.has(id)) || Date.now() - (KB7.destaque.get(id) || 0) < 60000) return 1;
+  if (x.pendente) return 3;
+  if ((typeof FN3_RECEM !== 'undefined' && FN3_RECEM.has(id)) || Date.now() - (KB7.destaque.get(id) || 0) < 60000) return 2;
+  if (kb7EhNovo(x.lead)) return 1;
   return 0;
 }
 function kb7Coluna(col, itens, acesos) {
@@ -19168,7 +19202,7 @@ function kb7Coluna(col, itens, acesos) {
     if (KB7.filtro === 'regua') return regua != null && Number(x.lead.dias || 0) > regua;
     if (KB7.filtro === 'toque') { const d = v5DiasSemToque(x.lead); return d != null && d >= 7; }
     return true;
-  }).sort((a, b) => kb7Recente(b) - kb7Recente(a) || fn2PorRisco(a, b));
+  }).sort((a, b) => kb7Recente(b) - kb7Recente(a) || kb7MaisNovo(a, b) || fn2PorRisco(a, b));
   const num = KB7_ESCADA.indexOf(col.id) >= 0 ? String(KB7_ESCADA.indexOf(col.id) + 1)
     : col.ganho ? '7' : col.onb ? '8' : '↺';
   const regra = col.recic ? 'resgate' : col.ganho ? 'quem move é o Asaas' : col.onb ? 'com o onboarding'
@@ -19187,7 +19221,7 @@ function kb7Coluna(col, itens, acesos) {
   const mais = resto > 0
     ? '<button type="button" class="kb7-mais" data-kb7-mais="' + col.id + '">+ ' + resto + ' ' + (resto === 1 ? 'cartão' : 'cartões') + '</button>'
     : (aberta && filtrados.length > KB7_POR_COLUNA ? '<button type="button" class="kb7-mais" data-kb7-mais="' + col.id + '">mostrar só os ' + KB7_POR_COLUNA + ' primeiros</button>' : '');
-  return '<div class="kb7-col' + (col.recic ? ' is-recic' : '') + '" role="listitem" data-kb7-col="' + col.id + '" style="--cor:' + stageColor(col.id) + '">'
+  return '<div class="kb7-col' + (col.recic ? ' is-recic' : '') + (!n ? ' is-vazia' : '') + '" role="listitem" data-kb7-col="' + col.id + '"' + (!n ? ' title="' + esc((STAGE_LABELS[col.id] || col.rot) + ': ' + vazio) + '"' : '') + ' style="--cor:' + stageColor(col.id) + '">'
     + '<div class="kb7-col-cab"><div class="kb7-col-l1"><span class="kb7-num">' + num + '</span><b>' + esc(STAGE_LABELS[col.id] || col.rot) + '</b><span class="kb7-q">' + n + '</span></div>'
     + '<div class="kb7-col-l2"><b>' + kb7Rs(mrr) + '</b><small>/mês</small><span>' + esc(regra) + '</span></div>'
     + '<div class="kb7-saude" title="' + ok + ' dentro, ' + aviso + ' perto, ' + erro + ' fora da régua">' + saude + '</div>'
@@ -19240,7 +19274,7 @@ function kb7Card(item, acesos) {
   const valor = Number(item.valor) || 0;
   const lugar = [l.bairro, l.cidade].filter(Boolean)[0];
   const dono = KB7.time ? kb7NomeDoDono(l.ownerId) : '';
-  const sub = [dono, lugar, valor ? kb7Rs(valor) + '/mês' : 'sem valor no CRM'].filter(Boolean).join(' · ');
+  const sub = [dono, lugar, valor ? kb7Rs(valor) + '/mês' : ''].filter(Boolean).join(' · ');
   const faixa = l.tempFaixa;
   const corTemp = faixa === 'quente' ? 'var(--quente)' : faixa === 'morno' ? 'var(--morno)' : faixa === 'frio' ? 'var(--frio)' : 'var(--perdido)';
   const nota = l.temp != null ? String(Math.round(Number(l.temp))) : '·';
@@ -19255,7 +19289,7 @@ function kb7Card(item, acesos) {
     passo = kb7PassoHTML(l, et);
   }
   const sem = v5DiasSemToque(l);
-  const toque = v5ToqueEhSoTarefa(l) ? 'toque não medido' : sem == null ? 'sem toque registrado' : sem === 0 ? 'tocado hoje' : sem + (sem === 1 ? ' dia' : ' dias') + ' sem toque';
+  const toque = v5ToqueEhSoTarefa(l) ? 'toque não medido' : sem == null ? 'sem toque' : sem === 0 ? 'tocado hoje' : sem + (sem === 1 ? ' dia' : ' dias') + ' sem toque';
   const prox = kb7Proxima(et);
   const podeAvancar = prox && !kb7Pode(et, prox) && !item.naFila;
   const arrasta = et !== KB7_ONB && !item.naFila;
@@ -19267,9 +19301,9 @@ function kb7Card(item, acesos) {
     + '<div class="kb7-l1"><div class="kb7-quem"><b>' + esc(l.name || 'sem nome') + '</b><span>' + esc(sub) + '</span></div>'
     + '<span class="kb7-temp" title="' + (l.temp != null ? 'nota ' + nota : 'temperatura não medida') + '"><i style="background:' + corTemp + '"></i>' + nota + '</span></div>'
     + passo
-    + (KB7_ESCADA.indexOf(et) >= 0 && kb7SemPino(id) ? '<span class="kb7-sempino" title="O negócio não tem endereço com rua no HubSpot (ou parece duplicar outro pino): ele não aparece no mapa do app. Ponha o endereço e o pino nasce sozinho.">sem pino no mapa · falta endereço</span>' : '')
-    + '<div class="kb7-pe"><span class="kb7-dias ' + kb7TomDaRegua(dias, regua) + '" title="' + (regua != null ? 'régua de ' + regua + ' dias' : '') + '">' + dias + (dias === 1 ? ' dia' : ' dias') + ' aqui</span>'
+    + '<div class="kb7-pe">' + (kb7EhNovo(l) ? '<span class="kb7-novo" title="Criado nas últimas 72 horas: fica no topo da coluna">novo</span>' : '') + '<span class="kb7-dias ' + kb7TomDaRegua(dias, regua) + '" title="' + (regua != null ? 'régua de ' + regua + ' dias' : '') + '">' + dias + (dias === 1 ? ' dia' : ' dias') + ' aqui</span>'
     + '<span class="kb7-toque">' + esc(toque) + '</span>'
+    + (KB7_ESCADA.indexOf(et) >= 0 && kb7SemPino(id) ? '<span class="kb7-sempino" title="O negócio não tem endereço com rua no HubSpot (ou parece duplicar outro pino): ele não aparece no mapa do app. Ponha o endereço e o pino nasce sozinho.">sem pino</span>' : '')
     + (et === KB7_GANHO && !item.naFila
       ? '<button type="button" class="kb7-onb" data-kb7-onb="' + esc(id) + '">Enviar para onboarding</button>'
       : podeAvancar ? '<button type="button" class="kb7-avanca" data-kb7-avanca="' + esc(id) + '" title="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '" aria-label="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '">→</button>' : '')
@@ -19498,7 +19532,9 @@ document.addEventListener('click', function (ev) {
     ev.stopPropagation();
     const id = av.getAttribute('data-kb7-avanca');
     const l = KB7.itens[id];
-    if (l) kb7Soltar(id, String(l.stageId), kb7Proxima(String(l.stageId)));
+    const cartao = av.closest('[data-kb7-card]');
+    const deTela = (cartao && cartao.getAttribute('data-kb7-de')) || (l && String(l.stageId));
+    if (l && deTela) kb7Soltar(id, deTela, kb7Proxima(deTela));
     return;
   }
   const onb = ev.target.closest('[data-kb7-onb]');
@@ -19524,11 +19560,20 @@ kb7LigarGestos();
 /* ── soltar → janela "Mudar etapa" (só o que falta) ─────────────────────────────── */
 function kb7Preenchido(v) { return v != null && String(v).trim() !== ''; }
 function kb7Soltar(id, de, para) {
-  const lead = KB7.itens[String(id)];
+  let lead = KB7.itens[String(id)];
   if (!lead || !para) return;
   const motivo = kb7Pode(de, para);
   if (motivo) { mostrarToast(motivo + '.', 'atencao'); return; }
-  if (estaGravando(id) || KB7.pendente[String(id)]) { mostrarToast('Espere a mudança anterior deste negócio terminar.', 'atencao'); return; }
+  /* EM SEQUÊNCIA, SEM ESPERAR (29/11/26, Julyan: "tem que ser instantâneo"). Não se pula fase,
+     então levar um negócio de Prospecção a Demo são três gestos, e cada um mandava esperar os
+     5 s do Desfazer mais a gravação do anterior. Agora o gesto novo firma o que estava na
+     janela do Desfazer e entra na fila do motor: o cartão anda na hora e as escritas sobem
+     uma atrás da outra, na ordem. */
+  const pendenteAntes = KB7.pendente[String(id)];
+  if (pendenteAntes && typeof pendenteAntes.firmar === 'function') pendenteAntes.firmar();
+  else if (pendenteAntes) { mostrarToast('Espere a mudança anterior deste negócio terminar.', 'atencao'); return; }
+  /* firmar redesenhou o quadro: o negócio na mão é o de agora, já na etapa nova */
+  lead = KB7.itens[String(id)] || lead;
   if (kb7NaFila(id)) { mostrarToast('"' + (lead.name || 'Este negócio') + '" está na fila esperando sinal. Cancele no cartão para mudar de novo.', 'atencao'); return; }
   if (de === KB7_GANHO && para === KB7_ONB) { kb7JanelaOnboarding(lead); return; }
   if (para === FN2_ETAPA_PERDIDO || para === KB7_RECIC || kb7EhVolta(de, para)) { kb7Janela(lead, de, para); return; }
@@ -19936,13 +19981,20 @@ function kb7Confirmar(lead, de, para, props, extra) {
     + '<button type="button" data-kb7-desfazer="1">Desfazer</button>';
   document.body.appendChild(host);
   let desfeito = false;
+  let firmado = false;
   host.querySelector('[data-kb7-desfazer]').addEventListener('click', function () {
+    if (firmado) return;
     desfeito = true;
     delete KB7.pendente[id];
     host.remove();
     kb7Redesenhar();
   });
-  setTimeout(async function () {
+  /* `firmar` é o fim da janela do Desfazer: pelo relógio de 5 s, ou antes, quando o
+     executivo já fez o gesto seguinte no mesmo cartão (kb7Soltar). */
+  const firmar = async function () {
+    if (firmado) return;
+    firmado = true;
+    clearTimeout(relogio);
     host.remove();
     if (desfeito) return;
     delete KB7.pendente[id];
@@ -19960,7 +20012,9 @@ function kb7Confirmar(lead, de, para, props, extra) {
       return;
     }
     await kb7Gravar(lead, de, para, props, extra);
-  }, 5000);
+  };
+  const relogio = setTimeout(firmar, 5000);
+  if (KB7.pendente[id]) KB7.pendente[id].firmar = firmar;
 }
 
 async function kb7Gravar(lead, de, para, props, extra) {
@@ -34261,7 +34315,65 @@ function avisoDoPassoCompletado(r) {
     + ' viraria tarefa vencendo hoje';
 }
 
+/* ══ UMA ATRÁS DA OUTRA, NA ORDEM (29/11/26) ═══════════════════════════════════════
+   A segunda passagem do mesmo negócio era RECUSADA enquanto a primeira gravava ("espere o
+   ✓"). Agora ela anda na tela na hora e a escrita espera a vez. Se a anterior não gravar,
+   esta não é tentada: a premissa dela (a etapa de onde saía) não existe no CRM. */
+const FN_FILA = new Map();
+function etapaLocalDoNegocio(id) {
+  const alvo = String(id);
+  let achada = null;
+  Object.keys((typeof DATA !== 'undefined' && DATA.funilLeads) || {}).forEach(function (sid) {
+    (DATA.funilLeads[sid] || []).forEach(function (l) { if (achada == null && l && String(l.id) === alvo) achada = String(l.stageId || sid); });
+  });
+  return achada;
+}
+function passagemNaVez(opts) {
+  const lead = opts.lead;
+  const id = String(lead.id);
+  const para = String(opts.para);
+  const props = opts.propriedades || {};
+  const naVez = Object.assign({}, opts, { _naVez: true });
+  const anterior = FN_FILA.get(id);
+  let tarefa;
+  if (!anterior) {
+    tarefa = gravarPassagemOtimista(naVez);
+  } else {
+    const pintar = function () {
+      try { if (typeof opts.redesenhar === 'function') opts.redesenhar(); }
+      catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[passagem] a tela nao repintou:', e); }
+      if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
+    };
+    /* o que a tela mostrava antes deste gesto: é para onde o cartão volta se a fila quebrar */
+    const base = { stageId: etapaLocalDoNegocio(id) || String(lead.stageId || ''), props: {} };
+    Object.keys(props).forEach(function (k) { base.props[k] = lead[k]; });
+    FN3_RECEM.add(id);
+    if (typeof aplicarEtapaNoDataLocal === 'function') aplicarEtapaNoDataLocal(id, para, props);
+    pintar();
+    tarefa = anterior.then(function (x) { return x; }, function () { return null; }).then(function (ra) {
+      if (ra && ra.ok) return gravarPassagemOtimista(naVez);
+      /* a anterior já devolveu o cartão e já avisou; se ela não soube dizer ("não consegui
+         confirmar"), o cartão fica onde ela deixou, e não onde este gesto pôs */
+      if (etapaLocalDoNegocio(id) === para && base.stageId && base.stageId !== para && typeof aplicarEtapaNoDataLocal === 'function') {
+        aplicarEtapaNoDataLocal(id, base.stageId, base.props);
+      }
+      pintar();
+      if (typeof mostrarToast === 'function') {
+        mostrarToast('"' + (lead.name || 'O negócio') + '" não foi para '
+          + ((typeof STAGE_LABELS !== 'undefined' && STAGE_LABELS[para]) || 'a etapa seguinte')
+          + ': a mudança anterior não gravou, então esta não foi tentada.', 'atencao');
+      }
+      return { ok: false, erro: 'a mudança anterior não gravou', naFila: true };
+    });
+  }
+  FN_FILA.set(id, tarefa);
+  const soltar = function () { if (FN_FILA.get(id) === tarefa) FN_FILA.delete(id); };
+  tarefa.then(soltar, soltar);
+  return tarefa;
+}
+
 async function gravarPassagemOtimista(opts) {
+  if (!opts._naVez) return passagemNaVez(opts);
   const lead = opts.lead;
   const id = String(lead.id);
   const para = String(opts.para);
@@ -34983,7 +35095,8 @@ function inserirNegocioNoDataLocal(deal) {
     ownerId: String(deal.ownerId || ''),
     dias: 0,
     slaBreach: false,
-    proximaAtividade: null
+    proximaAtividade: null,
+    criadoEm: new Date().toISOString()
   }, deal.props || {});
   if (!DATA.funilLeads) DATA.funilLeads = {};
   if (!Array.isArray(DATA.funilLeads[etapa])) DATA.funilLeads[etapa] = [];
