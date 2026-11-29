@@ -69147,6 +69147,27 @@ GV2.instalar();
   .te.te-faixa{grid-template-columns:auto minmax(0,1fr);}
   .te.te-faixa .te-cta{grid-column:1 / -1;}
 }
+
+/* a turma na trilha (so o gestor ve) */
+.te-turma{margin:0 0 22px;}
+.te-turma-vazio{background:var(--te-card);border:1px dashed var(--te-line);border-radius:16px;padding:18px 20px;font-size:14px;line-height:1.5;color:var(--te-mute);}
+.te-turma-vazio b{color:var(--te-ink);font-weight:700;}
+.te-tl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 120px 60px 60px 132px;gap:16px;align-items:center;border-top:1px solid var(--te-line);padding:14px 18px;}
+.te-tl:first-child{border-top:0;}
+.te-tl b{display:block;font-size:15px;font-weight:600;color:var(--te-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.te-tl small{display:block;font-size:12px;color:var(--te-mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.te-tl-barra{height:8px;border-radius:4px;background:var(--te-sub);overflow:hidden;display:block;}
+.te-tl-barra i{display:block;height:100%;border-radius:4px;background:var(--te-red);}
+.te-tl-num{text-align:center;}
+.te-tl-num b{font:700 16px Poppins,system-ui,sans-serif;}
+.te-tl em{justify-self:end;font-style:normal;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;background:var(--te-ok-bg);color:var(--te-ok);}
+.te-tl.is-av em{background:var(--te-av-bg);color:var(--te-av);}
+@media (max-width:760px){
+  .te-tl{grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;}
+  .te-tl-onde{grid-column:1 / -1;order:3;}
+  .te-tl-barra{grid-column:1 / -1;order:4;}
+  .te-tl em{grid-column:1 / -1;order:5;justify-self:start;}
+}
 </style>
 <script id="te-js">
 /* ══ TRILHA DE ENTRADA DO NOVATO (28/11/26) ═══════════════════════════════════════════════
@@ -69157,7 +69178,8 @@ GV2.instalar();
 
    Quatro fases: Dia 1, Semana 1, Mes 1 e os marcos da rua. Os marcos nao sao clicados: saem
    do rampa_quadro (visita com prova, demo e cliente desde o dia 1 da rampa). O progresso das
-   etapas ainda NAO vai para o banco: mora no localStorage ate a tabela entrar, com ok do Julyan.
+   etapas mora no navegador e no banco (0280: trilha_ler e trilha_gravar): o navegador responde na
+   hora, o banco deixa o novato continuar em outro aparelho e deixa o gestor ver a turma.
 
    De onde sai cada fato: etapas do funil = pagina Pipeline do playbook; 4 pilares = Ecossistema;
    funil inverso, cadencia e cronograma do dia = Metas e Cadencia e Rotina; porta, decisor,
@@ -69422,7 +69444,49 @@ TE.ler = function () {
   if (!j.marcos) j.marcos = {};
   return j;
 };
-TE.gravar = function (p) { try { localStorage.setItem(TE.chave(), JSON.stringify(p)); } catch (e) { /* sem storage: vale só nesta visita */ } };
+TE.gravar = function (p) {
+  try { localStorage.setItem(TE.chave(), JSON.stringify(p)); } catch (e) { /* sem storage: vale só nesta visita */ }
+  TE.mandar(p);
+};
+/* so grava no banco o novato de verdade: nem o teste do gestor, nem quem abriu a trilha pela previa
+   (te.previa), que e como o gestor a ve na tela do executivo */
+TE.vaiProBanco = function () {
+  const u = TE.eu();
+  return TE.estado.modo === 'novato' && u.role === 'rep' && !TE.previa() && typeof supa !== 'undefined' && !!supa && !!supa.rpc;
+};
+TE.mandar = function (p) {
+  if (!TE.vaiProBanco()) return;
+  clearTimeout(TE.mandarEm);
+  TE.mandarEm = setTimeout(function () {
+    Promise.resolve().then(function () { return supa.rpc('trilha_gravar', { p_feitas: p.feitas || {}, p_marcos: p.marcos || {} }); })
+      .then(function (r) { TE.bancoFalhou = !!(r && (r.error || (r.data && r.data.erro))); })
+      .catch(function () { TE.bancoFalhou = true; });
+  }, 600);
+};
+/* junta o que esta no banco com o que esta neste navegador: etapa feita em qualquer um dos dois
+   vale, com a melhor pontuacao; marco batido guarda a data mais antiga */
+TE.juntar = function (a, b) {
+  const r = { feitas: {}, marcos: {} };
+  [a, b].forEach(function (x) {
+    const f = (x && x.feitas) || {}, m = (x && x.marcos) || {};
+    Object.keys(f).forEach(function (k) { if (TE.etapas[k] && (!r.feitas[k] || (f[k].pts || 0) > (r.feitas[k].pts || 0))) r.feitas[k] = f[k]; });
+    Object.keys(m).forEach(function (k) { if (!r.marcos[k] || String(m[k]) < String(r.marcos[k])) r.marcos[k] = m[k]; });
+  });
+  return r;
+};
+TE.lerDoBanco = function () {
+  if (!TE.vaiProBanco()) return Promise.resolve(false);
+  return Promise.resolve().then(function () { return supa.rpc('trilha_ler'); }).then(function (r) {
+    const eu = r && r.data && r.data.eu;
+    if (r && (r.error || (r.data && r.data.erro))) { TE.bancoFalhou = true; return false; }
+    const local = TE.ler(), junto = TE.juntar(eu, local);
+    const mudouAqui = JSON.stringify(junto) !== JSON.stringify({ feitas: local.feitas, marcos: local.marcos });
+    const faltaLa = JSON.stringify(junto) !== JSON.stringify(TE.juntar(eu, null));
+    if (mudouAqui) { try { localStorage.setItem(TE.chave(), JSON.stringify(junto)); } catch (e) { /* sem storage */ } }
+    if (faltaLa) TE.mandar(junto);
+    return mudouAqui;
+  }).catch(function () { TE.bancoFalhou = true; return false; });
+};
 TE.ordem = function () { return TE.fases.reduce(function (a, f) { return a.concat(f.etapas); }, []); };
 /* os marcos ficam sempre abertos: o novato ve desde o dia 1 o que a rua vai pedir */
 TE.aberta = function (id, prog) {
@@ -69684,11 +69748,65 @@ TE.etapaHTML = function () {
   return topo + barra + TE.passoHTML(et, et.passos[E.passo], E.passo);
 };
 
+/* ── a turma: quem esta na trilha, para o gestor ───────────────────────────────────── */
+TE.turma = null;
+TE.lerTurma = function () {
+  if (TE.turmaLendo || typeof supa === 'undefined' || !supa || !supa.rpc) return;
+  TE.turmaLendo = true;
+  Promise.all([
+    Promise.resolve().then(function () { return supa.rpc('trilha_ler'); }).catch(function () { return null; }),
+    Promise.resolve().then(function () { return supa.rpc('rampa_quadro'); }).catch(function () { return null; })
+  ]).then(function (rs) {
+    const T = rs[0] && rs[0].data, R = rs[1] && rs[1].data;
+    if (!T || T.erro || !Array.isArray(T.time)) { TE.turma = { erro: true, linhas: [] }; }
+    else TE.turma = { erro: false, linhas: TE.turmaLinhas(T.time, (R && R.pessoas) || []) };
+    TE.turmaLendo = false;
+    TE.pintar();
+  });
+};
+/* uma linha por novato: quem tem rampa aberta com inicio de janeiro em diante, mais quem ja
+   comecou a trilha sem ter a rampa aberta ainda */
+TE.turmaLinhas = function (time, rampas) {
+  const porDono = {}, linhas = [], agora = Date.now();
+  time.forEach(function (t) { porDono[String(t.ownerId)] = t; });
+  const monta = function (nome, ownerId, rampa, t) {
+    const prog = { feitas: (t && t.feitas) || {}, marcos: (t && t.marcos) || {} };
+    const fase = TE.faseAtual(prog), prox = TE.proxima(prog);
+    const quando = t && t.atualizadoEm ? Math.floor((agora - new Date(t.atualizadoEm).getTime()) / 86400000) : null;
+    return { nome: nome, ownerId: ownerId, dia: rampa ? rampa.dia : null, padrinho: rampa ? rampa.padrinhoNome : null, comecou: !!t,
+      etapas: TE.ordem().filter(function (id) { return !TE.etapas[id].marcos && prog.feitas[id]; }).length,
+      marcos: Object.keys(prog.marcos).filter(function (k) { return TE.marcos.some(function (m) { return m.id === k; }); }).length,
+      fase: fase ? fase.nome : 'Trilha completa', prox: prox ? TE.etapas[prox].titulo : (fase ? 'marcos da rua' : ''), dias: quando, pontos: TE.pontos(prog) };
+  };
+  rampas.filter(function (r) { return String(r.inicio || '') >= TE.liberadaEm; }).forEach(function (r) {
+    linhas.push(monta(r.nome, r.ownerId, r, porDono[String(r.ownerId)])); delete porDono[String(r.ownerId)];
+  });
+  Object.keys(porDono).forEach(function (k) { const t = porDono[k]; linhas.push(monta(t.nome, t.ownerId, null, t)); });
+  return linhas.sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome)); });
+};
+TE.turmaHTML = function () {
+  const T = TE.turma, total = TE.ordem().length - 1;
+  const cab = '<div class="te-fase-cab"><h2>A turma na trilha</h2><span>quem entrou a partir de janeiro, etapa por etapa</span></div>';
+  if (!T) return '<section class="te-turma">' + cab + '<div class="te-turma-vazio">Lendo a turma…</div></section>';
+  if (T.erro) return '<section class="te-turma">' + cab + '<div class="te-turma-vazio">Não consegui ler a turma agora. Abra a aba de novo em alguns instantes.</div></section>';
+  if (!T.linhas.length) return '<section class="te-turma">' + cab + '<div class="te-turma-vazio"><b>Ninguém na trilha ainda.</b> Os novatos de janeiro aparecem aqui assim que a rampa deles for aberta ou eles fizerem a primeira etapa.</div></section>';
+  return '<section class="te-turma">' + cab + '<div class="te-lista">' + T.linhas.map(function (l) {
+    const parado = l.comecou && l.dias != null && l.dias >= 3 && l.fase !== 'Trilha completa';
+    const sit = !l.comecou ? 'não começou' : l.fase === 'Trilha completa' ? 'trilha completa' : parado ? 'parado há ' + l.dias + ' dias' : l.dias === 0 ? 'mexeu hoje' : l.dias === 1 ? 'mexeu ontem' : 'mexeu há ' + l.dias + ' dias';
+    return '<div class="te-tl' + (parado || !l.comecou ? ' is-av' : '') + '"><span class="te-tl-nome"><b>' + TE.e(l.nome) + '</b><small>' + TE.e((l.dia != null ? 'dia ' + l.dia + ' da rampa' : 'rampa ainda não aberta') + (l.padrinho ? ' · padrinho: ' + l.padrinho : '')) + '</small></span>'
+      + '<span class="te-tl-onde"><b>' + TE.e(l.fase) + '</b><small>' + TE.e(l.prox ? 'a seguir: ' + l.prox : l.pontos + ' pontos') + '</small></span>'
+      + '<span class="te-tl-barra" role="img" aria-label="' + TE.e(l.etapas + ' de ' + total + ' etapas') + '"><i style="width:' + Math.round(100 * l.etapas / total) + '%"></i></span>'
+      + '<span class="te-tl-num"><b>' + l.etapas + '/' + total + '</b><small>etapas</small></span>'
+      + '<span class="te-tl-num"><b>' + l.marcos + '/' + TE.marcos.length + '</b><small>marcos</small></span>'
+      + '<em>' + TE.e(sit) + '</em></div>';
+  }).join('') + '</div></section>';
+};
+
 TE.html = function () {
   const E = TE.estado;
-  const teste = E.modo === 'teste' ? '<div class="te-teste"><span><b>Modo de teste.</b> Você vê a trilha como o novato vai ver a partir de janeiro. O seu progresso fica só neste navegador e não conta para ninguém.</span>'
+  const teste = E.modo === 'teste' ? '<div class="te-teste"><span><b>Modo de teste.</b> Daqui para baixo você vê a trilha como o novato vai ver a partir de janeiro. O seu progresso fica só neste navegador e não conta para ninguém.</span>'
     + '<button type="button" class="te-link" data-te="liberar">Abrir todas as etapas</button><button type="button" class="te-link" data-te="reiniciar">Recomeçar do zero</button></div>' : '';
-  return teste + (E.tela === 'mapa' ? TE.mapaHTML() : TE.etapaHTML());
+  return (E.modo === 'teste' && E.tela === 'mapa' && TE.comTurma ? TE.turmaHTML() : '') + teste + (E.tela === 'mapa' ? TE.mapaHTML() : TE.etapaHTML());
 };
 TE.pintar = function () {
   document.querySelectorAll('.te-raiz').forEach(function (r) { r.innerHTML = TE.html(); });
@@ -69836,8 +69954,11 @@ TE.sessao = function () {
   if (TE.sessaoFeita || u.role !== 'rep') return;
   TE.sessaoFeita = true;
   TE.lerRampa().then(function () {
-    if (!TE.valeParaNovato()) return;
+    if (!TE.valeParaNovato()) return null;
     TE.estado.modo = 'novato';
+    return TE.lerDoBanco();
+  }).then(function (r) {
+    if (r === null) return;
     TE.conferirMarcos();
     TE.novatoNaTela();
     TE.pintar();
@@ -69853,7 +69974,9 @@ if (typeof GV2 !== 'undefined' && GV2.ABAS && GV2.render) {
   GV2.ABAS.push(['trilha', 'Trilha', 'M5 21V4M5 4h12l-2.5 4L17 12H5']);
   GV2.render.trilha = function () {
     TE.estado.modo = 'teste';
-    return GV2.cabHTML('Trilha de entrada', 'em teste · é o que o novato vai ver a partir de janeiro', '')
+    TE.comTurma = true;
+    if (!TE.turma) TE.lerTurma();
+    return GV2.cabHTML('Trilha de entrada', 'a turma de janeiro e a trilha em modo de teste', '')
       + '<div class="gv2-corpo"><div class="te te-raiz">' + TE.html() + '</div></div>';
   };
   /* o cockpit do gestor repinta a tela inteira quando chega dado novo. A trilha que ja esta na
