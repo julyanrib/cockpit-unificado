@@ -7543,6 +7543,7 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-l2{display:flex;align-items:center;gap:5px;min-width:0;height:16px;white-space:nowrap;font:500 11px/16px var(--font-body);color:var(--muted);}
   .kb7-temp{flex:none;display:inline-flex;align-items:center;gap:3px;font:800 10.5px/16px var(--font-body);color:var(--ink);font-variant-numeric:tabular-nums;}
   .kb7-temp i{width:7px;height:7px;border-radius:50%;}
+  .kb7-reat{flex:none;white-space:nowrap;font:800 9.5px/15px var(--font-body);letter-spacing:.04em;text-transform:uppercase;border-radius:var(--r-pill);padding:0 6px;background:rgba(164,78,27,.12);color:#A44E1B;}
   .kb7-lugar{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
   .kb7-valor{flex:none;font-weight:700;color:var(--ink);}
   .kb7-toque{flex:none;margin-left:auto;font:500 10.5px/16px var(--font-body);color:var(--dim);}
@@ -19490,6 +19491,7 @@ function kb7Card(item, acesos) {
       : '<span class="kb7-dias ' + kb7TomDaRegua(dias, regua) + '" title="' + (et === KB7_GANHO ? 'Pago no Asaas há ' + dias + (dias === 1 ? ' dia' : ' dias') : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + (regua != null ? ' · régua de ' + regua + ' dias' : '') + '">' + (dias === 0 ? 'hoje' : dias + ' d') + '</span>')
     + '</div>'
     + '<div class="kb7-l2" title="' + esc(sub) + '"><span class="kb7-temp" title="' + (l.temp != null ? 'nota ' + nota : 'temperatura não medida') + '"><i style="background:' + corTemp + '"></i>' + nota + '</span>'
+    + (kb7EhReativacao(id) ? '<span class="kb7-reat" title="Ex-cliente Takeat: negócio de reativação">reativação</span>' : '')
     + (ondeTxt ? '<span class="kb7-lugar">' + esc(ondeTxt) + '</span>' : '')
     + (valor ? '<span class="kb7-valor">' + kb7Rs(valor) + '</span>' : '')
     + '<span class="kb7-toque" title="' + esc(toqueDica) + '">' + esc(toque) + '</span></div>'
@@ -19516,20 +19518,24 @@ function kb7Raiz() {
    — 39 sem endereço com rua no HubSpot, 4 marcados como possível duplicado pelo
    negocio-vira-ponto. O executivo não os encontra na rua, e nada dizia por quê. O cartão
    avisa. Leitura só (clients.id_hubspot); o pino nasce sozinho quando o endereço entra. */
-const KB7_PINOS = { com: null, voo: null, pedidos: '' };
+const KB7_PINOS = { com: null, ex: null, voo: null, pedidos: '' };
 function kb7SemPino(id) { return !!(KB7_PINOS.com && !KB7_PINOS.com.has(String(id))); }
+/* REATIVAÇÃO (30/11/26, Julyan: "Ex-clientes no funil"): o negócio cujo pino é de ex-cliente (clients.status = 'churn')
+   leva a marca no cartão. Sai da MESMA leitura dos pinos, sem ida extra ao banco. */
+function kb7EhReativacao(id) { return !!(KB7_PINOS.ex && KB7_PINOS.ex.has(String(id))); }
 function kb7CarregarPinos(ids) {
   const chave = ids.slice().sort().join(',');
   if (!ids.length || KB7_PINOS.pedidos === chave || KB7_PINOS.voo || typeof supa === 'undefined' || !supa) return;
   KB7_PINOS.voo = (async function () {
     try {
-      const com = new Set();
+      const com = new Set(), ex = new Set();
       for (let i = 0; i < ids.length; i += 150) {
-        const r = await supa.from('clients').select('id_hubspot').in('id_hubspot', ids.slice(i, i + 150));
+        const r = await supa.from('clients').select('id_hubspot, status').in('id_hubspot', ids.slice(i, i + 150));
         if (r.error) throw r.error;
-        (r.data || []).forEach(function (c) { if (c.id_hubspot) com.add(String(c.id_hubspot)); });
+        (r.data || []).forEach(function (c) { if (c.id_hubspot) { com.add(String(c.id_hubspot)); if (c.status === 'churn') ex.add(String(c.id_hubspot)); } });
       }
       KB7_PINOS.com = com;
+      KB7_PINOS.ex = ex;
       KB7_PINOS.pedidos = chave;
       kb7Redesenhar();
     } catch (e) {
