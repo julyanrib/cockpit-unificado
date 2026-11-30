@@ -52501,11 +52501,15 @@ PLV3.DURACOES = ['1h', '2h', '3h', '4h'];
 PLV3.ruaHTML = function (D) {
   const st = PLV3.st, e = GV2.e, r = st.rua;
   if (!r) return '';
-  return '<div class="pv3-form" data-pv3-form="rua"><div class="pv3-painel-cab"><div><b>Prospecção de rua · contas novas</b><small>cada lugar que você cadastrar no app (+) nesse dia vira conta da sua carteira</small></div><button type="button" class="pv3-painel-x" data-pv3-acao="ruafechar" aria-label="fechar">×</button></div>'
+
+
+  const ed = r.ed ? D.dias[r.ed.di] : null;
+  return '<div class="pv3-form" data-pv3-form="rua"><div class="pv3-painel-cab"><div><b>' + (ed ? 'Editar prospecção de rua' : 'Prospecção de rua · contas novas') + '</b><small>' + (ed ? e('está em ' + PLV3.rotDia(ed) + ' · mude o que precisar e salve') : 'cada lugar que você cadastrar no app (+) nesse dia vira conta da sua carteira') + '</small></div><button type="button" class="pv3-painel-x" data-pv3-acao="ruafechar" aria-label="fechar">×</button></div>'
     + '<input type="text" data-pv3-rua="regiao" value="' + e(r.regiao || '') + '" placeholder="onde? ex.: Barra da Tijuca (opcional)" autocomplete="off" aria-label="onde">'
     + '<label class="pv3-hora"><span>horário (opcional)</span><input type="time" data-pv3-hora="__rua" value="' + e(st.hora.__rua || '') + '"></label>'
     + '<small>quanto tempo</small><div class="pv3-mini">' + PLV3.DURACOES.map(function (d) { return '<button type="button" class="' + ((r.duracao || '2h') === d ? 'is-on' : '') + '" data-pv3-acao="ruadur:' + d + '" aria-pressed="' + ((r.duracao || '2h') === d) + '">' + d + '</button>'; }).join('') + '</div>'
-    + '<small>pôr no dia</small>' + PLV3.pilulasHTML(D, 'rua:')
+    + (ed ? '<button type="button" class="pv3-dar" data-pv3-acao="rua:' + r.ed.di + '">Salvar em ' + e(PLV3.rotCurto(ed)) + '</button>' : '')
+    + '<small>' + (ed ? 'ou mudar para outro dia' : 'pôr no dia') + '</small>' + PLV3.pilulasHTML(D, 'rua:')
     + '<span class="pv3-form-dica">Não cria tarefa no HubSpot (não há negócio ainda): a prova é o check-in do app, e o resultado aparece no dia como "N contas novas na carteira".</span></div>';
 };
 
@@ -52884,7 +52888,10 @@ PLV3.cartaoHTML = function (D, i, c, f) {
   if (saindo) { cls += ' is-saindo'; selo = PLV3.tagHTML('mudando de dia…', 'is-chip'); }
   const movel = !saindo && !c.fora && !c.feita && !d.passou && c.si != null && c.ref;
   const mOn = movel && st.cMenu === chave;
-  const mudar = movel ? '<button type="button" class="pv3-c-ic' + (mOn ? ' is-on' : '') + '" data-pv3-acao="cmenu:' + chave + '" aria-expanded="' + !!mOn + '" aria-label="' + e('mudar a hora ou o dia de ' + c.nome) + '" title="mudar a hora ou o dia">▾</button>' : '';
+   
+  const editaRua = c.rua && !saindo && !d.passou && c.si != null;
+  const mudar = editaRua ? '<button type="button" class="pv3-c-ic" data-pv3-acao="ruaeditar:' + chave + '" aria-label="editar a prospecção de rua" title="editar o lugar, a hora, a duração ou o dia">▾</button>'
+    : movel ? '<button type="button" class="pv3-c-ic' + (mOn ? ' is-on' : '') + '" data-pv3-acao="cmenu:' + chave + '" aria-expanded="' + !!mOn + '" aria-label="' + e('mudar a hora ou o dia de ' + c.nome) + '" title="mudar a hora ou o dia">▾</button>' : '';
   const extras = (c.acertar ? PLV3.tagHTML(c.acertar, 'is-av') : '') + (c.repetido ? PLV3.tagHTML('repetido no dia', 'is-av') : '') + (c.hora && !c.fixo && !c.feita && !c.rua ? PLV3.tagHTML('marcado ' + c.hora, 'is-chip') : '')
     + (c.comoFoi ? '<a class="pv3-c-link" href="' + e(c.comoFoi) + '" target="_top">como foi? · registrar no app</a>' : '');
   const arr = movel ? ' draggable="true" data-pv3-arraste="g:' + chave + '"' : '';
@@ -53516,16 +53523,29 @@ PLV3.porRua = async function (di) {
   const d = D && D.dias[di];
   if (!PLV3.aceitaSoltar(d)) { PLV3.toast(d && d.feriado ? 'Feriado · ' + d.feriado + ' · escolha outro dia' : 'Esse dia já passou · escolha hoje ou depois', 'atencao'); return false; }
   const g = pl6GradeDoPlano();
-  let si = typeof pl6PrimeiraVaga === 'function' ? pl6PrimeiraVaga(g, di) : g[di].findIndex(function (v) { return v == null; });
-  if (si < 0) si = g[di].length;
   const r = st.rua || {};
+   
+  const ed = r.ed || null;
+  if (ed) {
+    const ve = g[ed.di] && g[ed.di][ed.si];
+    if (!ve || ((typeof ve === 'object') ? ve.id : ve) !== PL6_RUA) { st.rua = null; delete st.hora.__rua; PLV3.toast('Esse bloco mudou de lugar. Abra de novo para editar.', 'atencao'); PLV3.pintar(); return false; }
+  }
+  const noLugar = !!ed && ed.di === di;
+  let si = noLugar ? ed.si : (typeof pl6PrimeiraVaga === 'function' ? pl6PrimeiraVaga(g, di) : g[di].findIndex(function (v) { return v == null; }));
+  if (si < 0) si = g[di].length;
   const hora = st.hora.__rua || (typeof pl6HoraDaFaixa === 'function' && pl6HoraDaFaixa(si)) || (typeof PL6_HORAS !== 'undefined' && PL6_HORAS[0]) || '09:00';
+   
+  const antes = ed && typeof g[ed.di][ed.si] === 'object' ? g[ed.di][ed.si] : {};
   g[di][si] = Object.assign({ id: PL6_RUA, hora: hora, p: 'rua' }, r.regiao ? { regiao: String(r.regiao) } : {}, { duracao: String(r.duracao || '2h') });
+  const novo = g[di][si];
+  Object.keys(antes).forEach(function (k) { if (['id', 'hora', 'p', 'regiao', 'duracao'].indexOf(k) < 0) novo[k] = antes[k]; });
+  if (ed && !noLugar) g[ed.di][ed.si] = null;
   const ok = await PLV3.mutar({ grade: g });
   if (ok) {
     st.rua = null; delete st.hora.__rua;
     PLV3.salvo();
-    PLV3.toast(PLV3.rotDia(d) + ' ' + hora + ' · prospecção de rua no plano · salvo · sem tarefa no HubSpot (não há negócio); a prova é o check-in do app');
+    PLV3.toast(ed ? 'Prospecção de rua atualizada · ' + PLV3.rotDia(d) + ' ' + hora + ' · ' + novo.duracao + (novo.regiao ? ' · ' + novo.regiao : '')
+      : PLV3.rotDia(d) + ' ' + hora + ' · prospecção de rua no plano · salvo · sem tarefa no HubSpot (não há negócio); a prova é o check-in do app');
   }
   PLV3.pintar();
   return ok;
@@ -53565,8 +53585,9 @@ PLV3.tirar = async function (di, si) {
       return ok;
     });
   }
+  const eraRua = ((typeof era === 'object') ? era.id : era) === PL6_RUA;
   g[di][si] = null;
-  if (await PLV3.mutar({ grade: g })) { PLV3.salvo(); PLV3.toast('Saiu do dia e voltou para a fila · se a visita já estava marcada no HubSpot, desmarque na Agenda'); }
+  if (await PLV3.mutar({ grade: g })) { PLV3.salvo(); PLV3.toast(eraRua ? 'Prospecção de rua saiu do dia' : 'Saiu do dia e voltou para a fila · se a visita já estava marcada no HubSpot, desmarque na Agenda'); }
   return PLV3.pintar();
 };
  
@@ -53787,7 +53808,17 @@ PLV3.acao = async function (verbo, arg) {
   if (verbo === 'novofonte') { if (st.novo) st.novo.fonte = arg || 'rua'; return PLV3.pintarFila(); }
   if (verbo === 'novogravar') return PLV3.criarLead();
   if (verbo === 'ruaabrir') { const ab = !st.rua; PLV3.fechar('rua'); st.rua = ab ? { regiao: '', duracao: '2h' } : null; st.filaMin = false; return PLV3.pintar(); }
-  if (verbo === 'ruafechar') { st.rua = null; return PLV3.pintarFila(); }
+  if (verbo === 'ruaeditar') {
+    const pe = String(arg || '').split(':'), edi = Number(pe[0]), esi = Number(pe[1]);
+    const ge = pl6GradeDoPlano(), ve = ge[edi] && ge[edi][esi];
+    if (!ve || ((typeof ve === 'object') ? ve.id : ve) !== PL6_RUA) return PLV3.pintar();
+    PLV3.fechar('rua');
+    st.rua = { regiao: (typeof ve === 'object' && ve.regiao) ? String(ve.regiao) : '', duracao: (typeof ve === 'object' && ve.duracao) ? String(ve.duracao) : '2h', ed: { di: edi, si: esi } };
+    st.hora.__rua = (typeof ve === 'object' && ve.hora) ? String(ve.hora) : '';
+    st.filaMin = false;
+    return PLV3.pintar();
+  }
+  if (verbo === 'ruafechar') { st.rua = null; delete st.hora.__rua; return PLV3.pintarFila(); }
   if (verbo === 'ruadur') { st.rua = Object.assign({ regiao: '' }, st.rua || {}, { duracao: arg || '2h' }); return PLV3.pintarFila(); }
   if (verbo === 'rua') { await PLV3.porRua(Number(arg)); if (!st.rua) PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'ligarem') { st.menu = null; await PLV3.tarefa(ref, 'ligar', num); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
@@ -53907,7 +53938,7 @@ function pv3Ligar(box) {
      
     if (t && t.getAttribute && t.getAttribute('data-pv3-hora')) { const h = String(t.value || ''); if (h) PLV3.st.hora[t.getAttribute('data-pv3-hora')] = h; else delete PLV3.st.hora[t.getAttribute('data-pv3-hora')]; }
     if (t && t.getAttribute && t.getAttribute('data-pv3-novo') && PLV3.st.novo) PLV3.st.novo[t.getAttribute('data-pv3-novo')] = t.value;
-    if (t && t.getAttribute && t.getAttribute('data-pv3-rua') && PLV3.st.rua) PLV3.st.rua.regiao = t.value;
+    if (t && t.getAttribute && t.getAttribute('data-pv3-rua') && PLV3.st.rua) PLV3.st.rua.regiao = String(t.value).trim() ? t.value : '';
     if (t && t.getAttribute && t.getAttribute('data-pv3-btxt') != null) PLV3.st.bTxt[t.getAttribute('data-pv3-btxt')] = t.value;
   });
   box.addEventListener('change', function (ev) {
