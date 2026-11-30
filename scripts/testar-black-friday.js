@@ -18,7 +18,7 @@ const trecho = (a, b) => {
 const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(trecho('PC9-MOTOR-INICIO', 'PC9-MOTOR-FIM') + trecho('PC9-PROMO-INICIO', 'PC9-PROMO-FIM')
-  + '\nthis.api = { pc9Calcular, pc9ComPromo, pc9SemPromo, pc9PromoValida, pc9DiasAtePromo, PC9_PROMO };', ctx);
+  + '\nthis.api = { pc9Calcular, pc9ComPromo, pc9SemPromo, pc9PromoValida, pc9DiasAtePromo, PC9_PROMO, PC9_PROMO_TRI, pc9PeriodoServe, pc9AjustarPeriodo };', ctx);
 const A = ctx.api;
 
 let falhas = 0, n = 0;
@@ -29,12 +29,12 @@ function ok(nome, cond, info) {
 }
 
 const cfg = {
-  planos: { completo: { label: 'Completo', tiers: [{ id: 'basico', name: 'Básico', price: 100 }, { id: 'profissional', name: 'Profissional', price: 200 }] } },
+  planos: { completo: { label: 'Completo', tiers: [{ id: 'basico', name: 'Básico', price: 100 }, { id: 'intermediario', name: 'Inovação', price: 150 }, { id: 'profissional', name: 'Profissional', price: 200 }] } },
   periodicidades: [
     { id: 'mensal', label: 'Mensal', months: 1, discount: 0, creditCard: false },
     { id: 'sem15', label: 'Semestral (-15%)', months: 6, discount: 0.15, creditCard: true },
   ],
-  adicionais: [{ id: 'totem', name: 'Totem', price: 40, perUnit: true, minUnits: 1, availableFor: ['basico', 'profissional'], includedIn: [] }],
+  adicionais: [{ id: 'totem', name: 'Totem', price: 40, perUnit: true, minUnits: 1, availableFor: ['basico', 'intermediario', 'profissional'], includedIn: [] }],
   funcionalidades: [],
 };
 
@@ -45,7 +45,7 @@ ok('em 30/11 a promoção está na calculadora', nov30.periodicidades.some((p) =
 ok('em 1º/12 ela some sozinha', !dez01.periodicidades.some((p) => p.promo));
 ok('em 03/11 faltam 27 dias', A.pc9DiasAtePromo('2026-11-03') === 27, A.pc9DiasAtePromo('2026-11-03'));
 ok('a tabela original não muda (a promoção é cópia)', cfg.periodicidades.length === 2);
-ok('aplicar duas vezes não duplica', A.pc9ComPromo(nov30, '2026-11-30').periodicidades.filter((p) => p.promo).length === 1);
+ok('aplicar duas vezes não duplica', A.pc9ComPromo(nov30, '2026-11-30').periodicidades.filter((p) => p.promo).length === 2);
 
 console.log('\nBlack Friday · o preço');
 const est = { tipoPlano: 'completo', tier: 'profissional', periodicidade: 'blackfriday50', adicionaisAtivos: { totem: true }, quantidades: { totem: 2 } };
@@ -60,6 +60,23 @@ console.log('\nBlack Friday · o editor');
 const limpo = A.pc9SemPromo(nov30);
 ok('o editor recebe a tabela sem a promoção', !limpo.periodicidades.some((p) => p.promo) && limpo.periodicidades.length === 2);
 ok('e o semestral normal continua 15%', limpo.periodicidades.find((p) => p.id === 'sem15').discount === 0.15);
+
+/* FECHAMENTO DE NOVEMBRO (Julyan, 30/11/26: "liberei 50% no trimestral a partir do plano inovação") */
+console.log('\nTrimestral 50% · a partir do Inovação, só em 30/11');
+ok('em 30/11 o trimestral 50% está na calculadora', nov30.periodicidades.some((p) => p.id === 'trimestral50'));
+ok('em 1º/12 ele some', !dez01.periodicidades.some((p) => p.id === 'trimestral50'));
+const tri = (tier) => A.pc9Calcular(nov30, { tipoPlano: 'completo', tier, periodicidade: 'trimestral50', adicionaisAtivos: { totem: true }, quantidades: { totem: 1 } });
+const ti = tri('intermediario'), tp = tri('profissional'), tb = tri('basico');
+ok('Inovação: plano 150 → 75, adicional 40 → 20', ti.planMonthly === 75 && ti.adicionaisTotal === 20, ti.planMonthly + ' / ' + ti.adicionaisTotal);
+ok('Inovação: 3x no cartão, total do trimestre 285', ti.periodo.months === 3 && ti.periodo.creditCard === true && ti.totalContract === 285, ti.totalContract);
+ok('Profissional: 200 → 100', tp.planMonthly === 100, tp.planMonthly);
+ok('Básico NÃO leva o desconto, por nenhum caminho (cai no preço cheio)', tb.planMonthly === 100 && tb.economia === 0 && tb.periodo.id === 'mensal', tb.planMonthly + ' / ' + tb.periodo.id);
+ok('o período serve ao Inovação e não ao Básico', A.pc9PeriodoServe(A.PC9_PROMO_TRI, 'intermediario') && !A.pc9PeriodoServe(A.PC9_PROMO_TRI, 'basico'));
+const est2 = { tipoPlano: 'completo', tier: 'basico', periodicidade: 'trimestral50' };
+ok('trocar para o Básico solta o período', A.pc9AjustarPeriodo(nov30, est2) === true && est2.periodicidade === 'mensal', est2.periodicidade);
+const est3 = { tipoPlano: 'completo', tier: 'profissional', periodicidade: 'trimestral50' };
+ok('no Profissional o período fica', A.pc9AjustarPeriodo(nov30, est3) === false && est3.periodicidade === 'trimestral50');
+ok('a Black Friday semestral continua valendo no Básico', A.pc9Calcular(nov30, { tipoPlano: 'completo', tier: 'basico', periodicidade: 'blackfriday50' }).planMonthly === 50);
 
 if (falhas) { console.log('\nblack friday: ' + falhas + ' de ' + n + ' FALHARAM'); process.exit(1); }
 console.log('\nblack friday: ' + n + ' conferências ok — até 30/11, 50% no plano e nos adicionais, 6x, e o editor nunca grava a promoção.');
