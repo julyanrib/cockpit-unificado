@@ -32130,6 +32130,9 @@ function activateTab(viewId) {
   document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
   const view = document.getElementById(viewId);
   view.classList.add('active');
+  /* o Hoje do executivo não se pinta escondido (H5.pintar): ao voltar, por qualquer caminho, ele se atualiza.
+     Pelo window, e não pelo nome GV2: esta função roda na carga, antes de o bloco do GV2 existir. */
+  if (viewId === 'viewMeuPainel' && typeof window.h5AoAbrirHoje === 'function') window.h5AoAbrirHoje();
   // BLOCO 4 (10/08/26): nem toda view tem botão no menu (Avisos virou drawer, Coaching
   // virou seção de Pessoas). Sem esse guarda, uma chamada antiga a activateTab quebrava
   // o script inteiro num TypeError.
@@ -68980,6 +68983,15 @@ H5.HORAS = [['antes', 'Antes de sair'], ['rua', 'Na rua'], ['fecho', 'Fecho']];
 H5.st = { hora: null, horaDia: null, medido: null, tToast: null, tQuadro: null, esperas: 0 };
 H5.raiz = function () { return typeof document !== 'undefined' && document.getElementById ? document.getElementById('h5Raiz') : null; };
 H5.naTela = function () { const el = H5.raiz(); return !!(el && el.isConnected !== false); };
+/* A ABA ESTÁ ABERTA? (30/11/26, medido função por função: o Hoje era pintado de 13 a 20 vezes na abertura, e 8
+   vezes com o executivo já no Meu funil, cada pintura refazendo a conta inteira do Planejamento.) naTela diz só que
+   o Hoje existe na página; com outra aba na frente ele continua existindo, escondido. */
+H5.visivel = function () {
+  const el = H5.raiz();
+  if (!el) return false;
+  const view = el.closest ? el.closest('.view') : null;
+  return !view || !view.classList || view.classList.contains('active');
+};
 H5.rs = function (n) { return typeof comissaoRs === 'function' ? comissaoRs(n) : 'R$ ' + Math.round(Number(n) || 0); };
 /* "14:30" vira "14h30"; "16:00" vira "16h" */
 H5.hh = function (h) { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); return m ? Number(m[1]) + 'h' + (m[2] === '00' ? '' : m[2]) : ''; };
@@ -69292,13 +69304,29 @@ H5.html = function (V) {
 };
 H5.pintar = function () {
   if (!H5.naTela() || !HJ4.st.rep) return;
+  /* ESCONDIDO NÃO PINTA: o dado novo já está guardado; fica anotado que a tela ficou para trás (st.sujo), e
+     activateTab chama H5.aoAbrir quando ele voltar ao Hoje, por qualquer caminho. */
+  if (!H5.visivel()) { clearTimeout(H5.st.tQuadro); H5.st.sujo = true; return; }
+  H5.st.sujo = false;
   const corpo = document.getElementById('h5Corpo');
   if (!corpo) return;
   let V;
   try { V = H5.modelo(); corpo.innerHTML = H5.html(V); }
   catch (er) { console.error('[hoje v5]', er); corpo.innerHTML = '<div class="h5-tit"><div><h1>Hoje</h1></div></div><p class="h5-fora">' + H5.e('Não consegui montar o Hoje agora (' + ((er && er.message) || 'erro') + ').') + ' <button type="button" class="h5-lk" data-h5="placar">Tentar de novo</button></p>'; return; }
   /* o quadro do desempenho chega sozinho alguns segundos depois de entrar: a tela espera por ele, sem pedir de novo */
-  if (!V.temQuadro && H5.st.esperas < 12) { clearTimeout(H5.st.tQuadro); H5.st.tQuadro = setTimeout(function () { H5.st.esperas++; H5.pintar(); }, 1500); }
+  if (!V.temQuadro && H5.st.esperas < 12) { clearTimeout(H5.st.tQuadro); H5.st.tQuadro = setTimeout(H5.esperarQuadro, 1500); }
+};
+/* ESPERAR NÃO É PINTAR (30/11/26): a cada 1,5 s a tela inteira era refeita só para ver se o quadro tinha chegado,
+   até 12 vezes. Agora a espera olha a mesma condição que a tela usa (GV2.DV2.estado.q) e só pinta quando ele
+   chegou; se não chegar, pinta uma vez no fim da espera, como a última tentativa de antes. */
+/* voltou ao Hoje: se alguma pintura foi pulada enquanto ele estava em outra aba, pinta agora, com o dado de agora */
+H5.aoAbrir = function () { if (H5.st.sujo) H5.pintar(); };
+if (typeof window !== 'undefined') window.h5AoAbrirHoje = H5.aoAbrir;
+H5.esperarQuadro = function () {
+  H5.st.esperas++;
+  const chegou = !!(GV2.DV2 && GV2.DV2.estado && GV2.DV2.estado.q);
+  if (chegou || H5.st.esperas >= 12) return H5.pintar();
+  H5.st.tQuadro = setTimeout(H5.esperarQuadro, 1500);
 };
 H5.toast = function (html, ms) {
   const el = document.getElementById('h5Toast');
