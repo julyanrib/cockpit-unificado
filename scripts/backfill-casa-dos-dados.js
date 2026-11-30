@@ -414,8 +414,13 @@ async function buscarCidade(cidadeCfg, casaToken) {
 /* EM PEDAÇOS (06/10/26). Desde que a importação mora no APP Outbound (Edge Function
    cockpit-robo), Rio (450 contas) e São Paulo (272) voltavam 546 e 503: a Edge estoura
    memória/tempo num lote só, e as cidades pequenas passavam. Lotes de 80, cada um com uma
-   nova tentativa se a recusa for de limite (5xx); um lote que falha não derruba os outros. */
-const TAMANHO_DO_LOTE = 80;
+   nova tentativa se a recusa for de limite (5xx); um lote que falha não derruba os outros.
+
+   LOTES DE 40 (30/11/26). Na abertura de Florianópolis o lote de 80 voltou 546 nas duas
+   tentativas e o de 39 passou limpo. Cidade nova é o pior caso: nenhuma conta é duplicada,
+   então cada uma grava, ganha dono e cria pino. As 80 chegaram a entrar (a Edge caiu depois
+   de gravar), mas a rodada saiu vermelha dizendo que não. */
+const TAMANHO_DO_LOTE = 40;
 async function importarLote(leadsCidade, importSecret) {
   if (leadsCidade.length === 0) return { inseridos: 0, duplicados: 0 };
   let inseridos = 0, duplicados = 0;

@@ -387,8 +387,8 @@ checar('a importação vai em lotes menores que o teto do endpoint',
 
 /* 30/11/26: o teto de verdade é a memória da Edge cockpit-robo, não os 500 do endpoint.
    Com 200 por lote as rodadas de 01/10 e 01/11 voltaram 546 nos dois lotes e nada entrou. */
-checar('o lote cabe na Edge do APP (no máximo 100 por chamada)',
-  Number((coletor.match(/const TAMANHO_DO_LOTE = (\d+);/) || [])[1]) <= 100,
+checar('o lote cabe na Edge do APP (no máximo 40 por chamada)',
+  Number((coletor.match(/const TAMANHO_DO_LOTE = (\d+);/) || [])[1]) <= 40,
   'lote de 200 estoura a memória da Edge (546 WORKER_RESOURCE_LIMIT) e a rodada inteira cai');
 
 checar('recusa de limite (5xx) ganha uma segunda tentativa',
