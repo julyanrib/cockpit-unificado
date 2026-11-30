@@ -25679,6 +25679,9 @@ function activateTab(viewId) {
   const view = document.getElementById(viewId);
   view.classList.add('active');
 
+
+  if (viewId === 'viewMeuPainel' && typeof window.h5AoAbrirHoje === 'function') window.h5AoAbrirHoje();
+
   let btn = document.querySelector(`.tab-btn[data-view="${viewId}"]`);
   if (viewId === 'viewAgenda' && typeof agendaEstado !== 'undefined') {
     const alvo = agendaEstado.subview === 'semana' ? 'tabBtnAgendaSemana' : 'tabBtnAgenda';
@@ -58463,6 +58466,14 @@ H5.HORAS = [['antes', 'Antes de sair'], ['rua', 'Na rua'], ['fecho', 'Fecho']];
 H5.st = { hora: null, horaDia: null, medido: null, tToast: null, tQuadro: null, esperas: 0 };
 H5.raiz = function () { return typeof document !== 'undefined' && document.getElementById ? document.getElementById('h5Raiz') : null; };
 H5.naTela = function () { const el = H5.raiz(); return !!(el && el.isConnected !== false); };
+
+
+H5.visivel = function () {
+  const el = H5.raiz();
+  if (!el) return false;
+  const view = el.closest ? el.closest('.view') : null;
+  return !view || !view.classList || view.classList.contains('active');
+};
 H5.rs = function (n) { return typeof comissaoRs === 'function' ? comissaoRs(n) : 'R$ ' + Math.round(Number(n) || 0); };
  
 H5.hh = function (h) { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); return m ? Number(m[1]) + 'h' + (m[2] === '00' ? '' : m[2]) : ''; };
@@ -58775,13 +58786,28 @@ H5.html = function (V) {
 };
 H5.pintar = function () {
   if (!H5.naTela() || !HJ4.st.rep) return;
+
+
+  if (!H5.visivel()) { clearTimeout(H5.st.tQuadro); H5.st.sujo = true; return; }
+  H5.st.sujo = false;
   const corpo = document.getElementById('h5Corpo');
   if (!corpo) return;
   let V;
   try { V = H5.modelo(); corpo.innerHTML = H5.html(V); }
   catch (er) { console.error('[hoje v5]', er); corpo.innerHTML = '<div class="h5-tit"><div><h1>Hoje</h1></div></div><p class="h5-fora">' + H5.e('Não consegui montar o Hoje agora (' + ((er && er.message) || 'erro') + ').') + ' <button type="button" class="h5-lk" data-h5="placar">Tentar de novo</button></p>'; return; }
    
-  if (!V.temQuadro && H5.st.esperas < 12) { clearTimeout(H5.st.tQuadro); H5.st.tQuadro = setTimeout(function () { H5.st.esperas++; H5.pintar(); }, 1500); }
+  if (!V.temQuadro && H5.st.esperas < 12) { clearTimeout(H5.st.tQuadro); H5.st.tQuadro = setTimeout(H5.esperarQuadro, 1500); }
+};
+
+
+ 
+H5.aoAbrir = function () { if (H5.st.sujo) H5.pintar(); };
+if (typeof window !== 'undefined') window.h5AoAbrirHoje = H5.aoAbrir;
+H5.esperarQuadro = function () {
+  H5.st.esperas++;
+  const chegou = !!(GV2.DV2 && GV2.DV2.estado && GV2.DV2.estado.q);
+  if (chegou || H5.st.esperas >= 12) return H5.pintar();
+  H5.st.tQuadro = setTimeout(H5.esperarQuadro, 1500);
 };
 H5.toast = function (html, ms) {
   const el = document.getElementById('h5Toast');
