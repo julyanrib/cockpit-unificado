@@ -5285,6 +5285,8 @@
   .pc9-bf.is-on .pc9-bf-bt{background:#FFD400;color:#0B0B0F;}
   .pc9-per.is-promo{border-color:#E51A31;background:linear-gradient(135deg,rgba(229,26,49,.12),rgba(255,212,0,.12));}
   .pc9-per.is-promo .pc9-desc{background:#E51A31;color:#fff;}
+  .pc9-per:disabled{opacity:.5;cursor:not-allowed;}
+  .pc9-per:disabled .pc9-desc{background:transparent;color:var(--muted);padding-left:0;}
   .pc9-p-bf{display:inline-block;margin:0 0 6px;padding:3px 9px;border-radius:999px;background:#FFD400;color:#0B0B0F;font:800 9px var(--font-body);letter-spacing:2px;}
   .pc9-ads{gap:12px;}
   .pc9-h2{margin:0;font:700 12px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
@@ -21910,7 +21912,10 @@ function pc9Calcular(config, estado) {
   const plano = config.planos[tipoPlano];
   const tier = pc9TierValido(config, tipoPlano, estado.tier);
   const tierData = plano.tiers.find(function (t) { return t.id === tier; });
-  const periodo = config.periodicidades.find(function (p) { return p.id === estado.periodicidade; }) || config.periodicidades[0];
+  /* PERÍODO SÓ DE ALGUNS PLANOS (30/11/26): a oferta do trimestral vale do Inovação para cima. Pedido com um
+     plano fora da lista, o cálculo cai no primeiro período da tabela (o cheio), venha de onde vier o pedido. */
+  const pedido = config.periodicidades.find(function (p) { return p.id === estado.periodicidade; });
+  const periodo = (pedido && !(Array.isArray(pedido.tiers) && pedido.tiers.indexOf(tier) < 0)) ? pedido : config.periodicidades[0];
   const meses = periodo.months || 1;
   const basePrice = Number(tierData.price) || 0;
   const planMonthly = pc9PrecoComDesconto(basePrice, periodo);
@@ -22078,42 +22083,69 @@ function pc9EhGestor() { return !!(sessaoAtual && sessaoAtual.role === 'manager'
    dele), 6x no cartão, só até 30/11 (BRT). Mora no código, não em pricing_config: some sozinho em 1º/12 e o
    editor de preços nunca o grava na tabela (pc9SemPromo). */
 /* PC9-PROMO-INICIO */
-const PC9_PROMO = { id: 'blackfriday50', label: 'Semestral Black Friday (-50%)', months: 6, discount: 0.5, creditCard: true, promo: 'blackfriday', ate: '2026-11-30' };
+const PC9_PROMO = { id: 'blackfriday50', label: 'Semestral Black Friday (-50%)', months: 6, discount: 0.5, creditCard: true, promo: 'blackfriday', ate: '2026-11-30',
+  kick: 'Black Friday Takeat', nome: 'Semestral', prazo: 'semestre', selo: 'BLACK FRIDAY · 50% OFF', acao: 'Aplicar Black Friday' };
+/* FECHAMENTO DE NOVEMBRO (Julyan, 30/11/26: "liberei 50% no trimestral a partir do plano inovação"). Mesmo molde:
+   3 meses, 50% em tudo, 3x no cartão, só em 30/11 (BRT). `tiers` é a lista de planos em que vale: o Básico fica
+   de fora, e plano novo só entra se alguém o puser aqui. */
+const PC9_PROMO_TRI = { id: 'trimestral50', label: 'Trimestral (-50%)', months: 3, discount: 0.5, creditCard: true, promo: 'trimestral50', ate: '2026-11-30',
+  tiers: ['intermediario', 'profissional', 'enterprise'],
+  kick: 'Fechamento de novembro', nome: 'Trimestral', prazo: 'trimestre', selo: 'SÓ HOJE · 50% OFF', acao: 'Aplicar trimestral 50%' };
+const PC9_PROMOS = [PC9_PROMO_TRI, PC9_PROMO];
 function pc9HojeBRT() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
-function pc9PromoValida(hoje) { return (hoje || pc9HojeBRT()) <= PC9_PROMO.ate; }
+function pc9PromoValida(hoje, promo) { return (hoje || pc9HojeBRT()) <= (promo || PC9_PROMO).ate; }
 function pc9ComPromo(cfg, hoje) {
   if (!cfg || !Array.isArray(cfg.periodicidades)) return cfg;
-  const sem = cfg.periodicidades.filter(function (p) { return p.id !== PC9_PROMO.id; });
-  return Object.assign({}, cfg, { periodicidades: pc9PromoValida(hoje) ? sem.concat([Object.assign({}, PC9_PROMO)]) : sem });
+  const ids = PC9_PROMOS.map(function (p) { return p.id; });
+  const sem = cfg.periodicidades.filter(function (p) { return ids.indexOf(p.id) < 0; });
+  const valem = PC9_PROMOS.filter(function (p) { return pc9PromoValida(hoje, p); }).map(function (p) { return Object.assign({}, p); });
+  return Object.assign({}, cfg, { periodicidades: sem.concat(valem) });
 }
 function pc9SemPromo(cfg) {
   return Object.assign({}, cfg, { periodicidades: (cfg.periodicidades || []).filter(function (p) { return !p.promo; }) });
 }
-function pc9DiasAtePromo(hoje) {
-  const a = new Date((hoje || pc9HojeBRT()) + 'T12:00:00Z'), b = new Date(PC9_PROMO.ate + 'T12:00:00Z');
+function pc9DiasAtePromo(hoje, promo) {
+  const a = new Date((hoje || pc9HojeBRT()) + 'T12:00:00Z'), b = new Date((promo || PC9_PROMO).ate + 'T12:00:00Z');
   return Math.round((b - a) / 86400000);
+}
+/* o período vale para este plano? (sem lista, vale para todos) */
+function pc9PeriodoServe(p, tier) { return !p || !Array.isArray(p.tiers) || p.tiers.indexOf(tier) >= 0; }
+/* o estado nunca fica num período vencido nem num que o plano escolhido não tem */
+function pc9AjustarPeriodo(cfg, e) {
+  if (!cfg || !e) return false;
+  const p = cfg.periodicidades.find(function (x) { return x.id === e.periodicidade; });
+  if (p && pc9PeriodoServe(p, e.tier)) return false;
+  e.periodicidade = cfg.periodicidades[0] && cfg.periodicidades[0].id;
+  return true;
 }
 /* PC9-PROMO-FIM */
 /* O card da Black Friday: o preço do plano escolhido, de/por, e um clique aplica na proposta */
 function pc9PromoHTML() {
   const cfg = PC9.cfg, e = PC9.estado;
-  const promo = cfg && cfg.periodicidades.find(function (p) { return p.promo === 'blackfriday'; });
-  if (!promo) return '';
-  const on = e.periodicidade === promo.id;
-  const c = pc9Calcular(cfg, Object.assign({}, e, { periodicidade: promo.id }));
-  const dias = pc9DiasAtePromo();
-  const prazo = dias <= 0 ? 'último dia: só hoje' : dias === 1 ? 'termina amanhã, 30/11' : 'só até 30/11 · faltam ' + dias + ' dias';
-  return '<section class="pc9-bf' + (on ? ' is-on' : '') + '" aria-label="Black Friday Takeat">'
-    + '<div class="pc9-bf-esq"><span class="pc9-bf-kick">Black Friday Takeat</span>'
-    + '<p class="pc9-bf-tit">Semestral com <b>50% OFF</b></p>'
-    + '<p class="pc9-bf-sub">Plano e adicionais pela metade · 6x no cartão · ' + esc(prazo) + '</p></div>'
-    + '<div class="pc9-bf-preco"><span class="pc9-bf-plano">' + esc(c.tierData.name) + '</span>'
-    + '<s>' + pc9BRL(c.fullMonthly) + '/mês</s>'
-    + '<b>' + pc9BRL(c.totalMonthly) + '<small>/mês</small></b>'
-    + '<span class="pc9-bf-eco">economia de ' + pc9BRL(c.economia) + ' no semestre</span></div>'
-    + '<button type="button" class="pc9-bf-bt" data-pc9-per="' + esc(promo.id) + '" aria-pressed="' + on + '">'
-    + (on ? pc9Ico('check', 14, 3) + '<span>Aplicado na proposta</span>' : '<span>Aplicar Black Friday</span>') + '</button>'
-    + '</section>';
+  if (!cfg) return '';
+  return cfg.periodicidades.filter(function (p) { return p.promo; }).map(function (promo) {
+    /* plano fora da oferta (o Básico no trimestral): o card mostra o primeiro plano em que ela vale, e o botão leva a ele */
+    const serve = pc9PeriodoServe(promo, e.tier);
+    const tiers = (cfg.planos[e.tipoPlano] && cfg.planos[e.tipoPlano].tiers) || [];
+    const alvo = serve ? e.tier : ((tiers.find(function (x) { return pc9PeriodoServe(promo, x.id); }) || {}).id || e.tier);
+    const primeiro = Array.isArray(promo.tiers) ? tiers.find(function (x) { return promo.tiers.indexOf(x.id) >= 0; }) : null;
+    const on = serve && e.periodicidade === promo.id;
+    const c = pc9Calcular(cfg, Object.assign({}, e, { tier: alvo, periodicidade: promo.id }));
+    const dias = pc9DiasAtePromo(null, promo);
+    const prazo = dias <= 0 ? 'último dia: só hoje' : dias === 1 ? 'termina amanhã' : 'faltam ' + dias + ' dias';
+    return '<section class="pc9-bf' + (on ? ' is-on' : '') + '" aria-label="' + esc(promo.kick) + '">'
+      + '<div class="pc9-bf-esq"><span class="pc9-bf-kick">' + esc(promo.kick) + '</span>'
+      + '<p class="pc9-bf-tit">' + esc(promo.nome) + ' com <b>50% OFF</b></p>'
+      + '<p class="pc9-bf-sub">' + (primeiro ? 'A partir do ' + esc(primeiro.name) + ' · ' : '') + 'Plano e adicionais pela metade · ' + promo.months + 'x no cartão · ' + esc(prazo) + '</p></div>'
+      + '<div class="pc9-bf-preco"><span class="pc9-bf-plano">' + esc(c.tierData.name) + '</span>'
+      + '<s>' + pc9BRL(c.fullMonthly) + '/mês</s>'
+      + '<b>' + pc9BRL(c.totalMonthly) + '<small>/mês</small></b>'
+      + '<span class="pc9-bf-eco">economia de ' + pc9BRL(c.economia) + ' no ' + esc(promo.prazo) + '</span></div>'
+      + '<button type="button" class="pc9-bf-bt" data-pc9-per="' + esc(promo.id) + '"' + (serve ? '' : ' data-pc9-sobe="' + esc(alvo) + '"') + ' aria-pressed="' + on + '">'
+      + (on ? pc9Ico('check', 14, 3) + '<span>Aplicado na proposta</span>'
+        : '<span>' + esc(serve ? promo.acao : 'Aplicar no ' + c.tierData.name) + '</span>') + '</button>'
+      + '</section>';
+  }).join('');
 }
 
 async function pc9Carregar(forcar) {
@@ -22130,7 +22162,7 @@ async function pc9Carregar(forcar) {
     if (!PC9.estado) PC9.estado = pc9EstadoInicial(r.data);
     PC9.estado.tier = pc9TierValido(r.data, PC9.estado.tipoPlano in r.data.planos ? PC9.estado.tipoPlano : Object.keys(r.data.planos)[0], PC9.estado.tier);
     if (!(PC9.estado.tipoPlano in r.data.planos)) PC9.estado.tipoPlano = Object.keys(r.data.planos)[0];
-    if (!r.data.periodicidades.some(function (p) { return p.id === PC9.estado.periodicidade; })) PC9.estado.periodicidade = r.data.periodicidades[0] && r.data.periodicidades[0].id;
+    pc9AjustarPeriodo(r.data, PC9.estado);
     pc9Sincronizar();
     return r.data;
   })().finally(function () { PC9.carregando = null; });
@@ -22162,9 +22194,12 @@ function pc9ConfigHTML() {
   }).join('');
   const pers = cfg.periodicidades.map(function (p) {
     const on = e.periodicidade === p.id;
-    return '<button type="button" class="pc9-opc pc9-per' + (on ? ' is-on' : '') + (p.promo ? ' is-promo' : '') + '" data-pc9-per="' + esc(p.id) + '" aria-pressed="' + on + '">'
+    const serve = pc9PeriodoServe(p, e.tier);
+    const desde = serve ? null : plano.tiers.find(function (x) { return p.tiers.indexOf(x.id) >= 0; });
+    return '<button type="button" class="pc9-opc pc9-per' + (on ? ' is-on' : '') + (p.promo ? ' is-promo' : '') + '" data-pc9-per="' + esc(p.id) + '" aria-pressed="' + on + '"' + (serve ? '' : ' disabled') + '>'
       + '<span class="pc9-opc-nome">' + esc(p.label) + '</span>'
-      + (p.discount > 0 ? '<span class="pc9-desc">-' + Math.round(p.discount * 10000) / 100 + '% desconto</span>' : '')
+      + (!serve ? '<span class="pc9-desc">a partir do ' + esc(desde ? desde.name : 'plano acima') + '</span>'
+        : p.discount > 0 ? '<span class="pc9-desc">-' + Math.round(p.discount * 10000) / 100 + '% desconto</span>' : '')
       + (p.creditCard ? '<span class="pc9-cartao">' + pc9Ico('cartao', 10) + 'Cartão de crédito</span>' : '')
       + '</button>';
   }).join('');
@@ -22219,7 +22254,7 @@ function pc9PropostaHTML() {
   const ano = new Date().getFullYear();
   return '<div class="pc9-prop" id="pc9Proposta">'
     + '<div class="pc9-p-topo"><div class="pc9-p-logo"><img src="assets/logo-takeat-tradicional.png" alt="Takeat"></div>'
-    + '<div class="pc9-p-plano">' + (c.periodo.promo === 'blackfriday' ? '<p class="pc9-p-bf">BLACK FRIDAY · 50% OFF</p>' : '') + '<p class="pc9-p-k">' + esc(c.plano.label) + ' · ' + esc(c.periodo.label) + '</p>'
+    + '<div class="pc9-p-plano">' + (c.periodo.promo ? '<p class="pc9-p-bf">' + esc(c.periodo.selo || '50% OFF') + '</p>' : '') + '<p class="pc9-p-k">' + esc(c.plano.label) + ' · ' + esc(c.periodo.label) + '</p>'
     + '<p class="pc9-p-tier">' + esc(c.tierData.name) + '</p></div></div>'
     + '<div class="pc9-p-bloco"><p class="pc9-p-rot">Funcionalidades</p><div class="pc9-p-cols">'
     + '<div class="pc9-p-col">' + esq.map(secao).join('') + '</div><div class="pc9-p-col">' + dir.map(secao).join('') + '</div></div></div>'
@@ -22242,10 +22277,11 @@ function pc9PropostaHTML() {
 
 function pc9TelaHTML() {
   /* a promoção vence com a aba aberta: passada a data, sai da tabela em memória e do estado */
-  if (PC9.cfg && !pc9PromoValida() && PC9.cfg.periodicidades.some(function (x) { return x.promo; })) {
+  if (PC9.cfg && PC9.cfg.periodicidades.some(function (x) { return x.promo && !pc9PromoValida(null, x); })) {
     PC9.cfg = pc9ComPromo(PC9.cfg);
-    if (PC9.estado && PC9.estado.periodicidade === PC9_PROMO.id) { PC9.estado.periodicidade = PC9.cfg.periodicidades[0].id; pc9Sincronizar(); }
+    precificacaoCache = pc9ParaCacheAntigo(PC9.cfg);
   }
+  if (pc9AjustarPeriodo(PC9.cfg, PC9.estado)) pc9Sincronizar();
   return '<div class="pc9">'
     + '<div class="pc9-topo"><div><h1 class="pc9-h1">Calculadora de Planos</h1>'
     + '<p class="pc9-sub">Simule a proposta comercial do cliente em tempo real</p></div>'
@@ -22295,8 +22331,14 @@ function pc9Ligar(slot) {
     e.tier = pc9TierValido(cfg, e.tipoPlano, e.tier);
     pc9Redesenhar();
   }); });
-  slot.querySelectorAll('[data-pc9-tier]').forEach(function (b) { b.addEventListener('click', function () { e.tier = b.getAttribute('data-pc9-tier'); pc9Redesenhar(); }); });
-  slot.querySelectorAll('[data-pc9-per]').forEach(function (b) { b.addEventListener('click', function () { e.periodicidade = b.getAttribute('data-pc9-per'); pc9Redesenhar(); }); });
+  slot.querySelectorAll('[data-pc9-tier]').forEach(function (b) { b.addEventListener('click', function () { e.tier = b.getAttribute('data-pc9-tier'); pc9AjustarPeriodo(cfg, e); pc9Redesenhar(); }); });
+  slot.querySelectorAll('[data-pc9-per]').forEach(function (b) { b.addEventListener('click', function () {
+    const sobe = b.getAttribute('data-pc9-sobe');
+    if (sobe) e.tier = sobe;
+    e.periodicidade = b.getAttribute('data-pc9-per');
+    pc9AjustarPeriodo(cfg, e);
+    pc9Redesenhar();
+  }); });
   slot.querySelectorAll('[data-pc9-ad]').forEach(function (b) { b.addEventListener('click', function () {
     const id = b.getAttribute('data-pc9-ad');
     if (e.adicionaisAtivos[id]) delete e.adicionaisAtivos[id]; else e.adicionaisAtivos[id] = true;
@@ -22575,7 +22617,7 @@ async function pc9SalvarEditor() {
     PC9.rascunho = JSON.parse(JSON.stringify(pc9SemPromo(PC9.cfg)));
     PC9.estado.tipoPlano = (PC9.estado.tipoPlano in PC9.cfg.planos) ? PC9.estado.tipoPlano : Object.keys(PC9.cfg.planos)[0];
     PC9.estado.tier = pc9TierValido(PC9.cfg, PC9.estado.tipoPlano, PC9.estado.tier);
-    if (!PC9.cfg.periodicidades.some(function (p) { return p.id === PC9.estado.periodicidade; })) PC9.estado.periodicidade = PC9.cfg.periodicidades[0].id;
+    pc9AjustarPeriodo(PC9.cfg, PC9.estado);
     PC9.msg = { ok: true, html: '<b>Salvo.</b> A calculadora de todo o time já usa os valores novos; a versão anterior ficou guardada.' };
   } catch (e) {
     PC9.msg = { ok: false, html: '<b>Não salvei:</b> ' + esc(e && e.message || 'erro desconhecido') };
