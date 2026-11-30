@@ -14787,6 +14787,11 @@ function aoVivoAplicarNegocio(n) {
     return true;
   }
   if (n.fechada && !antigo) return false;
+  /* RECICLAGEM AO VIVO (30/11/26): o servidor passou a devolver o cartão do negócio em Reciclagem (antes
+     respondia "fora" e o cartão sumia até a carga seguinte do robô). Quem JÁ está na lista de Reciclagem
+     do robô fica como está: a linha de lá sabe há quantos dias ele está parado, e a do espelho não. */
+  if (!antigo && String(n.stageId) === '1398311191'
+    && ['leadsReciclagem', 'leadsReciclagem60'].some(function (k) { return Array.isArray(DATA[k]) && DATA[k].some(function (l) { return l && String(l.id) === id; }); })) return false;
   const card = Object.assign({}, n.card, (antigo && antigo.notas) ? { notas: antigo.notas } : {});
   /* negócio novo entra pela função dona (ela também soma o contador do rep); o card
      inteiro vai como props, para a linha nascer igual à da carga */
@@ -20223,6 +20228,21 @@ function kb7Confirmar(lead, de, para, props, extra) {
   };
   const relogio = setTimeout(firmar, 5000);
   if (KB7.pendente[id]) KB7.pendente[id].firmar = firmar;
+}
+/* SAIU DA TELA ANTES DOS 5 s (30/11/26, Julyan: "quero que mude na hora no hub"): o movimento esperava o
+   relógio do Desfazer para ir ao HubSpot, e quem fechava a aba, trocava de app no celular ou recarregava
+   nesse intervalo perdia a mudança sem aviso. Ao esconder a página, tudo o que está na janela do Desfazer
+   é firmado na hora, sem esperar o relógio (sem sinal, cai na fila de sempre). Trocar de aba ou de app não
+   interrompe a gravação; fechar a aba no meio do envio ainda pode cortar, e isso o navegador não garante. */
+function kb7FirmarPendentes() {
+  Object.keys(KB7.pendente || {}).forEach(function (k) {
+    const p = KB7.pendente[k];
+    if (p && typeof p.firmar === 'function') { try { p.firmar(); } catch (e) { /* o relógio ainda firma */ } }
+  });
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', function () { if (document.hidden) kb7FirmarPendentes(); });
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', kb7FirmarPendentes);
 }
 
 async function kb7Gravar(lead, de, para, props, extra) {
