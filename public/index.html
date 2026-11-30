@@ -3602,7 +3602,10 @@
   .pc9-acoes .prc-barra-conta > span:first-child{flex:1 1 100%;}
   
   .pc9-acoes .prc-barra-conta:has(#prcTrocarConta) > span:first-child{display:none;}
-  .pc9-acoes .prc-barra-conta > small{flex:1 1 200px;}
+  .pc9-acoes .prc-barra-conta > b{order:0;flex:1 1 0;min-width:0;}
+  .pc9-acoes .prc-barra-conta #prcTrocarConta{order:1;margin-left:auto;}
+  .pc9-acoes .prc-barra-conta > span{order:2;}
+  .pc9-acoes .prc-barra-conta > small{order:3;flex:1 1 150px;}
   .pc9-acoes #prcCliente{flex:2 1 200px;width:auto !important;min-width:0;}
   .pc9-acoes #prcTelefone{flex:1 1 140px;width:auto !important;min-width:0;}
   .pc9-acoes-sec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
@@ -17070,10 +17073,12 @@ function prcRegistrarNoNegocio() {
 
   const etapa = alvo.tipo === 'negociacao' ? PRC_ETAPA_NEGOCIACAO : PRC_ETAPA_DEMO;
   const comPrefill = Object.assign({}, alvo.lead);
-  if (alvo.tipo === 'negociacao') {
-    comPrefill.plano_apresentado = prcPlanoApresentadoHubSpot(tipo, c.plano);
-    comPrefill.valor_de_mrr = c.mensal;
-  }
+
+
+  const planoHub = prcPlanoApresentadoHubSpot(tipo, c.plano);
+  if (planoHub) comPrefill.plano_apresentado = planoHub;
+   
+  if (c.mensal > 0) { comPrefill.valor_de_mrr = c.mensal; comPrefill.mrr = c.mensal; }
   abrirPassagemDeEtapa(comPrefill, etapa, atualizado => {
      
     if (precificacaoEstado.conta && atualizado) {
@@ -17499,7 +17504,7 @@ function prcBarraContaHTML() {
       + `<b style="font:900 13px 'Poppins',sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(conta.nome)}</b>`
       + (etiquetaEtapa ? pill('etapa · <b style="color:var(--ink);">' + esc(String(etiquetaEtapa)) + '</b>') : '')
       + (conta.dor ? pill('dor · <b style="color:#E51A31;">' + esc(String(conta.dor)) + '</b>') : '')
-      + `<small style="font:700 10px 'Poppins',sans-serif;color:var(--muted2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${conta.sistema ? 'usa hoje: ' + esc(conta.sistema) : 'sistema atual não registrado'}${conta.telefone ? ' · ' + esc(conta.telefone) : ''}</small>`
+      + `<small style="font:700 10px 'Poppins',sans-serif;color:var(--muted2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${conta.telefone ? esc(conta.telefone) + ' · ' : ''}${conta.sistema ? 'usa hoje: ' + esc(conta.sistema) : 'sistema atual não registrado'}</small>`
       + `<button type="button" id="prcTrocarConta" class="prc5-toque" style="flex:none;height:30px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font:800 10.5px 'Poppins',sans-serif;color:var(--muted);cursor:pointer;white-space:nowrap;">trocar conta</button>`);
   }
 
@@ -18612,13 +18617,15 @@ function prcBlocoPassoHTML() {
     <button type="button" id="prcMostrarCliente" class="prc5-toque" title="Mostra só a proposta, em tela cheia, para o dono ler" style="${sec}">Virar para o cliente</button>
     ${v5MapaDaProposta()}
   </div>
+  <!-- A frase de baixo dizia "entra na sua Agenda ao enviar" e era falsa (medido em 30/11/26): o envio pelo WhatsApp
+       gera a imagem, copia e abre a conversa, e não grava nada. O passo vai escrito na mensagem; é isso que ela diz agora. -->
   <div class="pc9-passo">
     <span class="pc9-rot">Próximo passo</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
       ${PRC_PASSOS.map(op => chip(op.rotulo, prcPassoAtivo(op), 'data-prc-passo="' + op.id + '"')).join('')}
       ${chip('escolher dia e hora', custom, 'data-prc-passo="escolher"')}
     </div>
-    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · entra na sua Agenda ao enviar' : 'entra na sua Agenda ao enviar'}</small>
+    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · vai escrito na mensagem ao cliente' : 'vai escrito na mensagem ao cliente'}</small>
   </div>`;
 }
 function textoPropostaPrecificacao() {
