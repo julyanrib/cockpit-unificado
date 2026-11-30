@@ -385,6 +385,16 @@ checar('a importação vai em lotes menores que o teto do endpoint',
     && Number(coletor.match(/const TAMANHO_DO_LOTE = (\d+);/)[1]) <= 400,
   'acima do teto de 500 o importador recusa a chamada inteira e a rodada não traz nada');
 
+/* 30/11/26: o teto de verdade é a memória da Edge cockpit-robo, não os 500 do endpoint.
+   Com 200 por lote as rodadas de 01/10 e 01/11 voltaram 546 nos dois lotes e nada entrou. */
+checar('o lote cabe na Edge do APP (no máximo 100 por chamada)',
+  Number((coletor.match(/const TAMANHO_DO_LOTE = (\d+);/) || [])[1]) <= 100,
+  'lote de 200 estoura a memória da Edge (546 WORKER_RESOURCE_LIMIT) e a rodada inteira cai');
+
+checar('recusa de limite (5xx) ganha uma segunda tentativa',
+  /tentativa <= 2/.test(coletor) && /resp\.status < 500 \|\| tentativa === 2/.test(coletor),
+  'um 546 passageiro derruba o lote sem nova chance, como nas rodadas de outubro e novembro');
+
 checar('os lotes vão um de cada vez',
   /for \(let i = 0; i < lotes\.length; i\+\+\)/.test(coletor)
     && /await fetch\(`\$\{COCKPIT_URL\}\/api\/importar-leads`/.test(coletor),
