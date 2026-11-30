@@ -29564,12 +29564,12 @@ async function pl6CarregarPinos() {
   try {
     const comPino = new Set();
     if (deals.length) {
-      const r = await supa.from('clients').select('id_hubspot, empresa, nome, bairro, latitude, longitude').in('id_hubspot', deals.slice(0, 300));
+      const r = await supa.from('clients').select('id_hubspot, empresa, nome, bairro, latitude, longitude, status').in('id_hubspot', deals.slice(0, 300));
       if (r.error) throw r.error;
       const doApp = new Map();
       (r.data || []).forEach(function (c) {
         comPino.add('c-' + c.id_hubspot); comPino.add('r-' + c.id_hubspot);
-        const x = { nome: String(c.empresa || c.nome || 'conta'), regiao: c.bairro ? String(c.bairro) : null,
+        const x = { nome: String(c.empresa || c.nome || 'conta'), regiao: c.bairro ? String(c.bairro) : null, status: c.status ? String(c.status) : null,
           lat: c.latitude == null ? null : Number(c.latitude), lng: c.longitude == null ? null : Number(c.longitude) };
         doApp.set('c-' + c.id_hubspot, x); doApp.set('r-' + c.id_hubspot, x);
       });
@@ -62415,6 +62415,29 @@ PLV3.idxDoLead = function (l) {
   const i = GV2.ETAPA_IDS.indexOf(String(l.stageId || ''));
   return i < 0 ? 0 : i;
 };
+/* O QUE ELE VAI FAZER É O QUE O APP DIZ (30/11/26, Julyan: "o que for no app tem que ir a mesma coisa no planejamento").
+   O cartão mostrava a ETAPA do negócio, e quem não tem negócio no funil do Field (cliente, ex-cliente) caía em
+   "Prospecção": 7 clientes e 10 ex-clientes do plano do Jean liam "Prospecção". Agora a primeira palavra é a ação
+   que o app gravou na faixa (campo a, 0175), com as mesmas regras do app (src/utils/acoesDoPlano.ts): cliente é
+   visita de relacionamento; a prospecção de ex-cliente, Reciclagem ou Perdido é visita de reativação. */
+PLV3.acaoDoItem = function (it, l) {
+  const pino = it && it.id && typeof PL6_DO_APP !== 'undefined' && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null;
+  const status = pino && pino.status ? pino.status : '';
+  const etapa = l && l.stageId ? String(l.stageId) : '';
+  const cliente = status === 'cliente' || status === 'ganho_fs' || !!(it && it.p === 'relac');
+  const reativ = status === 'churn' || etapa === '1398311191' || etapa === '1396006164';
+  let a = it && it.a ? String(it.a) : '';
+  if (!a) a = cliente ? 'rel' : reativ ? 'prosp' : '';
+  if (a === 'prosp' && reativ && !cliente) a = 'reativ';
+  return a || null;
+};
+/* a linha do cartão: ação · etapa · bairro. A etapa só entra quando o negócio está mesmo no funil e a ação não é
+   relacionamento nem reativação (nesses dois "Prospecção" ao lado só confunde). */
+PLV3.oQueVai = function (c, etapaNome) {
+  const rot = c && c.acao && typeof PL6_ACOES !== 'undefined' ? PL6_ACOES[c.acao] : '';
+  if (!rot) return etapaNome || '';
+  return rot + (c.etapaReal && c.acao !== 'rel' && c.acao !== 'reativ' && etapaNome ? ' · ' + etapaNome : '');
+};
 PLV3.hhmm = function () { const a = GV2.agoraBR ? GV2.agoraBR() : null; return a ? String(Math.floor(a.min / 60)).padStart(2, '0') + ':' + String(a.min % 60).padStart(2, '0') : ''; };
 PLV3.rotDia = function (d) { return d ? d.rot + ' ' + d.data : ''; };
 PLV3.rotCurto = function (d) { return d ? d.rot + ' ' + String(d.data).slice(0, 2) : ''; };
@@ -62486,6 +62509,8 @@ PLV3.dados = function (rep) {
         novas: it.tipo === 'rua' && (d.passou || d.hoje) ? PLV3.contasNovasDoDia(rep, d.iso) : null,
         duracao: it.tipo === 'rua' ? (it.duracao || null) : null,
         etapaIdx: PLV3.idxDoLead(l), bairro: l ? l.regiao : null, semEnd: it.tipo !== 'rua' && semPino,
+        acao: it.tipo === 'rua' ? null : PLV3.acaoDoItem(it, l),
+        etapaReal: !!(l && l.tipo !== 'n' && GV2.ETAPA_IDS.indexOf(String(l.stageId || '')) >= 0),
         tipoC: !!(l && l.tipo === 'c' && l.dealId), dealId: l ? l.dealId : null,
         feita: !!(vx && vx.feita) || !!(o.st && o.st.feita),
         chk: vx && vx.feita && vx.em ? GV2.horaDe(vx.em) : null,
@@ -63223,7 +63248,7 @@ PLV3.cartaoHTML = function (D, i, c, f) {
   const d = D.dias[i];
   const et = PLV3.etapa(c.etapaIdx);
   const nomeB = function (k) { return k && D.nomeB ? D.nomeB(k) : ''; };
-  let ctx = c.rua ? 'bater porta · contas novas entram na sua carteira' : et[0] + (c.bairro ? ' · ' + nomeB(c.bairro) : ''), cls = 'pv3-c';
+  let ctx = c.rua ? 'bater porta · contas novas entram na sua carteira' : PLV3.oQueVai(c, et[0]) + (c.bairro ? ' · ' + nomeB(c.bairro) : ''), cls = 'pv3-c';
   let selo = '';
   /* o bloco de rua não tem check-in próprio: o resultado é a conta nova cadastrada no app (nunca "ficou para trás") */
   if (c.rua) {
@@ -69021,7 +69046,7 @@ H5.modelo = function () {
     return !!c.comoFoi;
   };
   const plano = cart ? cart.planejados.map(function (c) {
-    return { nome: c.nome, etapa: c.rua ? '' : GV2.PLV3.etapa(c.etapaIdx)[0], bairro: c.bairro && D.nomeB ? D.nomeB(c.bairro) : '', feita: c.feita, comoFoi: semFichaDe(c), fixo: c.fixo, hora: c.hora, ref: c.ref, rua: c.rua };
+    return { nome: c.nome, etapa: c.rua ? '' : GV2.PLV3.oQueVai(c, GV2.PLV3.etapa(c.etapaIdx)[0]), bairro: c.bairro && D.nomeB ? D.nomeB(c.bairro) : '', feita: c.feita, comoFoi: semFichaDe(c), fixo: c.fixo, hora: c.hora, ref: c.ref, rua: c.rua };
   }) : [];
   const feitas = plano.filter(function (c) { return c.feita; }).length;
   const vApp = typeof VISITAS_DO_APP !== 'undefined' && VISITAS_DO_APP && VISITAS_DO_APP.porDonoDia ? ((VISITAS_DO_APP.porDonoDia[me] || {})[hoje] || null) : null;
