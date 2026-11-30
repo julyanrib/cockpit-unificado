@@ -1008,7 +1008,7 @@ Estes são públicos, estão no nosso site e o dono pode conferir no celular na 
 | **4.9 em +130 mil avaliações** | satisfação, e o volume é o que dá peso |
 | **Sem fidelidade** | não tem multa de cancelamento |
 | **Suporte 7 dias por semana** | inclui sábado e domingo, que é quando o restaurante fatura |
-| **Implantação assistida em 7 a 14 dias** | nosso time configura, treina e acompanha até o go-live |
+| **Sistema completo em até 7 dias** | nosso time configura, treina e acompanha até o go-live |
 
 E a peça mais útil de todas para furar barreira: **a demonstração leva 20 minutos.** "Vinte minutos" é um pedido que o decisor consegue conceder no mesmo dia; "uma reunião" ele empurra para semana que vem.
 
@@ -1963,7 +1963,7 @@ Não são etapas do pipeline — são de onde o lead nasce antes de entrar na es
 
 > *"Contrato assinado não é cliente ativo. Cliente ativo é o que já vendeu pela plataforma."*
 
-Entre a assinatura e o primeiro pedido existe um vão, e é nesse vão que o negócio morre em silêncio. O card já foi para Enviado Onboarding, a comissão já apareceu na planilha, mas o restaurante continua anotando pedido em papel porque falta um arquivo. A implantação assistida da Takeat roda em **7 a 14 dias** — esse prazo começa a contar quando o pacote está completo, não quando o contrato foi assinado. Cada campo que falta empurra a data de go-live para frente, e um restaurante que assinou e não subiu é o candidato número um a churn no primeiro mês.
+Entre a assinatura e o primeiro pedido existe um vão, e é nesse vão que o negócio morre em silêncio. O card já foi para Enviado Onboarding, a comissão já apareceu na planilha, mas o restaurante continua anotando pedido em papel porque falta um arquivo. A implantação assistida da Takeat entrega o sistema completo em **até 7 dias** — esse prazo começa a contar quando o pacote está completo, não quando o contrato foi assinado. Cada campo que falta empurra a data de go-live para frente, e um restaurante que assinou e não subiu é o candidato número um a churn no primeiro mês.
 
 Duas travas são absolutas e não têm jeitinho: **sem cardápio não há Onboarding**, e mover o card para Enviado Onboarding migra o negócio para o pipeline de Implantação e cria o grupo de WhatsApp com o cliente na hora — **não dá para desfazer com um clique**. Ou seja: você move quando o pacote está fechado, não antes.
 
