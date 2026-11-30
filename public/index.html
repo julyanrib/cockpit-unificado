@@ -18617,15 +18617,15 @@ function prcBlocoPassoHTML() {
     <button type="button" id="prcMostrarCliente" class="prc5-toque" title="Mostra só a proposta, em tela cheia, para o dono ler" style="${sec}">Virar para o cliente</button>
     ${v5MapaDaProposta()}
   </div>
-  <!-- A frase de baixo dizia "entra na sua Agenda ao enviar" e era falsa (medido em 30/11/26): o envio pelo WhatsApp
-       gera a imagem, copia e abre a conversa, e não grava nada. O passo vai escrito na mensagem; é isso que ela diz agora. -->
+  <!-- A frase de baixo dizia "entra na sua Agenda ao enviar" e era falsa (medido em 30/11/26). Agora é verdade com
+       negócio vinculado (prcGravarPassoDaProposta); na proposta avulsa ela diz que não entra. -->
   <div class="pc9-passo">
     <span class="pc9-rot">Próximo passo</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
       ${PRC_PASSOS.map(op => chip(op.rotulo, prcPassoAtivo(op), 'data-prc-passo="' + op.id + '"')).join('')}
       ${chip('escolher dia e hora', custom, 'data-prc-passo="escolher"')}
     </div>
-    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · vai escrito na mensagem ao cliente' : 'vai escrito na mensagem ao cliente'}</small>
+    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · ' : ''}${prcLeadDaConta() ? 'vai na mensagem e entra na Agenda ao enviar' : 'vai na mensagem · sem negócio vinculado, não entra na Agenda'}</small>
   </div>`;
 }
 function textoPropostaPrecificacao() {
@@ -18772,6 +18772,43 @@ async function baixarPropostaPrecificacao() {
 
 
 
+
+
+const PRC_PASSOS_GRAVADOS = {};
+function prcPassoParaAgenda() {
+  const p = prcProximoPassoTexto();
+  const d = p && p.data;
+  if (!d || isNaN(d.getTime())) return null;
+  const m = /^([0-9]{1,2})h([0-9]{2})?$/.exec(String(p.hora || ''));
+  if (!m) return null;
+  const dois = n => String(n).padStart(2, '0');
+  return { data: d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()), hora: dois(m[1]) + ':' + (m[2] || '00'), dia: p.dia, horaTxt: p.hora };
+}
+function prcGravarPassoDaProposta() {
+  const lead = prcLeadDaConta();
+  const quando = prcPassoParaAgenda();
+  if (!lead || !quando) return Promise.resolve({ nada: true });
+  const chave = String(lead.id) + '|' + quando.data + '|' + quando.hora;
+  if (PRC_PASSOS_GRAVADOS[chave]) return Promise.resolve({ repetido: true });
+  PRC_PASSOS_GRAVADOS[chave] = 1;
+  const c = calcularPrecificacao();
+  const texto = 'Ligar para fechar a proposta enviada (' + c.plano.nome + ', ' + prcMoeda(c.mensal) + '/mês)';
+  return tokenDeSessaoGlobal().then(token => comPrazoGlobal(signal => fetch('/api/negocio-acao', {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: JSON.stringify({ op: 'nota', tipoAcao: 'proximo-passo', dealId: String(lead.id), tipo: 'follow-up', data: quando.data, hora: quando.hora, texto: texto })
+  }), 8000, 'proposta-proximo-passo')).then(resp => resp.json().catch(() => ({})).then(corpo => {
+    if (!resp.ok || !corpo.ok) throw new Error((corpo && corpo.erro) || ('HTTP ' + resp.status));
+    espelharPassoNasTelas({ id: lead.id, name: lead.name, bairro: lead.bairro, cidade: lead.cidade, lat: lead.lat, lng: lead.lng },
+      quando.data, 'follow-up', lead.ownerId, quando.hora, { silencioso: true });
+    mostrarToast('Próximo passo na Agenda: ' + String(quando.dia).toLowerCase() + ' às ' + quando.horaTxt + '.', 'sucesso');
+    return { ok: true };
+  })).catch(e => {
+    delete PRC_PASSOS_GRAVADOS[chave];
+    mostrarToast('A proposta foi, mas o próximo passo não entrou na Agenda: ' + String((e && e.message) || 'erro') + '. Marque pela ficha.', 'atencao');
+    return { erro: true };
+  });
+}
 function abrirWhatsappProposta() {
   const telefone = telefoneWhatsappProposta();
   const blobP = gerarBlobPropostaPrecificacao();
@@ -18783,7 +18820,7 @@ function abrirWhatsappProposta() {
       const arquivo = new File([blob], nomeArquivoProposta(), { type: 'image/png' });
       if (navigator.canShare && !navigator.canShare({ files: [arquivo] })) throw new Error('sem share de arquivo');
       return navigator.share({ files: [arquivo], text: textoPropostaPrecificacao(), title: 'Proposta comercial Takeat' })
-        .then(() => mostrarToast('Proposta compartilhada em PNG.', 'sucesso'));
+        .then(() => { mostrarToast('Proposta compartilhada em PNG.', 'sucesso'); prcGravarPassoDaProposta(); });
     }).catch(e => {
       if (e && e.name === 'AbortError') return;
       blobP.then(baixarBlobProposta).catch(() => {});
@@ -18800,6 +18837,7 @@ function abrirWhatsappProposta() {
   }
   if (telefone) {
     window.open('https://wa.me/' + telefone + '?text=' + encodeURIComponent(textoPropostaPrecificacao()), '_blank', 'noopener');
+    prcGravarPassoDaProposta();
   }
   copiaP.then(ok => {
     if (!telefone) {
