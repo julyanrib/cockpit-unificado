@@ -14709,7 +14709,9 @@ async function aoVivoAplicar() {
    Planejamento recriava os mapas. O DADO continua entrando na hora (DATA, caches); a TELA
    aberta se redesenha na primeira mudança e, depois, no máximo uma vez a cada 2 min. Aba
    escondida não redesenha: espera a pessoa voltar. */
-const AOVIVO_CALMA_MS = 120000;
+/* 15 s (30/11/26, Julyan: "tudo perfeito e rápido"): eram 2 min entre um redesenho e outro, e a mudança feita no
+   app demorava a aparecer na tela aberta. O Planejamento e o Mapa continuam sem se mexer sozinhos (aviso). */
+const AOVIVO_CALMA_MS = 15000;
 let AOVIVO_ULTIMO_REPINTE = 0;
 let AOVIVO_REPINTE_ADIADO = null;
 let AOVIVO_REPINTAR_TUDO = false;
@@ -17947,7 +17949,7 @@ function fn2Hero(r, itens, movimentos) {
     /* o texto do arraste do kanban v6 (01/10/26): volta pede motivo e há 5 s de Desfazer */
     +     '<b style="color:var(--ink);">arraste o cartão</b> — avança 1 etapa, volta com motivo, '
     +     'Perdido e Reciclagem sempre · pede só o que falta · '
-    +     '<b style="color:var(--plum-ink);">5 s para desfazer</b></small>'
+    +     '<b style="color:var(--plum-ink);">vai ao HubSpot na hora</b></small>'
     + '</div>'
     + '</div>';
 }
@@ -20190,9 +20192,10 @@ function kb7Confirmar(lead, de, para, props, extra) {
   host.setAttribute('role', 'status');
   host.innerHTML = '<span><b>' + esc(lead.name || 'Negócio') + '</b>' + (extra.aviso ? esc(extra.aviso) : ' → ' + esc(STAGE_LABELS[para] || para)) + '</span>'
     + '<button type="button" data-kb7-desfazer="1">Desfazer</button>';
-  let pilha = document.getElementById('kb7Avisos');
-  if (!pilha) { pilha = document.createElement('div'); pilha.id = 'kb7Avisos'; pilha.className = 'kb7-avisos'; document.body.appendChild(pilha); }
-  pilha.appendChild(host);
+  /* SEM ESPERA (30/11/26, Julyan: "não quero nenhum delay entre hubspot e cockpit, quero que mude na hora no
+     hub... tudo perfeito e rápido"). O movimento ficava 5 s parado no aviso do Desfazer antes de ir ao HubSpot.
+     Agora vai no mesmo instante: o aviso não é mais mostrado e `firmar` roda já. Quem errou o gesto arrasta de
+     volta (a volta pede o motivo, como sempre). */
   let desfeito = false;
   let firmado = false;
   host.querySelector('[data-kb7-desfazer]').addEventListener('click', function () {
@@ -20226,7 +20229,7 @@ function kb7Confirmar(lead, de, para, props, extra) {
     }
     await kb7Gravar(lead, de, para, props, extra);
   };
-  const relogio = setTimeout(firmar, 5000);
+  const relogio = setTimeout(firmar, 0);
   if (KB7.pendente[id]) KB7.pendente[id].firmar = firmar;
 }
 /* SAIU DA TELA ANTES DOS 5 s (30/11/26, Julyan: "quero que mude na hora no hub"): o movimento esperava o
