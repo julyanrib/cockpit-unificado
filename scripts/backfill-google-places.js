@@ -400,8 +400,16 @@ async function principal() {
      nada entrou. Lotes de 200 — nao de 499 — porque o objetivo nao e raspar o teto, e
      sim cada lote falhar sozinho: uma recusa custa 200 contas e as outras entram.
      Sequencial pela mesma razao do envio de paradas da rota: chamadas simultaneas no
-     mesmo endpoint de escrita fazem o dedup dele decidir por ordem de chegada. */
-  const TAMANHO_DO_LOTE = 200;
+     mesmo endpoint de escrita fazem o dedup dele decidir por ordem de chegada.
+
+     LOTES DE 80, COM UMA NOVA TENTATIVA (30/11/26). Desde que a importacao mora no APP
+     Outbound (Edge cockpit-robo), o lote de 200 estoura a memoria da Edge: as rodadas de
+     01/10 e 01/11 voltaram 546 WORKER_RESOURCE_LIMIT nos dois lotes e NADA entrou — dois
+     meses sem conta nova do Google em praca nenhuma. E o mesmo defeito que a busca da
+     Casa dos Dados teve em 06/10, e o mesmo remedio: 80 por chamada e uma segunda
+     tentativa quando a recusa e de limite (5xx). */
+  const TAMANHO_DO_LOTE = 80;
+  const ESPERA_ANTES_DE_TENTAR_DE_NOVO_MS = 4000;
   const somado = { criados: 0, duplicados: 0, reprovados_qualidade: 0, reprovados_fit: 0 };
   const lotes = [];
   for (let i = 0; i < todos.length; i += TAMANHO_DO_LOTE) lotes.push(todos.slice(i, i + TAMANHO_DO_LOTE));
@@ -409,13 +417,19 @@ async function principal() {
 
   for (let i = 0; i < lotes.length; i++) {
     const lote = lotes[i];
-    const resp = await fetch(`${COCKPIT_URL}/api/importar-leads`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-import-secret': segredo },
-      /* fonte: 'google_places' — a chave que FONTES_ROTULO ja conhece. Escrever "Google
-         Places" com espaco criaria um QUARTO rotulo para a mesma fonte. */
-      body: JSON.stringify({ fonte: 'google_places', leads: lote })
-    });
+    let resp;
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+      resp = await fetch(`${COCKPIT_URL}/api/importar-leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-import-secret': segredo },
+        /* fonte: 'google_places' — a chave que FONTES_ROTULO ja conhece. Escrever "Google
+           Places" com espaco criaria um QUARTO rotulo para a mesma fonte. */
+        body: JSON.stringify({ fonte: 'google_places', leads: lote })
+      });
+      if (resp.status < 500 || tentativa === 2) break;
+      console.warn(`[places] lote ${i + 1}/${lotes.length} voltou ${resp.status} — tentando de novo em ${ESPERA_ANTES_DE_TENTAR_DE_NOVO_MS / 1000}s.`);
+      await new Promise(ok => setTimeout(ok, ESPERA_ANTES_DE_TENTAR_DE_NOVO_MS));
+    }
     const dados = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       lotesQueFalharam++;
