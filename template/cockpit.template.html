@@ -47037,7 +47037,18 @@ GV2.rs = function (v) {
   return 'R$ ' + v;
 };
 GV2.rsCheio = function (v) { return 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR'); };
-GV2.hm = function (d) { d = d || new Date(); return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); };
+/* OS FORMATADORES DE DATA NASCEM UMA VEZ (30/11/26, Julyan: "quero tudo perfeito e rápido... sem gambiarra").
+   Medido na abertura do gestor, função por função: a tela travava duas vezes por ~1,8 s, e GV2.diaDe sozinha
+   custava 2,6 s em 10.236 chamadas (0,25 ms cada), mais 0,5 s de GV2.horaDe. toLocaleDateString e
+   toLocaleTimeString com fuso MONTAM um formatador novo a cada chamada; o formatador pronto responde dezenas de
+   vezes mais rápido e devolve exatamente o mesmo texto (é o mesmo Intl.DateTimeFormat por baixo). Estes são os
+   únicos do módulo do gestor: quem precisa do dia ou da hora de Brasília passa por GV2.diaDe / GV2.horaDe / GV2.hm. */
+GV2.FMT = {
+  dia: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }),
+  hora: new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
+  agora: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' })
+};
+GV2.hm = function (d) { d = d || new Date(); return GV2.FMT.hora.format(d); };
 GV2.pl = function (n, um, varios) { return n + ' ' + (n === 1 ? um : varios); };
 /* "N de M" de meta: sem meta, não vira "0 de 0" — "N · sem meta" (auditoria 02/11/26: toda contagem
    "x de meta" do gestor passa por aqui; meta 0, vazia ou negativa é "sem meta") */
@@ -47686,8 +47697,7 @@ GV2.JORNADA = { ini: 8 * 60 + 30, fim: 17 * 60 + 30 };
 GV2.agoraBR = function () {
   const d = new Date();
   const p = {};
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' })
-    .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+  GV2.FMT.agora.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
   const h = Number(p.hour) % 24, m = Number(p.minute);
   return { data: d, iso: p.year + '-' + p.month + '-' + p.day, min: h * 60 + m, dow: new Date(p.year + '-' + p.month + '-' + p.day + 'T12:00:00Z').getUTCDay() };
 };
@@ -47746,12 +47756,12 @@ GV2.quandoHs = function (ts) {
   const hoje = GV2.agoraBR().iso;
   return (dia && dia !== hoje ? GV2.ddmm(dia) + ' ' : '') + GV2.horaDe(ts);
 };
-GV2.horaDe = function (ts) { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); };
+GV2.horaDe = function (ts) { const d = new Date(ts); return isNaN(d) ? '' : GV2.FMT.hora.format(d); };
 /* minutos do dia em Brasília ("14:38" vira 878) e o caminho de volta */
 GV2.minDe = function (ts) { const h = GV2.horaDe(ts); if (!h) return null; const p = h.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
 GV2.hhmm = function (m) { m = Math.round(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 GV2.minHora = function (h) { if (!h) return null; const p = String(h).split(':'); return p.length < 2 ? null : Number(p[0]) * 60 + Number(p[1]); };
-GV2.diaDe = function (ts) { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); };
+GV2.diaDe = function (ts) { const d = new Date(ts); return isNaN(d) ? '' : GV2.FMT.dia.format(d); };
 GV2.iniciais = function (nome) { return String(nome || '').split(' ').filter(Boolean).filter(function (x, i, a) { return i === 0 || i === a.length - 1; }).map(function (x) { return x[0]; }).join('').toUpperCase(); };
 
 /* UM NEGÓCIO, UMA CONTAGEM (v4, 07/10/26): o mesmo restaurante do mesmo dono em mais de uma
