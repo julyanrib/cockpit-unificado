@@ -172,8 +172,11 @@ function corpoDe(nome) {
 const telaPc9 = corpoDe('pc9TelaHTML');
 checar('a mensagem nao mora na coluna da peca (nem dentro do cartao)',
   corpoDe('pc9PropostaHTML').length > 0 && corpoDe('pc9PropostaHTML').indexOf('prcMensagemJunto') === -1
-    && telaPc9.indexOf('prcMensagemJuntoHTML()') > telaPc9.indexOf("pc9-envio")
-    && telaPc9.indexOf("pc9-envio") > telaPc9.indexOf("class=\"pc9-dir\""),
+    && telaPc9.indexOf('prcMensagemJuntoHTML()') > telaPc9.indexOf("pc9-card pc9-envio")
+    && telaPc9.indexOf("pc9-card pc9-envio") > telaPc9.indexOf("class=\"pc9-dir\"")
+    /* 30/11/26: as AÇÕES de envio subiram para a coluna da proposta; a mensagem continua fora dela */
+    && telaPc9.indexOf('prcBlocoPassoHTML()') > telaPc9.indexOf("class=\"pc9-dir\"")
+    && telaPc9.indexOf('prcBlocoPassoHTML()') < telaPc9.indexOf("pc9-card pc9-envio"),
   'dentro da proposta ela vira parte da imagem que o dono recebe; na coluna da proposta ela come a altura dela');
 /* virado para o cliente, o véu cobre a tela inteira e mostra SÓ a proposta e os dois botões */
 const veu = telaPc9.slice(telaPc9.indexOf("pc9-cliente\""));
