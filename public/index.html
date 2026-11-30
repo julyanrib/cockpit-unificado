@@ -12283,13 +12283,35 @@ function feriadosDoAnoBR(y) {
   const moveis = [-48, -47, -2, 60].map(n => new Date(pascoa + n * 86400000).toISOString().slice(0, 10));
   return (FERIADOS_BR_CACHE[y] = fixos.concat(moveis));
 }
+
+
+function dataBRT(d) {
+  if (isNaN(d)) return 'Invalid Date';
+  return (dataBRT.fmt || (dataBRT.fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }))).format(d);
+}
+function horaBRT(d) {
+  if (isNaN(d)) return 'Invalid Date';
+  return (horaBRT.fmt || (horaBRT.fmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }))).format(d);
+}
 function ehFeriadoBR(iso) { const t = String(iso || '').slice(0, 10); return t.length === 10 && feriadosDoAnoBR(Number(t.slice(0, 4))).indexOf(t) >= 0; }
  
 function isoLocalBR(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
 
  
 function cadDiaBRT(ms) { return new Date(ms - 3 * 3600000).toISOString().slice(0, 10); }
-function cadEhUtil(iso) { const d = new Date(iso + 'T12:00:00Z').getUTCDay(); return d !== 0 && d !== 6 && !ehFeriadoBR(iso); }
+
+
+function cadEhUtil(iso) {
+  const memo = cadEhUtil.memo || (cadEhUtil.memo = new Map());
+  let v = memo.get(iso);
+  if (v === undefined) {
+    const d = new Date(iso + 'T12:00:00Z').getUTCDay();
+    v = d !== 0 && d !== 6 && !ehFeriadoBR(iso);
+    if (memo.size > 5000) memo.clear();
+    memo.set(iso, v);
+  }
+  return v;
+}
 function cadSomarUteis(iso, n) {
   const d = new Date(iso + 'T12:00:00Z');
   let k = 0;
@@ -12301,11 +12323,17 @@ function cadSomarUteis(iso, n) {
 
 function cadUteisEntre(a, b) {
   if (a === b) return 0;
+  const chave = a + '|' + b;
+  const memo = cadUteisEntre.memo || (cadUteisEntre.memo = new Map());
+  const guardado = memo.get(chave);
+  if (guardado !== undefined) return guardado;
   const sinal = a < b ? 1 : -1;
   const d = new Date((sinal > 0 ? a : b) + 'T12:00:00Z');
   const fim = sinal > 0 ? b : a;
   let n = 0;
   while (d.toISOString().slice(0, 10) < fim) { d.setUTCDate(d.getUTCDate() + 1); if (cadEhUtil(d.toISOString().slice(0, 10))) n++; }
+  if (memo.size > 5000) memo.clear();
+  memo.set(chave, sinal * n);
   return sinal * n;
 }
 
@@ -12893,7 +12921,7 @@ async function carregarFilaPwa() {
     try {
 
 
-      const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+      const hoje = dataBRT(new Date());
       const [fila, perf] = await Promise.all([
         supa.from('fila_pwa').select('seller_id,dia,pendentes,falhas,ultima_tentativa,versao_app,atualizado_em').eq('dia', hoje),
         supa.from('profiles').select('id,id_hubspot'),
@@ -16348,7 +16376,7 @@ function fn2DgVirg(n) { return (Math.round(n * 10) / 10).toFixed(1).replace('.',
 async function fn2PintarDemoGanho(r) {
   const slot = document.getElementById('fn2DemoGanho');
   if (!slot || !r || !r.ownerId) return;
-  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   const mesNome = new Date(hoje + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
   const cab = '<div class="fn2-dg-cab"><small>Demo → cliente em ' + esc(mesNome) + '</small>';
   if (!DATA.supabase || typeof supa === 'undefined' || !supa) { slot.innerHTML = ''; return; }
@@ -16737,7 +16765,7 @@ function pm8Fmt(iso) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const dias = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  return dias[d.getDay()] + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  return dias[d.getDay()] + ' ' + horaBRT(d);
 }
 
 function renderPromessaDaSemana() {
@@ -17771,7 +17799,7 @@ const PC9_PROMO_TRI = { id: 'trimestral50', label: 'Trimestral (-50%)', months: 
   tiers: ['intermediario', 'profissional', 'enterprise'],
   kick: 'Fechamento de novembro', nome: 'Trimestral', prazo: 'trimestre', selo: 'SÓ HOJE · 50% OFF', acao: 'Aplicar trimestral 50%' };
 const PC9_PROMOS = [PC9_PROMO_TRI, PC9_PROMO];
-function pc9HojeBRT() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+function pc9HojeBRT() { return dataBRT(new Date()); }
 function pc9PromoValida(hoje, promo) { return (hoje || pc9HojeBRT()) <= (promo || PC9_PROMO).ate; }
 function pc9ComPromo(cfg, hoje) {
   if (!cfg || !Array.isArray(cfg.periodicidades)) return cfg;
@@ -22826,8 +22854,8 @@ function pl6AtrasoDoPasso(l) {
   if (isNaN(d.getTime())) return null;
 
 
-  const hojeISO = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const alvoISO = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hojeISO = dataBRT(new Date());
+  const alvoISO = dataBRT(d);
 
   const dif = /^\d{4}-\d{2}-\d{2}$/.test(hojeISO) && /^\d{4}-\d{2}-\d{2}$/.test(alvoISO) ? cadUteisEntre(alvoISO, hojeISO) : NaN;
   return isNaN(dif) ? null : dif;
@@ -23970,7 +23998,7 @@ function fpHorasDaLista() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', criar); else criar();
 })();
 function fpAtalhosHTML() {
-  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   const dias = [{ iso: hoje, rot: 'Hoje' }, { iso: addDays(hoje, 1), rot: 'Amanhã' }];
   let d = addDays(hoje, 1);
   const nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -30186,7 +30214,7 @@ function visitasInformadasTexto(ownerId) {
 
 
 let VISITAS_DO_APP = { porDonoDia: null, nomes: {}, em: 0, voo: null, todos: false };
-function vaHojeBRT() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
+function vaHojeBRT() { return dataBRT(new Date()); }
 async function carregarVisitasDoApp(forcar) {
   if (typeof supa === 'undefined' || !supa || !sessaoAtual) return null;
   if (!forcar && VISITAS_DO_APP.porDonoDia && Date.now() - VISITAS_DO_APP.em < 60000) return VISITAS_DO_APP.porDonoDia;
@@ -31916,7 +31944,7 @@ function v5SeloDaRodada() {
   const quando = DATA && DATA.hubspotUpdatedAtISO;
   const d = quando ? new Date(quando) : null;
   if (!d || isNaN(d)) return v5Selo('nm', 'rodada sem horário');
-  const hh = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const hh = horaBRT(d);
   const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) === d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   return v5Selo('rodada', 'rodada das ' + hh + (hoje ? '' : ' de ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })));
 }
@@ -31928,7 +31956,7 @@ function v5HoraDaRodada() {
   const d = quando ? new Date(quando) : null;
   if (!d || isNaN(d)) return null;
   const tz = { timeZone: 'America/Sao_Paulo' };
-  const hh = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const hh = horaBRT(d);
   const hoje = new Date().toLocaleDateString('pt-BR', tz) === d.toLocaleDateString('pt-BR', tz);
   return hoje ? hh : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) + ' ' + hh;
 }
@@ -32129,7 +32157,7 @@ async function v5CarregarAnotacoesDoApp(l) {
   const quando = function (iso) {
     const d = new Date(iso);
     return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })
-      + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      + ' ' + horaBRT(d);
   };
   alvo.innerHTML = '<section class="v5-bloco is-denso"><div class="v5-bloco-cab"><h2>Anotações do app</h2>' + v5Selo('vivo') + '</div>'
     + (obs.length ? '<div class="v5-app-obs"><span class="v5-rotulo">Observações do lead</span>'
@@ -32190,7 +32218,7 @@ async function v5CarregarRuaDoNegocio(l) {
   const quando = function (iso) {
     const d = new Date(iso);
     return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })
-      + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      + ' ' + horaBRT(d);
   };
   alvo.innerHTML = '<section class="v5-bloco is-denso"><div class="v5-bloco-cab"><h2>Na rua</h2>' + v5Selo('vivo') + '</div>'
     + '<div class="v5-rua">' + fichas.map(function (f) {
@@ -32267,7 +32295,7 @@ document.addEventListener('click', async function (ev) {
     const { data } = await supa.auth.getSession();
     const token = data && data.session ? data.session.access_token : null;
     if (!token) throw new Error('sessão expirada — recarregue a página');
-    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const hoje = dataBRT(new Date());
     const resp = await fetch('/api/negocio-acao', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -32416,7 +32444,7 @@ function v5VpDiasUteisDesde(iso) {
 let V5_VP = { em: 0, chave: '', dados: null, voo: null, periodo: 'hoje', aberto: null, fotos: {} };
 
 function v5VpInicioDoPeriodo(periodo) {
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   const d = new Date(hoje + 'T00:00:00-03:00');
   if (periodo === 'semana') {
     const dow = (new Date(hoje + 'T12:00:00-03:00').getUTCDay() + 6) % 7;  
@@ -32428,7 +32456,7 @@ function v5VpInicioDoPeriodo(periodo) {
  
 function v5VpDiasUteis(periodo) {
   if (periodo !== 'semana') return 1;
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   const dow = (new Date(hoje + 'T12:00:00-03:00').getUTCDay() + 6) % 7;
   return Math.min(5, dow + 1);
 }
@@ -32455,7 +32483,7 @@ function v5VpDoServidor(linhas) {
     };
   });
 }
-function v5VpDiaBRT(iso) { return new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
+function v5VpDiaBRT(iso) { return dataBRT(new Date(iso)); }
 function v5VpClassificar(visitas, fotos) {
   const out = [];
   let ant = null;
@@ -32747,7 +32775,7 @@ document.addEventListener('click', async function (ev) {
   const { data } = await supa.auth.getSession();
   const token = data && data.session ? data.session.access_token : null;
   if (!token) { b.disabled = false; delete V5_COBRANCA[chaveLote]; mostrarToast('Sua sessão expirou. Recarregue a página e cobre de novo.', 'erro'); return; }
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   let ok = 0, falhas = 0;
   for (let i = 0; i < ids.length; i++) {
     V5_COBRANCA[chaveLote].texto = 'Cobrando ' + (i + 1) + ' de ' + ids.length + '…';
@@ -36638,7 +36666,7 @@ const RT7_RUA = { carregou: false, erro: null, voo: null, dias: [], hoje: '', gr
 const RT7_DIA_ROT = ['seg', 'ter', 'qua', 'qui', 'sex'];
 
 function rt7DiasDaSemana() {
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const hoje = dataBRT(new Date());
   const base = new Date(hoje + 'T12:00:00-03:00');
   const dow = (base.getUTCDay() + 6) % 7;
   const dias = [0, 1, 2, 3, 4].map(function (k) {
@@ -40343,9 +40371,9 @@ GV2.armasNaFicha = async function (l, el) {
 GV2.quandoNota = function (iso) {
   const d = new Date(iso);
   if (isNaN(d)) return '';
-  const di = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const di = dataBRT(d);
+  const hoje = dataBRT(new Date());
+  const h = horaBRT(d);
   return di === hoje ? 'hoje ' + h : di.slice(8, 10) + '/' + di.slice(5, 7);
 };
 
@@ -48661,7 +48689,7 @@ GV2.v9Seg = function () { return typeof rt7ProximaSegunda === 'function' ? rt7Pr
 
 
 GV2.v9Dias = function () {
-  const hoje = GV2.agoraBR ? GV2.agoraBR().iso : new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hoje = GV2.agoraBR ? GV2.agoraBR().iso : dataBRT(new Date());
   const out = [];
   let d = hoje;
   for (let k = 0; k < 30 && out.length < 10; k++) {
@@ -51638,7 +51666,7 @@ PL7.abas = [
 ];
 
 PL7.diaHoje = function () {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  return dataBRT(new Date());
 };
  
 PL7.diasCnpj = function (l, hoje) {
@@ -53429,7 +53457,7 @@ PLV3.reciclar = async function (ref, dias) {
   const st = PLV3.st, l = st.linhas[ref] || PLV3.D.recicl.filter(function (x) { return x.ref === ref; })[0];
   if (!l || !l.dealId) { PLV3.toast('Essa conta saiu da sua base. Recarreguei a lista.', 'atencao'); return PLV3.pintar(); }
   st.menu = null;
-  const iso = new Date(Date.now() + Number(dias) * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const iso = dataBRT(new Date(Date.now() + Number(dias) * 86400000));
   const r = await supa.functions.invoke('hubspot-sync', { body: { type: 'create_task', id_hubspot: String(l.dealId),
     titulo: 'Retomar contato · ' + String(l.nome || '').trim(), descricao: 'Reciclagem decidida no Planejamento: volta em ' + dias + ' dias.',
     due_at: iso + 'T12:00:00.000Z', owner_id: String(PLV3.rep.ownerId), concluida: false } }).then(function (x) { return x; }, function (er) { return { error: er }; });
