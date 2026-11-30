@@ -29191,7 +29191,7 @@ async function pl6CarregarRotaDaSemana(segunda, aoChegar) {
     if (!uid) return;
     const sexta = addDays(segunda, 4);
     const r = await supa.from('field_routes')
-      .select('route_date, stops:field_route_stops(client_id, position, status, horario_fixo, client:clients(id_hubspot, lead_prospeccao_id, latitude, longitude))')
+      .select('route_date, stops:field_route_stops(client_id, position, status, horario_fixo, acao, client:clients(id_hubspot, lead_prospeccao_id, latitude, longitude))')
       .eq('seller_id', uid).gte('route_date', segunda).lte('route_date', sexta);
     if (r.error) return;
     const dias = {};
@@ -29200,14 +29200,14 @@ async function pl6CarregarRotaDaSemana(segunda, aoChegar) {
       (rota.stops || []).forEach(function (st) {
         if (st.status !== 'planned' && st.status !== 'done') return;
         const c = st.client || {};
-        const info = { cid: st.client_id || null, pos: Number(st.position) || 0, fixo: st.horario_fixo || null, feita: st.status === 'done',
+        const info = { cid: st.client_id || null, pos: Number(st.position) || 0, fixo: st.horario_fixo || null, acao: st.acao || null, feita: st.status === 'done',
           lat: c.latitude != null ? Number(c.latitude) : null, lng: c.longitude != null ? Number(c.longitude) : null };
         if (c.id_hubspot) { m.set('c-' + c.id_hubspot, info); m.set('r-' + c.id_hubspot, info); }
         if (c.lead_prospeccao_id) m.set('n-' + c.lead_prospeccao_id, info);
       });
       dias[rota.route_date] = m;
     });
-    const assinatura = JSON.stringify(Object.keys(dias).sort().map(function (k) { return [k, [...dias[k].entries()].map(function (e) { return [e[0], e[1].pos, e[1].fixo, e[1].feita]; })]; }));
+    const assinatura = JSON.stringify(Object.keys(dias).sort().map(function (k) { return [k, [...dias[k].entries()].map(function (e) { return [e[0], e[1].pos, e[1].fixo, e[1].feita, e[1].acao]; })]; }));
     const mudou = PL6_ROTA.segunda !== segunda || PL6_ROTA.assinatura !== assinatura;
     PL6_ROTA.segunda = segunda;
     PL6_ROTA.dias = dias;
@@ -62420,22 +62420,28 @@ PLV3.idxDoLead = function (l) {
    "Prospecção": 7 clientes e 10 ex-clientes do plano do Jean liam "Prospecção". Agora a primeira palavra é a ação
    que o app gravou na faixa (campo a, 0175), com as mesmas regras do app (src/utils/acoesDoPlano.ts): cliente é
    visita de relacionamento; a prospecção de ex-cliente, Reciclagem ou Perdido é visita de reativação. */
-PLV3.acaoDoItem = function (it, l) {
+PLV3.acaoDoItem = function (it, l, parada) {
   const pino = it && it.id && typeof PL6_DO_APP !== 'undefined' && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null;
   const status = pino && pino.status ? pino.status : '';
   const etapa = l && l.stageId ? String(l.stageId) : '';
-  const cliente = status === 'cliente' || status === 'ganho_fs' || !!(it && it.p === 'relac');
+  const p = it && it.p ? String(it.p) : '';
+  const cliente = status === 'cliente' || status === 'ganho_fs' || p === 'relac';
   const reativ = status === 'churn' || etapa === '1398311191' || etapa === '1396006164';
-  let a = it && it.a ? String(it.a) : '';
-  if (!a) a = cliente ? 'rel' : reativ ? 'prosp' : '';
+  /* A PARADA DO APP MANDA (auditoria de 30/11/26): em 2 de 204 paradas da semana a ação marcada no app não estava
+     na grade (a tela aberta regravou a grade por cima). Quem lê a rota do app (o dono da sessão) usa a ação da
+     parada; a da grade é a reserva. */
+  let a = parada && parada.acao && PL6_ACOES[String(parada.acao)] ? String(parada.acao) : (it && it.a ? String(it.a) : '');
+  /* sem ação marcada, fala o propósito que a grade guarda (o mesmo de-para do banco, plano_proposito) */
+  if (!a) a = p === 'relac' || (cliente && !p) ? 'rel' : p === 'follow' ? 'follow' : p === 'cobrar' ? 'cobrar' : (p === 'rua' || (reativ && !p)) ? 'prosp' : '';
   if (a === 'prosp' && reativ && !cliente) a = 'reativ';
   return a || null;
 };
 /* a linha do cartão: ação · etapa · bairro. A etapa só entra quando o negócio está mesmo no funil e a ação não é
-   relacionamento nem reativação (nesses dois "Prospecção" ao lado só confunde). */
+   relacionamento nem reativação (nesses dois "Prospecção" ao lado só confunde). Sem ação e sem etapa de verdade,
+   cliente é "Cliente" e ex-cliente é "Ex-cliente": nunca mais "Prospecção" por falta de dado. */
 PLV3.oQueVai = function (c, etapaNome) {
   const rot = c && c.acao && typeof PL6_ACOES !== 'undefined' ? PL6_ACOES[c.acao] : '';
-  if (!rot) return etapaNome || '';
+  if (!rot) return c && !c.etapaReal && c.quemE ? c.quemE : (etapaNome || '');
   return rot + (c.etapaReal && c.acao !== 'rel' && c.acao !== 'reativ' && etapaNome ? ' · ' + etapaNome : '');
 };
 PLV3.hhmm = function () { const a = GV2.agoraBR ? GV2.agoraBR() : null; return a ? String(Math.floor(a.min / 60)).padStart(2, '0') + ':' + String(a.min % 60).padStart(2, '0') : ''; };
@@ -62509,7 +62515,8 @@ PLV3.dados = function (rep) {
         novas: it.tipo === 'rua' && (d.passou || d.hoje) ? PLV3.contasNovasDoDia(rep, d.iso) : null,
         duracao: it.tipo === 'rua' ? (it.duracao || null) : null,
         etapaIdx: PLV3.idxDoLead(l), bairro: l ? l.regiao : null, semEnd: it.tipo !== 'rua' && semPino,
-        acao: it.tipo === 'rua' ? null : PLV3.acaoDoItem(it, l),
+        acao: it.tipo === 'rua' ? null : PLV3.acaoDoItem(it, l, rotaDia && it.id && typeof rotaDia.get === 'function' ? rotaDia.get(String(it.id)) : null),
+        quemE: (function () { const px = it.id && typeof PL6_DO_APP !== 'undefined' && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null; const sx = px && px.status; return sx === 'cliente' || sx === 'ganho_fs' ? 'Cliente' : sx === 'churn' ? 'Ex-cliente' : ''; }()),
         etapaReal: !!(l && l.tipo !== 'n' && GV2.ETAPA_IDS.indexOf(String(l.stageId || '')) >= 0),
         tipoC: !!(l && l.tipo === 'c' && l.dealId), dealId: l ? l.dealId : null,
         feita: !!(vx && vx.feita) || !!(o.st && o.st.feita),
