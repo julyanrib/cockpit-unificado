@@ -5354,7 +5354,9 @@
   .pc9-acoes .prc-barra-conta > span:first-child{flex:1 1 100%;}
   /* com negócio vinculado: o nome já diz de quem é; o telefone e o "trocar conta" dividem a segunda linha */
   .pc9-acoes .prc-barra-conta:has(#prcTrocarConta) > span:first-child{display:none;}
-  .pc9-acoes .prc-barra-conta > small{flex:1 1 200px;}
+  .pc9-acoes .prc-barra-conta > b{flex:0 1 auto;min-width:0;}
+  .pc9-acoes .prc-barra-conta #prcTrocarConta{margin-left:auto;}
+  .pc9-acoes .prc-barra-conta > small{flex:1 1 100%;order:9;}
   .pc9-acoes #prcCliente{flex:2 1 200px;width:auto !important;min-width:0;}
   .pc9-acoes #prcTelefone{flex:1 1 140px;width:auto !important;min-width:0;}
   .pc9-acoes-sec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
@@ -21217,10 +21219,12 @@ function prcRegistrarNoNegocio() {
      entregar um lead com as duas propriedades postas. */
   const etapa = alvo.tipo === 'negociacao' ? PRC_ETAPA_NEGOCIACAO : PRC_ETAPA_DEMO;
   const comPrefill = Object.assign({}, alvo.lead);
-  if (alvo.tipo === 'negociacao') {
-    comPrefill.plano_apresentado = prcPlanoApresentadoHubSpot(tipo, c.plano);
-    comPrefill.valor_de_mrr = c.mensal;
-  }
+  /* O FORMULÁRIO ABRE COM A PROPOSTA QUE ACABOU DE SER MONTADA (30/11/26). Medido no clique: proposta de
+     Profissional a R$ 549 e o formulário de Demo/Proposta abria com "Básico" e R$ 349. O prefill só valia para
+     Negociação, de quando Demo não pedia campo; hoje Demo pede plano e MRR, os mesmos dois. */
+  const planoHub = prcPlanoApresentadoHubSpot(tipo, c.plano);
+  if (planoHub) comPrefill.plano_apresentado = planoHub;
+  if (c.mensal > 0) comPrefill.valor_de_mrr = c.mensal;
   abrirPassagemDeEtapa(comPrefill, etapa, atualizado => {
     /* A barra da conta passa a mostrar a etapa nova sem o executivo recarregar nada. */
     if (precificacaoEstado.conta && atualizado) {
@@ -23037,13 +23041,15 @@ function prcBlocoPassoHTML() {
     <button type="button" id="prcMostrarCliente" class="prc5-toque" title="Mostra só a proposta, em tela cheia, para o dono ler" style="${sec}">Virar para o cliente</button>
     ${v5MapaDaProposta()}
   </div>
+  <!-- A frase de baixo dizia "entra na sua Agenda ao enviar" e era falsa (medido em 30/11/26): o envio pelo WhatsApp
+       gera a imagem, copia e abre a conversa, e não grava nada. O passo vai escrito na mensagem; é isso que ela diz agora. -->
   <div class="pc9-passo">
     <span class="pc9-rot">Próximo passo</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
       ${PRC_PASSOS.map(op => chip(op.rotulo, prcPassoAtivo(op), 'data-prc-passo="' + op.id + '"')).join('')}
       ${chip('escolher dia e hora', custom, 'data-prc-passo="escolher"')}
     </div>
-    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · entra na sua Agenda ao enviar' : 'entra na sua Agenda ao enviar'}</small>
+    <small style="font:500 11px 'Poppins',sans-serif;color:var(--muted2);">${custom ? esc(prcProximoPassoTexto().dia + ', ' + prcProximoPassoTexto().hora) + ' · vai escrito na mensagem ao cliente' : 'vai escrito na mensagem ao cliente'}</small>
   </div>`;
 }
 function textoPropostaPrecificacao() {
