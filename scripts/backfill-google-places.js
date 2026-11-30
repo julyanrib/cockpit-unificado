@@ -406,9 +406,13 @@ async function principal() {
      Outbound (Edge cockpit-robo), o lote de 200 estoura a memoria da Edge: as rodadas de
      01/10 e 01/11 voltaram 546 WORKER_RESOURCE_LIMIT nos dois lotes e NADA entrou — dois
      meses sem conta nova do Google em praca nenhuma. E o mesmo defeito que a busca da
-     Casa dos Dados teve em 06/10, e o mesmo remedio: 80 por chamada e uma segunda
-     tentativa quando a recusa e de limite (5xx). */
-  const TAMANHO_DO_LOTE = 80;
+     Casa dos Dados teve em 06/10, e o mesmo remedio: lote pequeno e uma segunda
+     tentativa quando a recusa e de limite (5xx).
+
+     40, e nao 80: no mesmo dia a busca da Casa dos Dados abriu Florianopolis com lote de
+     80 e levou 546 nas duas tentativas; o de 39 passou. Conta do Google e quase sempre
+     nova, o mesmo pior caso de cidade nova. */
+  const TAMANHO_DO_LOTE = 40;
   const ESPERA_ANTES_DE_TENTAR_DE_NOVO_MS = 4000;
   const somado = { criados: 0, duplicados: 0, reprovados_qualidade: 0, reprovados_fit: 0 };
   const lotes = [];
