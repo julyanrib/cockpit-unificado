@@ -267,7 +267,7 @@ function montarCatalogo(root) {
   linhas.push('');
   linhas.push('- **Qual plano oferecer.** Isso sai da dor registrada, não da lista. Veja [Mapa dor → solução](playbook:mapa-dor-solucao).');
   linhas.push('- **Como atacar o concorrente** em cada módulo. Isso é [Ecossistema Takeat](playbook:ecossistema-takeat) e [Concorrência](playbook:concorrencia).');
-  linhas.push('- **Hardware homologado** (balança, impressora, totem, TEF). Isso é [Equipamentos](playbook:equipamentos).');
+  linhas.push('- **Equipamento compatível** (balança, impressora, totem, TEF). Isso é [Equipamentos](playbook:equipamentos).');
   linhas.push('- **Preço final.** A tabela viva está na aba Propostas, e é ela que gera a peça do cliente.');
 
   /* FECHAMENTO ACIONAVEL (30/08/26). A auditoria mostrou que 26 das 30 paginas

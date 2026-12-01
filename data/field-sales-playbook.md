@@ -32,7 +32,7 @@ Isso é sobre o que a ferramenta **faz**, não sobre como o time vende.
 
 >  **Princípio fundamental, vale para as 19 frentes abaixo:** a Takeat **não fornece hardware nenhum** — nem tablet, nem totem, nem maquininha própria. Entrega 100% tecnologia, incluindo **integração direta com as maiores adquirentes do mercado** (a maquininha física é de terceiro; a inteligência que processa o pagamento e conecta com o resto da operação é da Takeat). Isso é posicionamento, não limitação: o restaurante fica livre para negociar equipamento com quem quiser, e paga a Takeat só pelo que ela realmente entrega.
 
-**ÚNICA EXCEÇÃO — Totem de Autoatendimento:** o discurso de "hardware livre" vale para 18 dos 19 módulos. O Totem tem regra comercial própria e obrigatória (vigência jun/2026): a venda está condicionada à ativação do TEF Fiserv, com adicional de R$ 299,00/mês (Totem + licença TEF) e hardware na especificação homologada. Não use o punch de "use o totem que quiser" numa negociação de Totem — ali o correto é vender a solução homologada. Detalhes na página EQUIPAMENTOS.
+**No Totem de Autoatendimento, a regra é a mesma:** o cliente usa o totem que quiser. O que vai junto na venda é o **SiTef**, o TEF que faz o pagamento com cartão no próprio totem; o valor está na aba Propostas. Detalhes na página EQUIPAMENTOS.
 
 **Como ler as cinco frentes abaixo:** elas não estão em ordem de importância, estão em ordem de **onde a dor aparece na operação dele**. Escolha a frente pelo que você viu na visita, não pela ordem da lista.
 
@@ -174,7 +174,7 @@ O Tablet e o Totem resolvem os **dois pilares ao mesmo tempo**, e é isso que pr
 | ---------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Goomer / Abrahão / Tagme** | Totens e tablets de marca própria, visual bonito, também oferecem autoatendimento | Refém do hardware — aluguel caro, se quebra a operação trava, e o cliente fica presa a UM fornecedor de equipamento | A Takeat entrega o **mesmo benefício de autoatendimento** (experiência + custo), mas **não vende hardware** — o restaurante usa o tablet ou totem que já tem, ou compra de qualquer fornecedor, sem pedágio nenhum |
 
->  **A virada de mensagem aqui:** não é só "nosso hardware é melhor que o deles" — é **"o benefício de autoatendimento você tem com a gente igual, mas sem ficar hostage de equipamento de um fornecedor só"**. Enquanto o concorrente lucra vendendo ou alugando aparelho, a Takeat separa completamente tecnologia de equipamento — o dono do restaurante fica livre pra negociar o hardware com quem quiser, e paga a Takeat só pelo que ela realmente entrega: o software que melhora a experiência e corta custo de mão de obra.
+>  **A virada de mensagem aqui:** não é "nosso equipamento é melhor que o deles" — é **"o benefício de autoatendimento você tem com a gente igual, mas sem ficar hostage de equipamento de um fornecedor só"**. Enquanto o concorrente lucra vendendo ou alugando aparelho, a Takeat separa completamente tecnologia de equipamento — o dono do restaurante fica livre pra negociar o hardware com quem quiser, e paga a Takeat só pelo que ela realmente entrega: o software que melhora a experiência e corta custo de mão de obra.
 
 >  **Punch pronto:** *"Seu [Nome], o totem ou tablet na mesa faz o seu cliente pedir sozinho, no tempo dele — isso já melhora a experiência. E como sua equipe deixa de gastar tempo anotando pedido básico, ela sobra pra atender mais mesa com o mesmo time — isso é redução de custo direto. A diferença é que, com a Takeat, o senhor não fica preso comprando ou alugando equipamento de marca própria: usa o hardware que já tem ou compra de quem quiser."*
 
@@ -463,7 +463,7 @@ Recalibrado em outubro/2026 com os números reais do time (31/08 a 09/10: 446 vi
 
 ## Régua de preço e MRR
 
-**O valor de plano vive na aba Precificação do Cockpit, não nesta página.** Tabela de plano muda; página decorada não muda junto. Antes de qualquer proposta, abra a Precificação e leia o valor de lá — é a única fonte que o financeiro reconhece. Aqui fica a regra, que não muda quando a tabela muda.
+**O valor de plano vive na aba Propostas do Cockpit, não nesta página.** Tabela de plano muda; página decorada não muda junto. Antes de qualquer proposta, abra a Precificação e leia o valor de lá — é a única fonte que o financeiro reconhece. Aqui fica a regra, que não muda quando a tabela muda.
 
 * **R$ 375 é o ticket médio que a meta pede (R$ 3.000 ÷ 8 clientes), não um piso.** Média se faz com casos acima e casos abaixo dela. Fechar acima puxa a sua média para cima; fechar abaixo continua sendo venda, contrato e território.
 
@@ -471,7 +471,7 @@ Recalibrado em outubro/2026 com os números reais do time (31/08 a 09/10: 446 vi
 
 * **O ICP prioritário não é um preço, é uma operação:** casa que fatura **mais de R$ 70 mil por mês no canal próprio** — salão e delivery próprio, o que não passa por marketplace. É esse faturamento que sustenta o ecossistema completo e é ele que decide a ordem da sua rota. **Atendemos todos os portes:** o critério prioriza porta, nunca serve para recusar cliente.
 
-* **Adicional é upsell de eficiência**, vendido pela dor que resolve — nunca embutido de brinde para justificar preço. Os que mais aparecem em campo: **Teka** (a IA que atende o delivery de ponta a ponta), **Totem + licença TEF Fiserv** (venda condicionada — ver [Equipamentos](playbook:equipamentos)) e **Roteirização Inteligente** (otimiza rotas do delivery próprio — venda para quem tem frota própria, não terceirizada).
+* **Adicional é upsell de eficiência**, vendido pela dor que resolve — nunca embutido de brinde para justificar preço. Os que mais aparecem em campo: **Teka** (a IA que atende o delivery de ponta a ponta), **Totem com SiTef** (o TEF que faz o pagamento no totem — ver [Equipamentos](playbook:equipamentos)) e **Roteirização Inteligente** (otimiza rotas do delivery próprio — venda para quem tem frota própria, não terceirizada).
 
 * **Plano Inovação** destrava a Precificação Dinâmica (CMV recalculado em tempo real, item por item). No plano padrão o cliente tem CMV e Ficha Técnica estáticos.
 
@@ -522,8 +522,6 @@ Detalhe completo na página ONBOARDING DE NOVOS EXECUTIVOS.
 * **Integrações ou customizações sob medida** — o produto é padronizado e escalável.
 
 * **Cortesias, desconto fora de tabela ou alteração de escopo** — só com aprovação prévia do gestor e de Operações.
-
-* **"Use o totem que quiser"** — o Totem tem regra própria com TEF Fiserv obrigatório; o discurso de hardware livre vale para os outros módulos.
 
 Versão 1.1 · Outubro 2026 (funil recalibrado com os números reais do time) · Responsável: Gestor de Field Sales. Qualquer alteração de meta passa por esta página primeiro, e depois nas páginas que a referenciam.
 
@@ -1228,7 +1226,7 @@ O telefone não serve para bater papo. Serve para usar a escassez da agenda téc
 
 * **O Script Conclusivo:**
 
-> *"Seu [Nome], tudo bem? É [Seu nome], da Takeat. Estou te ligando porque o nosso time de implantação está fechando a agenda de instalações da sua região para os próximos dias. Como a sua proposta já foi validada, eu liguei para travar a sua data antes que o lote feche. Para a equipe já descer com os equipamentos configurados para o seu número de mesas, fica melhor eu passar aí hoje no fim da tarde para pegarmos a sua assinatura ou o senhor prefere liquidar o link de ativação agora pelo WhatsApp?"*
+> *"Seu [Nome], tudo bem? É [Seu nome], da Takeat. Estou te ligando porque o nosso time de implantação está fechando a agenda de instalações da sua região para os próximos dias. Como a sua proposta já foi validada, eu liguei para travar a sua data antes que o lote feche. Para a equipe já deixar o sistema configurado para o seu número de mesas, fica melhor eu passar aí hoje no fim da tarde para pegarmos a sua assinatura ou o senhor prefere liquidar o link de ativação agora pelo WhatsApp?"*
 
 ***
 
@@ -1516,7 +1514,7 @@ Assim que o cliente abrir o WhatsApp na sua frente, use uma das abordagens abaix
 
 ### B) A Técnica da Escassez de Cronograma Técnico (Agenda do Engenheiro)
 
-> *"Seu [Nome], abre o link do setup que te mandei no WhatsApp por gentileza. Como a mensalidade ficou só para o dia X, eu preciso que a gente liquide essa ativação agora pelo seguinte: nossa agenda de implantação física para a região está lotada. Se você pagar esse Pix agora, o sistema trava a vaga de instalação das maquininhas Smart para a próxima terça-feira. Se deixarmos para pagar mais tarde, o próximo restaurante da fila pega a vaga e a sua operação continua perdendo dinheiro por mais uma semana. Vamos liquidar agora para travar a sua data?"*
+> *"Seu [Nome], abre o link do setup que te mandei no WhatsApp por gentileza. Como a mensalidade ficou só para o dia X, eu preciso que a gente liquide essa ativação agora pelo seguinte: nossa agenda de implantação física para a região está lotada. Se você pagar esse Pix agora, o sistema trava a sua vaga de implantação para a próxima terça-feira. Se deixarmos para pagar mais tarde, o próximo restaurante da fila pega a vaga e a sua operação continua perdendo dinheiro por mais uma semana. Vamos liquidar agora para travar a sua data?"*
 
 ### C) A Técnica do "Contrato de Parceria e Reciprocidade"
 
@@ -2117,22 +2115,19 @@ O garçom acessa o sistema para gerenciar mesas e pedidos através de:
 
   * **Outros:** Positivo L400 (REDE), Pagbank, Maquinona do iFood, Picpay.
 
-## Totem de autoatendimento e TEF Fiserv
+## Totem de autoatendimento e SiTef
 
-### Especificações de Hardware e Acessórios
+O totem é o que o cliente quiser: a Takeat não vende o equipamento. O que vai junto na venda é o **SiTef**, o TEF que faz o pagamento com cartão no próprio totem. O valor do adicional sai da aba Propostas.
+
+### Se o cliente pedir uma indicação de equipamento
 
 * **Hardware Base:** Mini PC Intel Celeron (8GB RAM / 128GB SSD) + Monitor Dell Touchscreen 23,8" (P2418HT).
 
 * **Acessórios Incluso:** Braço giratório Dell (MFS22) + Impressora Térmica 80mm USB/Ethernet.
 
-* **Integração de Pagamento:** Pinpad Gertec PPC930 integrado obrigatoriamente à solução de **TEF Fiserv**.
+* **Pagamento:** pinpad Gertec PPC930, ligado ao **SiTef**.
 
 * **Contato Direto para Suporte/Garantia Dell:** Matheus (Executivo DELL) — +55 51 9216-4663.
-
-### Regra Comercial Obrigatória (Vigência: Junho/2026)
-
-> **Venda Exclusiva:** O hardware do Totem de Autoatendimento **não é comercializado de forma isolada** ou com outras adquirentes. A venda está condicionada à ativação do TEF da Fiserv.\
-> **Precificação do Adicional:** **R$ 299,00/mês** (Totem + licença TEF Fiserv).
 
 ## Integração com balança
 
@@ -2192,7 +2187,7 @@ Diferencie claramente para o cliente:
 
 - Antes de fechar, confira o que ele já tem: PC com Windows 10+, impressora 80mm USB/Ethernet e internet estável.
 - Se falta equipamento, oriente a compra **antes** da data de implantação. Equipamento errado é go-live remarcado.
-- Na negociação de Totem, use a solução homologada com TEF Fiserv. Ali o discurso de "use o que quiser" não vale.
+- No Totem, o equipamento é livre como nos outros módulos; o que vai junto na proposta é o SiTef, para o pagamento acontecer no totem.
 
 
 
@@ -2206,7 +2201,7 @@ Este é o guia definitivo de consultas rápidas para o campo. Se está escrito a
 
 ## Política comercial, preços e condições
 
-**RÉGUA OFICIAL — leia antes de qualquer negociação.** Os valores estão na aba Precificação do Cockpit; esta página traz a regra, não a tabela. **R$ 375 é o ticket médio que a meta pede (R$ 3.000 ÷ 8 clientes), não um piso** — existem planos vendáveis abaixo dele e ninguém está isento de ofertá-los quando a operação pede. O **ICP prioritário** é definido pela operação, não pelo nosso preço: casa que fatura **mais de R$ 70 mil por mês no canal próprio** (salão e delivery próprio). **Atendemos todos os portes** — o critério prioriza a ordem das portas, não recusa cliente. **Plano Inovação** destrava a Precificação Dinâmica (ver [a parte técnica, nesta mesma página](playbook:faq#faq-parte-tecnica-equipamentos-e-integracoes)). **Adicionais** fora do plano padrão: Teka, Roteirização Inteligente, Totem + TEF Fiserv — upsell de eficiência, valores na Precificação. **Desconto só via prazo** (trimestral/semestral/anual).
+**RÉGUA OFICIAL — leia antes de qualquer negociação.** Os valores estão na aba Propostas do Cockpit; esta página traz a regra, não a tabela. **R$ 375 é o ticket médio que a meta pede (R$ 3.000 ÷ 8 clientes), não um piso** — existem planos vendáveis abaixo dele e ninguém está isento de ofertá-los quando a operação pede. O **ICP prioritário** é definido pela operação, não pelo nosso preço: casa que fatura **mais de R$ 70 mil por mês no canal próprio** (salão e delivery próprio). **Atendemos todos os portes** — o critério prioriza a ordem das portas, não recusa cliente. **Plano Inovação** destrava a Precificação Dinâmica (ver [a parte técnica, nesta mesma página](playbook:faq#faq-parte-tecnica-equipamentos-e-integracoes)). **Adicionais** fora do plano padrão: Teka, Roteirização Inteligente, Totem com SiTef — upsell de eficiência, valores na Precificação. **Desconto só via prazo** (trimestral/semestral/anual).
 
 ### Posso dar desconto na mensalidade padrão?
 
