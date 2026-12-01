@@ -134,11 +134,16 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   checar('a abertura não lê nenhuma tabela direto nem as visitas', A.tabelas.length === 0 && A.pedidos.indexOf('visitas_com_prova') < 0, A.pedidos.join(', '));
   checar('a tela montou: frase, lista, mapa, chave de leitura do mapa e legenda', /class="tn-fr/.test(h) && /class="tc-lista"/.test(h) && /data-gv2-tnmapa="vv"/.test(h) && /class="tc-ov tc-m-topo"/.test(h) && /class="tc-ov tc-m-leg"/.test(h), h.slice(0, 200));
   const T = G.tc.M, M = G.tn.M;
-  checar('abre na pior praça (o ES, "maior buraco") e o recorte traz o estado de cada uma', G.estado.tn.pr === 'vv' && /RJ<\/span><em> · bate/.test(h) && /SP<\/span><em> · sem dono/.test(h) && /ES<\/span><em> · maior buraco/.test(h), G.estado.tn.pr);
+  checar('abre na pior praça (o ES, "pior cobertura") e o recorte traz o estado de cada uma em texto claro', G.estado.tn.pr === 'vv' && /RJ<\/span><em title="[^"]+"> · bem coberto/.test(h) && /SP<\/span><em title="[^"]+"> · bairro sem dono/.test(h) && /ES<\/span><em title="[^"]+"> · pior cobertura/.test(h) && !/maior buraco|· bate</.test(h), G.estado.tn.pr);
   checar('ex-cliente nunca conta como ativo: 47 clientes no ES (43 com bairro + 4 sem), 59 ex-clientes à parte', T.tot.vv.cli === 47 && T.tot.vv.cliSem === 4 && T.tot.vv.ex === 59 && T.tot.vv.queda === 6 && T.tot.vv.base === 131, JSON.stringify(T.tot.vv));
   checar('a frase lê o chão: clientes, bairros visitados de quantos', /No ES temos 47 clientes e o time visitou 3 de 7 bairros em 4 semanas\./.test(h), (h.match(/class="tn-fr[^>]*>([^<]*)/) || [])[1]);
   checar('o contexto traz clientes, leads na base, visitas e os bairros com 5 clientes ou mais e nenhuma visita', /47 clientes ativos · 131 leads na base · 38 visitas com prova · 1 bairro com 5 clientes ou mais e nenhuma visita/.test(h), (h.match(/<p>([^<]*clientes ativos[^<]*)/) || [])[1]);
-  checar('a frase abre a ficha da praça e a faixa âmbar abre Abastecer a semana', /class="tn-fr[^"]*" data-gv2="tn:praca:vv"/.test(h) && /class="tn-faixa" data-gv2="tn:abastecer"/.test(h));
+  checar('a frase abre a ficha da praça', /class="tn-fr[^"]*" data-gv2="tn:praca:vv"/.test(h));
+  /* 01/12/26: as três decisões da semana, na ordem, cada uma levando à parte da tela que resolve */
+  const decs = (h.match(/class="tc-dc[^"]*" data-gv2="([^"]+)"/g) || []).map(x => /data-gv2="([^"]+)"/.exec(x)[1]);
+  checar('as três decisões da semana, na ordem: onde ir (a lista), o lead que vence (Abastecer) e quem tem lead demais (a carteira)', decs.join() === 'tc:lei:atacar,tn:abastecer,tc:lei:dono', decs.join());
+  checar('a decisão 1 traz o número do contexto (1 bairro com 5 clientes ou mais e nenhuma visita) e diz por onde começar', /<b class="num">1<\/b><span>bairro com 5 clientes ou mais e nenhuma visita<\/span><\/span><small>comece por /.test(h), (h.match(/class="tc-dc[^"]*" data-gv2="tc:lei:atacar">.*?<\/button>/) || [''])[0].slice(0, 400));
+  checar('a faixa âmbar saiu: o lead que vence mora na decisão 2', !/class="tn-faixa"/.test(h) && /vence(m)? sem visita em 14 dias<\/span>/.test(h));
   checar('o cabeçalho traz Abastecer a semana, Pessoas e Rua', /data-gv2="tn:abastecer">/.test(h) && /data-gv2="aba:pessoas">Pessoas →/.test(h) && /data-gv2="aba:rua">Rua →/.test(h));
   /* a lista: a ordem aprovada */
   const ordem = (x) => (x.match(/class="tc-l" data-tc-b="([^"]+)"/g) || []).map(s => /data-tc-b="([^"]+)"/.exec(s)[1]);
@@ -150,7 +155,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   checar('o homônimo de cadastro errado leva o município sozinho; o bairro de verdade fica com o nome limpo', /<b>Jardim Camburi<\/b>/.test(h) && /<b>Jardim Camburi · Vila Velha<\/b>/.test(h) && !/<b>Jardim Camburi · Vitória<\/b>/.test(h));
   checar('o nome do bairro em caixa alta é arrumado', /<b>Jardim Camburi<\/b>/.test(h));
   checar('sem visita, a barra de baixo é o contorno tracejado', conta(h, /class="tc-g-v is-nada"/g) === 4 && conta(h, /class="tc-g-v"><i/g) === 2, conta(h, /class="tc-g-v is-nada"/g));
-  checar('o dono vem do território e a distância, das réguas do v5', /Rodrigo · (anda )?a [0-9,]+ km<\/em>/.test(h) && />sem dono<\/em>/.test(h), (h.match(/Rodrigo · [^<]*/) || [])[0]);
+  checar('o dono vem do território e a distância, das réguas do v5', /Rodrigo · visitou a [0-9,]+ km<\/em>/.test(h) && />sem dono<\/em>/.test(h), (h.match(/Rodrigo · [^<]*/) || [])[0]);
   checar('um só vermelho na primeira tela: a primeira ação da lista (Cobrar Rodrigo, em Jardim Camburi)', conta(h, /is-verm/g) === 1 && /class="tn-bt is-verm" data-gv2="tccobrar:tc:b:vv\|vitoria\|jardim camburi:2026-11-17">Cobrar Rodrigo</.test(h), (h.match(/class="tn-bt is-verm"[^>]*>[^<]*/g) || []).join(' | '));
   checar('a linha inteira abre a ficha do bairro e o pé traz a legenda e "Como a ordem é feita"', /class="tc-l-f" data-gv2="tn:b:vv\|vitoria\|jardim camburi"/.test(h) && /data-gv2="tn:conta:ordem">Como a ordem é feita</.test(h) && /class="tc-leg"/.test(h));
   /* trocar de praça, de leitura e ligar o calor não leem nada */
@@ -188,7 +193,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   clicar(G, 'tn:pr:todas'); clicar(G, 'tc:lei:dono'); h = G.render.terr();
   const pes = (h.match(/class="tc-l-f" data-gv2="tc:pes:(\d+)"/g) || []).map(s => /tc:pes:(\d+)/.exec(s)[1]);
   checar('De quem é: os 7, a fila mais longa primeiro (Allef 30 semanas, Sérgio 23)', pes.length === 7 && pes[0] === '22' && pes[1] === '21', pes.join(','));
-  checar('a linha diz bairros que visitou, a fila em semanas e leads, e as visitas', /visitou 4 · é dono de/.test(h) && /30 semanas · 150 leads/.test(h) && /<s style="left:\d+%"><\/s>/.test(h), (h.match(/visitou [^<]*/g) || []).join(' | '));
+  checar('a linha diz bairros que visitou, a fila em leads e em semanas, e as visitas', /visitou 4 · é dono de/.test(h) && /150 leads · 30 semanas para visitar/.test(h) && /<s style="left:\d+%"><\/s>/.test(h), (h.match(/visitou [^<]*/g) || []).join(' | '));
   checar('a fila acima de 13 semanas é vermelha; a leitura do pé diz quem passou do limite', /class="tc-bar is-acao"/.test(h) && /Allef e Sérgio passaram das 13 semanas: o lead vence antes da vez\./.test(h), (h.match(/<p>[^<]*semanas[^<]*/) || [])[0]);
   checar('o nome abre a ficha da pessoa e a linha filtra o mapa (dois alvos, dois destinos)', /class="tn-nome" data-gv2="pessoa:22"/.test(h) && /class="tc-l-f" data-gv2="tc:pes:22"/.test(h) && /data-gv2="tn:comparar">Comparar</.test(h) && /data-gv2="t4donos">Dar dono</.test(h));
   checar('a mudança de leitura da lista leva a do mapa junto', G.estado.tn.mlei === 'dono');
