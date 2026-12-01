@@ -27101,10 +27101,13 @@ async function carregarVisitasDoApp(forcar) {
 
       const lotes = [];
       for (let i = 0; i < ids.length; i += 150) lotes.push(ids.slice(i, i + 150));
-      const respostas = await Promise.all(lotes.map(function (lote) { return supa.from('clients').select('id, nome, empresa').in('id', lote); }));
-      respostas.forEach(function (q) {
-        (q.data || []).forEach(function (c) { VISITAS_DO_APP.nomes[c.id] = (c.empresa && String(c.empresa).trim()) || c.nome || ''; });
-      });
+      if (lotes.length) {
+        Promise.all(lotes.map(function (lote) { return supa.from('clients').select('id, nome, empresa').in('id', lote); })).then(function (respostas) {
+          respostas.forEach(function (q) {
+            (q.data || []).forEach(function (c) { VISITAS_DO_APP.nomes[c.id] = (c.empresa && String(c.empresa).trim()) || c.nome || ''; });
+          });
+        }, function (e) { console.log('[visitas do app] nomes não vieram:', e && e.message); });
+      }
       VISITAS_DO_APP.porDonoDia = porDonoDia;
       VISITAS_DO_APP.todos = !!(sessaoAtual && sessaoAtual.role === 'manager');
       VISITAS_DO_APP.em = Date.now();
