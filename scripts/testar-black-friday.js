@@ -42,7 +42,7 @@ console.log('\nBlack Friday · a data');
 const nov30 = A.pc9ComPromo(cfg, '2026-11-30');
 const dez01 = A.pc9ComPromo(cfg, '2026-12-01');
 ok('em 30/11 a promoção está na calculadora', nov30.periodicidades.some((p) => p.id === 'blackfriday50'));
-ok('em 1º/12 ela some sozinha', !dez01.periodicidades.some((p) => p.promo));
+ok('em 1º/12 ela some sozinha', !dez01.periodicidades.some((p) => p.id === 'blackfriday50'));
 ok('em 03/11 faltam 27 dias', A.pc9DiasAtePromo('2026-11-03') === 27, A.pc9DiasAtePromo('2026-11-03'));
 ok('a tabela original não muda (a promoção é cópia)', cfg.periodicidades.length === 2);
 ok('aplicar duas vezes não duplica', A.pc9ComPromo(nov30, '2026-11-30').periodicidades.filter((p) => p.promo).length === 2);
@@ -62,9 +62,12 @@ ok('o editor recebe a tabela sem a promoção', !limpo.periodicidades.some((p) =
 ok('e o semestral normal continua 15%', limpo.periodicidades.find((p) => p.id === 'sem15').discount === 0.15);
 
 /* FECHAMENTO DE NOVEMBRO (Julyan, 30/11/26: "liberei 50% no trimestral a partir do plano inovação") */
-console.log('\nTrimestral 50% · a partir do Inovação, só em 30/11');
+console.log('\nTrimestral 50% · a partir do Inovação, de 30/11 até 31/12 (promoção de dezembro)');
 ok('em 30/11 o trimestral 50% está na calculadora', nov30.periodicidades.some((p) => p.id === 'trimestral50'));
-ok('em 1º/12 ele some', !dez01.periodicidades.some((p) => p.id === 'trimestral50'));
+ok('em 1º/12 ele continua (promoção de dezembro)', dez01.periodicidades.some((p) => p.id === 'trimestral50'));
+ok('em 31/12 ainda vale', A.pc9ComPromo(cfg, '2026-12-31').periodicidades.some((p) => p.id === 'trimestral50'));
+ok('em 1º/01 some sozinho, sem sobrar promoção', !A.pc9ComPromo(cfg, '2027-01-01').periodicidades.some((p) => p.promo));
+ok('em 01/12 faltam 30 dias', A.pc9DiasAtePromo('2026-12-01', A.PC9_PROMO_TRI) === 30, A.pc9DiasAtePromo('2026-12-01', A.PC9_PROMO_TRI));
 const tri = (tier) => A.pc9Calcular(nov30, { tipoPlano: 'completo', tier, periodicidade: 'trimestral50', adicionaisAtivos: { totem: true }, quantidades: { totem: 1 } });
 const ti = tri('intermediario'), tp = tri('profissional'), tb = tri('basico');
 ok('Inovação: plano 150 → 75, adicional 40 → 20', ti.planMonthly === 75 && ti.adicionaisTotal === 20, ti.planMonthly + ' / ' + ti.adicionaisTotal);
