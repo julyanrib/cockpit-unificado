@@ -335,16 +335,19 @@ Absorver operação, produto, ICP, playbook e HubSpot — com máxima exposiçã
 
 Transformar conhecimento em habilidade por alto volume: o executivo assume temporariamente o papel de **Inside Sales** — prospecta, qualifica, demonstra, negocia e registra tudo no HubSpot em tempo real. É aqui que a tese central se materializa. O gestor acompanha por amostragem e faz coaching de objeções e fechamento.
 
+**A rua começa aqui:** na semana 2 o executivo faz a primeira saída com o padrinho. É visita acompanhada, e o primeiro check-in com prova no app é dele.
+
 ### Gate de saída da Fase 2
 
 * [ ] **15–20 demonstrações conduzidas** nas duas semanas, com registro completo no CRM
 * [ ] Cadência mínima de **20 ligações comerciais por dia**
 * [ ] **1 demonstração certificada pelo gestor** como padrão Takeat — gate obrigatório de saída
 * [ ] Trata objeções sem abandonar a necessidade do cliente; próximo passo claro em todas as oportunidades
+* [ ] **Primeira saída com o padrinho feita na semana 2**, com o primeiro check-in com prova
 
 ## Imersão em Campo (Semana 4)
 
-Ler operação de restaurante ao vivo antes da prospecção externa. Visitas **exclusivamente à base ativa**: observar uso do sistema, fortalecer relacionamento e construir repertório de casos reais. A liderança define rota com contexto e faz debrief após as visitas.
+Depois das saídas com o padrinho, ler a operação de restaurante ao vivo, agora por conta própria, antes da prospecção externa. Visitas **exclusivamente à base ativa**: observar uso do sistema, fortalecer relacionamento e construir repertório de casos reais. A liderança define rota com contexto e faz debrief após as visitas.
 
 ### Gate de saída da Fase 3
 
