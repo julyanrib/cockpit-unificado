@@ -10558,7 +10558,8 @@ function reidratarPosLogin() {
         carregarDailies(),
         typeof carregarPdiCompromissos === 'function' ? carregarPdiCompromissos() : null,
         typeof carregarAgendaDoApp === 'function' ? carregarAgendaDoApp() : null,
-        typeof carregarPlanoDosNegocios === 'function' ? carregarPlanoDosNegocios() : null
+        typeof carregarPlanoDosNegocios === 'function' ? carregarPlanoDosNegocios() : null,
+        typeof window.dv2CarregarCedo === 'function' ? window.dv2CarregarCedo() : null
       ];
       await Promise.all(leituras.map(function (p) {
         return Promise.resolve(p).catch(function (e) { console.error('[abertura] leitura falhou:', e && e.message); });
@@ -25611,13 +25612,14 @@ let dailiesCarregado = false;
 async function carregarDailies() {
   if (!DATA.supabase || !supa) return;
   const desde = addDays(isoDate(new Date()), -42);
+
+  const visitas = Promise.resolve().then(function () { return carregarVisitasDoApp(); }).catch(function () {   });
   const { data, error } = await supa.from('dailies').select('*').gte('data', desde).order('data', { ascending: true });
   dailiesCarregado = true;
-  if (error) { console.error('Erro ao carregar dailies:', error.message); return; }
+  if (error) { console.error('Erro ao carregar dailies:', error.message); await visitas; return; }
   dailiesCache = {};
   (data || []).forEach(row => { dailiesCache[`${row.owner_id}_${row.data}`] = row; });
-
-  try { await carregarVisitasDoApp(); } catch (e) {   }
+  await visitas;
 }
 
 function getDaily(ownerId, dataISO) {
@@ -38490,10 +38492,14 @@ DV2.instalar = function () {
   if (typeof window === 'undefined') return;
 
   const vigiar = function () {
+
+    if (DV2.estado.lidoEm && Date.now() - DV2.estado.lidoEm < 60000) { DV2.pintarMenu(); return; }
     if (DV2.ligado() && typeof supa !== 'undefined' && supa) DV2.carregar(true).then(function () { DV2.pintarMenu(); });
   };
   setTimeout(vigiar, 4000);
   setInterval(vigiar, 600000);
+
+  window.dv2CarregarCedo = function () { return DV2.ligado() && typeof supa !== 'undefined' && supa ? DV2.carregar() : null; };
 };
 DV2.instalar();
 

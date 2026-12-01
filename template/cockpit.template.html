@@ -14250,7 +14250,8 @@ function reidratarPosLogin() {
         carregarDailies(),
         typeof carregarPdiCompromissos === 'function' ? carregarPdiCompromissos() : null,
         typeof carregarAgendaDoApp === 'function' ? carregarAgendaDoApp() : null,
-        typeof carregarPlanoDosNegocios === 'function' ? carregarPlanoDosNegocios() : null
+        typeof carregarPlanoDosNegocios === 'function' ? carregarPlanoDosNegocios() : null,
+        typeof window.dv2CarregarCedo === 'function' ? window.dv2CarregarCedo() : null
       ];
       await Promise.all(leituras.map(function (p) {
         return Promise.resolve(p).catch(function (e) { console.error('[abertura] leitura falhou:', e && e.message); });
@@ -36116,13 +36117,15 @@ let dailiesCarregado = false;
 async function carregarDailies() {
   if (!DATA.supabase || !supa) return;
   const desde = addDays(isoDate(new Date()), -42);
+  /* a visita do dia é o check-in do app (02/10/26) — mesma espera, para a tela já nascer certa. Sai JUNTO com
+     a leitura das dailies (01/12/26): não depende dela, e esperar uma para pedir a outra custava ~0,4 s. */
+  const visitas = Promise.resolve().then(function () { return carregarVisitasDoApp(); }).catch(function () { /* cai na agenda do HubSpot */ });
   const { data, error } = await supa.from('dailies').select('*').gte('data', desde).order('data', { ascending: true });
   dailiesCarregado = true;
-  if (error) { console.error('Erro ao carregar dailies:', error.message); return; }
+  if (error) { console.error('Erro ao carregar dailies:', error.message); await visitas; return; }
   dailiesCache = {};
   (data || []).forEach(row => { dailiesCache[`${row.owner_id}_${row.data}`] = row; });
-  /* a visita do dia é o check-in do app (02/10/26) — mesma espera, para a tela já nascer certa */
-  try { await carregarVisitasDoApp(); } catch (e) { /* cai na agenda do HubSpot */ }
+  await visitas;
 }
 
 function getDaily(ownerId, dataISO) {
@@ -53058,10 +53061,17 @@ DV2.instalar = function () {
   if (typeof window === 'undefined') return;
   /* o selo do menu nasce sem a pessoa abrir a aba: uma leitura depois do login, e de novo a cada 10 min */
   const vigiar = function () {
+    /* lido há menos de 1 min (a abertura já leu, ver dv2CarregarCedo): não lê de novo */
+    if (DV2.estado.lidoEm && Date.now() - DV2.estado.lidoEm < 60000) { DV2.pintarMenu(); return; }
     if (DV2.ligado() && typeof supa !== 'undefined' && supa) DV2.carregar(true).then(function () { DV2.pintarMenu(); });
   };
   setTimeout(vigiar, 4000);
   setInterval(vigiar, 600000);
+  /* O QUADRO NA ABERTURA (01/12/26, "Cockpit instantâneo"): o Hoje do executivo espera este quadro (bônus, missão,
+     sequência) e ele só era lido 4 s depois de a página nascer; o Hoje ficava completo aos ~5 s. Agora a
+     abertura (reidratarPosLogin) pede junto com as outras leituras. Pelo window porque aquela função é
+     declarada antes do bloco do GV2. */
+  window.dv2CarregarCedo = function () { return DV2.ligado() && typeof supa !== 'undefined' && supa ? DV2.carregar() : null; };
 };
 DV2.instalar();
 
