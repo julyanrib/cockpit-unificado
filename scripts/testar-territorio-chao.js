@@ -181,7 +181,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   checar('o ponto da praça desenha com o comando dele (não abre ficha de bairro)', conta(m, /data-gv2="tn:pr:/g) === 3 && conta(m, /data-gv2="tn:b:/g) === 0, (m.match(/data-gv2="[^"]*"/g) || []).join());
   clicar(G, 'tn:pr:rj'); G.render.terr(); Mp = G.tn.mapa; m = desenhar();
   checar('O que temos: um ponto verde por bairro com cliente e ponto no mapa; todo ponto tem nome', Mp.pts.length === 2 && Mp.pts.every(p => p.rot && /is-temos/.test(p.h)) && /Barra da Tijuca · 24/.test(Mp.pts.map(p => p.rot).join()), Mp.pts.map(p => p.rot).join(' | '));
-  checar('o bairro sem ponto próprio fica só na lista, e a legenda diz quantos', Mp.semPonto === 1 && /1 bairro sem ponto no mapa: está só na lista/.test(G.render.terr()), Mp.semPonto);
+  checar('o bairro sem ponto próprio fica só na lista, e a legenda diz quantos', Mp.semPonto === 1 && /1 bairro só na lista/.test(G.render.terr()), Mp.semPonto);
   checar('todo ponto tem área de clique de 36 px ou mais, abre a ficha do bairro e leva a chave para o destaque', (m.match(/class="tn-pt"[^>]*/g) || []).length === 2 && (m.match(/class="tn-pt"[^>]*/g) || []).every(s => /width:(3[6-9]|[4-9]\d)px;height:(3[6-9]|[4-9]\d)px/.test(s) && /data-gv2="tn:b:/.test(s) && /data-tck="rj\|/.test(s)), (m.match(/class="tn-pt"[^>]*/g) || [])[0]);
   checar('o calor é ligado por padrão: uma mancha por bairro visitado; desligado, some', conta(m, /class="tn-calor"/g) === 7 && (function () { clicar(G, 'tc:calor'); G.render.terr(); const x = desenhar(); clicar(G, 'tc:calor'); G.render.terr(); return conta(x, /class="tn-calor"/g) === 0; })(), conta(m, /class="tn-calor"/g));
   clicar(G, 'tc:mlei:dono'); G.render.terr(); Mp = G.tn.mapa; m = desenhar();
@@ -236,6 +236,23 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   G.tcComando('tccobrar', 'tccobrar:tc:b:vv|vitoria|jardim camburi:2026-11-17'.split(':')); await A.espera();
   checar('Cobrar no bairro sem lead novo: o aviso vai ao dono com o que temos lá e que ninguém foi', cobrado && cobrado.id === '31' && /em Jardim Camburi temos 22 clientes nossos e 35 leads na base\. Ninguém fez visita com prova lá em 4 semanas/.test(cobrado.texto) && /Põe um dia em Jardim Camburi no plano\?$/.test(cobrado.texto) && cobrado.chave === 'tc:b:vv|vitoria|jardim camburi:2026-11-17', cobrado && cobrado.texto);
   checar('depois de cobrado o botão vira "Cobrado" (não cobra duas vezes)', /Cobrado/.test(G.render.terr()) && (function () { const antes = cobrado; cobrado = null; G.tcComando('tccobrar', 'tccobrar:tc:b:vv|vitoria|jardim camburi:2026-11-17'.split(':')); return cobrado === null && !!antes; })());
+  /* os bairros da semana, por pessoa (01/12/26): um aviso por pessoa, em dois cliques, e nunca duas vezes */
+  {
+    const s = G.tcS(); s.pr = 'vv'; s.lei = 'atacar'; s.tcSemOk = false;
+    const sem = G.tcSemana(G.tn.M, G.tc.M, 'vv');
+    checar('bairros da semana: cada dono aparece uma vez, com no máximo 2 bairros, na ordem de Onde atacar', sem.length >= 1 && new Set(sem.map(x => x.id)).size === sem.length && sem.every(x => x.bairros.length >= 1 && x.bairros.length <= 2 && x.bairros.every(b => String(b.donoId) === x.id)), JSON.stringify(sem.map(x => [x.nome, x.bairros.map(b => b.nome)])));
+    let h2 = G.render.terr();
+    checar('a linha Bairros da semana aparece acima da lista, com Avisar o time (sem vermelho novo)', /class="tc-sem"/.test(h2) && /data-gv2="tc:semana">Avisar o time</.test(h2) && h2.indexOf('class="tc-sem"') < h2.indexOf('class="tc-l"') && conta(h2, /is-verm/g) <= 1);
+    const idos = []; G.cobrarNoApp = async (p, texto, chave) => { idos.push({ id: String(p.id), texto, chave }); G.estado.cobrados[chave] = true; return true; };
+    clicar(G, 'tc:semana'); await A.espera();
+    checar('o primeiro clique não avisa ninguém: pede a confirmação com o número de pessoas', idos.length === 0 && /data-gv2="tc:semana:ok">Confirmar: avisar \d+ pessoas? no app</.test(G.render.terr()));
+    clicar(G, 'tc:semana:ok'); await A.espera(); await A.espera();
+    checar('confirmado, vai UM aviso por pessoa, com os bairros dela e o pedido de pôr no plano', idos.length === sem.length && new Set(idos.map(x => x.id)).size === idos.length && idos.every(x => /^Oi .+, seus? bairros? desta semana: /.test(x.texto) && /no plano\?$/.test(x.texto) && /^tc:sem:/.test(x.chave)), JSON.stringify(idos.map(x => x.texto)).slice(0, 400));
+    const n1 = idos.length; h2 = G.render.terr();
+    clicar(G, 'tc:semana'); clicar(G, 'tc:semana:ok'); await A.espera();
+    checar('depois de avisado vira "Time avisado" e não avisa duas vezes', /Time avisado/.test(h2) && !/data-gv2="tc:semana"/.test(h2) && idos.length === n1);
+    G.cobrarNoApp = async (p, texto, chave) => { cobrado = { id: p.id, texto, chave }; G.estado.cobrados[chave] = true; return true; };
+  }
   clicar(G, 'tn:praca:vv'); g = gav();
   checar('ficha da praça: o chão em cima e os blocos de sempre embaixo', g.rot === 'Ficha da praça' && g.corpo.indexOf('O chão · o que temos e o que fizemos') < g.corpo.indexOf('Leads novos') && />Clientes ativos<\/span><b class="num">47</.test(g.corpo) && /6 em queda de uso · 4 sem bairro no cadastro/.test(g.corpo) && />Bairros visitados<\/span><b class="num">3 de 7</.test(g.corpo) && /Caem onde o time anda/.test(g.corpo) && conta(g.corpo, /class="tn-passo"/g) === 5, g.corpo.slice(0, 160).replace(/<[^>]+>/g, ' '));
   clicar(G, 'tn:lista:chaob:vv'); g = gav();

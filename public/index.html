@@ -8984,6 +8984,12 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 .gv2 .tc-dc em{grid-row:2 / span 2;grid-column:2;font:700 12px var(--gv2-font);font-style:normal;color:var(--gv2-mute);white-space:nowrap;}
 .gv2 .tc-dc small{font:500 12px/1.3 var(--gv2-font);color:var(--gv2-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
 @media (max-width:1050px){.gv2 .tc-dec{grid-template-columns:1fr;gap:8px;}}
+@media (max-width:760px){.gv2 .tc-dc{grid-template-columns:minmax(0,1fr);padding:8px 12px;}.gv2 .tc-dc em{display:none;}.gv2 .tc-dc small{white-space:normal;}}
+
+.gv2 .tc-sem{flex:none;display:flex;align-items:center;gap:10px;margin:2px 0 4px;padding:6px 8px 6px 10px;border-radius:10px;background:var(--gv2-chip);min-width:0;}
+.gv2 .tc-sem-t{flex:1;min-width:0;font:500 12px/1.3 var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gv2 .tc-sem-t b{font-weight:700;margin-right:8px;}
+@media (max-width:760px){.gv2 .tc-sem{flex-direction:column;align-items:stretch;}.gv2 .tc-sem-t{white-space:normal;}}
 .gv2 .tc-fora{color:var(--gv2-av);}
 .gv2 .tn-bt.is-36{height:36px;font-size:12px;padding:0 12px;}
 .gv2 .tc-grade{flex:1;min-height:0;display:grid;grid-template-columns:680px minmax(0,1fr);gap:12px;}
@@ -53175,8 +53181,8 @@ GV2.TC = { LEI: [['atacar', 'Onde atacar'], ['dono', 'De quem é'], ['rende', 'O
   palavra: { 'bate': 'bem coberto', 'buraco': 'cobertura fraca', 'maior buraco': 'pior cobertura', 'sem dono': 'bairro sem dono' },
   palavraDica: { 'bate': '60% ou mais dos leads novos caem onde o time anda', 'buraco': 'menos de 60% dos leads novos caem onde o time anda', 'maior buraco': 'a praça onde menos leads novos caem onde o time anda', 'sem dono': 'há bairro com lead novo e sem dono' },
   COBRAR: 2,
-  nota: { atacar: 'do que mais vale ao que menos', dono: 'a linha mostra os bairros dela no mapa', rende: 'demo ou adiante sobre restaurantes visitados' },
-  leg: { temos: ['Verde: clientes nossos', 'maior, mais clientes'], dono: ['Borda: o dono', 'ponto verde: anda lá · âmbar: até 4 km · vermelho: longe'], rende: ['Cor: quanto rende', 'verde: 20% ou mais · âmbar: abaixo · vermelho: nada'] } };
+  nota: { atacar: 'do que mais vale ao que menos', dono: 'a linha mostra os bairros dela no mapa', rende: 'dos restaurantes visitados, quantos chegaram à demo' },
+  leg: { temos: ['Verde: clientes nossos', 'quanto maior, mais clientes'], dono: ['Borda: o dono', 'verde: visita lá · âmbar: até 4 km · vermelho: longe'], rende: ['Cor: quanto rende', 'verde: 20% ou mais · âmbar: abaixo · vermelho: nada'] } };
 GV2.tc = { C: { em: 0, lendo: null, r: null, erro: null }, M: null, lista: {}, hover: null };
 GV2.tcS = function () {
   const s = GV2.tnS();
@@ -53305,6 +53311,56 @@ GV2.tcMotivo = function (b, semChao) {
 GV2.tcAtacar = function (T, pr) {
   return GV2.tcBairros(T, pr).filter(function (b) { return b.pts > 0; })
     .sort(function (a, b) { return b.pts - a.pts || b.cli - a.cli || a.nome.localeCompare(b.nome); });
+};
+
+GV2.tcSemana = function (M, T, pr) {
+  const por = {}, ordem = [];
+  GV2.tcAtacar(T, pr).forEach(function (b) {
+    if (!b.donoId || !(b.soma > 0)) return;
+    if (b.vis > 0 && GV2.tcEstado(b).k === 'ok') return;
+    const id = String(b.donoId);
+    if (!por[id]) { por[id] = { id: id, nome: b.dono, bairros: [], chave: 'tc:sem:' + id + ':' + M.hoje }; ordem.push(por[id]); }
+    if (por[id].bairros.length < GV2.TC.COBRAR) por[id].bairros.push(b);
+  });
+  return ordem;
+};
+GV2.tcSemanaTexto = function (x) {
+  const um = function (b) {
+    const tem = [b.cli ? GV2.pl(b.cli, 'cliente nosso', 'clientes nossos') : '', b.base ? GV2.pl(b.base, 'lead na base', 'leads na base') : '', b.novos ? GV2.pl(b.novos, 'lead novo', 'leads novos') : ''].filter(Boolean);
+    return b.nome + ' (' + GV2.lista(tem) + '; ' + (b.vis ? GV2.pl(b.vis, 'visita', 'visitas') : 'nenhuma visita') + ' em 4 semanas)';
+  };
+  return 'Oi ' + GV2.t4Nome(x.nome) + ', ' + (x.bairros.length === 1 ? 'seu bairro desta semana: ' : 'seus bairros desta semana: ') + GV2.lista(x.bairros.map(um)) + '. Põe um dia em ' + (x.bairros.length === 1 ? 'ele' : 'cada um') + ' no plano?';
+};
+GV2.tcSemanaEnviar = async function () {
+  const M = GV2.tn.M, T = GV2.tc.M, s = GV2.tcS();
+  if (!M || !T || s.tcSemIndo) return;
+  GV2.estado.cobrados = GV2.estado.cobrados || {};
+  const falta = GV2.tcSemana(M, T, s.pr).filter(function (x) { return !GV2.estado.cobrados[x.chave]; });
+  s.tcSemOk = false;
+  if (!falta.length) { GV2.pintar(); return; }
+  s.tcSemIndo = true; GV2.pintar();
+  let ok = 0; const fora = [];
+  for (const x of falta) {
+    const p = GV2.base && GV2.base.porId ? GV2.base.porId[x.id] : null;
+    let foi = false;
+    if (p) { try { foi = await GV2.cobrarNoApp(p, GV2.tcSemanaTexto(x), x.chave); } catch (er) { foi = false; } }
+    if (foi) ok++; else fora.push(GV2.t4Nome(x.nome));
+  }
+  s.tcSemIndo = false;
+  if (fora.length) GV2.toast('O aviso não saiu para ' + GV2.lista(fora) + '. Tente de novo.', 'erro');
+  if (ok) GV2.toast(GV2.pl(ok, 'pessoa avisada no app', 'pessoas avisadas no app'));
+  GV2.pintar();
+};
+GV2.tcSemanaHTML = function (M, T) {
+  const s = GV2.tcS(), ls = GV2.tcSemana(M, T, s.pr);
+  if (!ls.length || T.semChao) return '';
+  const cob = GV2.estado.cobrados || {};
+  const falta = ls.filter(function (x) { return !cob[x.chave]; });
+  const txt = ls.map(function (x) { return GV2.t4Nome(x.nome) + ': ' + x.bairros.map(function (b) { return b.nome; }).join(' e '); }).join(' · ');
+  const bt = s.tcSemIndo ? GV2.tnFeito('Avisando…') : !falta.length ? GV2.tnFeito('Time avisado')
+    : s.tcSemOk ? '<button type="button" class="tn-bt is-36" data-gv2="tc:semana:ok">' + GV2.e('Confirmar: avisar ' + GV2.pl(falta.length, 'pessoa', 'pessoas') + ' no app') + '</button>'
+    : '<button type="button" class="tn-bt is-36" data-gv2="tc:semana">Avisar o time</button>';
+  return '<div class="tc-sem"><span class="tc-sem-t" title="' + GV2.e(txt) + '"><b>Bairros da semana</b>' + GV2.e(txt) + '</span>' + bt + '</div>';
 };
 
 GV2.tcAcao = function (M, b, verm) {
@@ -53489,7 +53545,7 @@ GV2.render.tcAtacar = function (M, T) {
   }).join('');
   const mais = s.tcTodos && todos.length > ls.length ? '<button type="button" class="gv2-t4-link" data-gv2="tc:mais">' + GV2.e('mais ' + Math.min(GV2.TC.PASSO, todos.length - ls.length)) + '</button>' : '';
   const leg = '<span class="tc-leg"><span><i class="tc-lg is-cli"></i>clientes</span><span><i class="tc-lg is-base"></i>leads na base</span><span><i class="tc-lg is-vis"></i>visitas</span><span><i class="tc-lg is-nada"></i>nenhuma</span></span>';
-  return '<div class="tc-l-corpo' + (s.tcTodos ? ' is-todos' : '') + '">' + linhas + mais + '</div>'
+  return GV2.tcSemanaHTML(M, T) + '<div class="tc-l-corpo' + (s.tcTodos ? ' is-todos' : '') + '">' + linhas + mais + '</div>'
     + '<div class="tc-l-pe">' + leg + '<span class="tc-l-pe-b">' + GV2.tcVerTodos(ls.length, todos.length) + '<button type="button" class="tn-bt is-36" data-gv2="tn:conta:ordem">Como a ordem é feita</button></span></div>';
 };
 
@@ -53625,9 +53681,9 @@ GV2.render.tcMapa = function (M, T) {
   let pes = '';
   if (!todas) pes = M.P5[pk].execs.map(function (x) { const id = String(x.e.owner_id), on = s.pes === id; return '<button type="button" class="tc-m-p' + (on ? ' is-on' : '') + '" aria-pressed="' + on + '" data-gv2="tc:pes:' + GV2.e(id) + '"><i class="tn-dot" style="background:' + x.cor + '"></i>' + GV2.e(GV2.t4Nome(x.e.nome)) + '</button>'; }).join('')
     + '<span class="tc-m-sd"><i class="tc-anel is-sem"></i>sem dono</span>';
-  const nota = [todas ? 'um ponto por praça · clique para entrar' : L[1], s.calor && !todas ? 'mancha vermelha: onde o time pisa' : '',
+  const nota = [todas ? 'um ponto por praça · clique para entrar' : L[1],
     Mp.lendo ? 'lendo as visitas…' : '', Mp.erro ? '— · visitas_com_prova fora' : '', Mp.vazio ? 'nenhum bairro com cliente e ponto no mapa neste recorte' : '',
-    Mp.semPonto ? GV2.pl(Mp.semPonto, 'bairro sem ponto no mapa: está só na lista', 'bairros sem ponto no mapa: estão só na lista') : ''].filter(Boolean).join(' · ');
+    Mp.semPonto ? GV2.pl(Mp.semPonto, 'bairro só na lista', 'bairros só na lista') : ''].filter(Boolean).join(' · ');
   const leg = '<div class="tc-ov tc-m-leg"><div class="tc-m-l1"><b>' + GV2.e(todas ? 'As três praças' : L[0]) + '</b>' + pes + '</div><p>' + GV2.e(nota) + '</p></div>';
   return '<section class="tc-mapa-w" aria-label="mapa">' + mapa + topo + zoom + leg + '</section>';
 };
@@ -53754,7 +53810,7 @@ GV2.tcComando = function (cmd, parte) {
   if (cmd === 'tn') {
 
     const a = parte[1];
-    if (a === 'pr') { s.tcTodos = false; s.tcN = GV2.TC.PASSO; s.tcMapa = false; return false; }
+    if (a === 'pr') { s.tcSemOk = false; s.tcTodos = false; s.tcN = GV2.TC.PASSO; s.tcMapa = false; return false; }
     if (a === 'pessoa' || a === 'pes') { s.lei = 'dono'; s.mlei = 'dono'; return false; }
     return false;
   }
@@ -53768,6 +53824,7 @@ GV2.tcComando = function (cmd, parte) {
   if (a === 'mais') { s.tcN += GV2.TC.PASSO; GV2.pintar(); return true; }
   if (a === 'mapa') { s.tcMapa = !s.tcMapa; GV2.pintar(); return true; }
   if (a === 'lmais') { GV2.tcLerLista(parte[2], parte.slice(3).join(':'), true); return true; }
+  if (a === 'semana') { if (resto === 'ok') GV2.tcSemanaEnviar(); else { s.tcSemOk = true; GV2.pintar(); } return true; }
   if (a === 'ler') { GV2.tc.C.em = 0; GV2.tc.M = null; GV2.tcLer(true); GV2.t4Reler(); GV2.pintar(); return true; }
   return true;
 };
