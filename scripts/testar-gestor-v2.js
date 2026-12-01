@@ -147,12 +147,21 @@ tabelas.gv2_falta_etapa = [
     const guardado = JSON.parse(mem[GV2.chaveDoTime('gestor@x')] || 'null');
     checar('a montagem do gestor guarda o time neste aparelho', !!guardado && guardado.donos.length > 0, JSON.stringify(guardado && guardado.donos));
     let leu = 0; const lerOrig = GV2.ler; GV2.ler = function () { leu++; return lerOrig.apply(GV2, arguments); };
+    /* 01/12/26 ("gestor instantâneo"): a pré-leitura também solta as leituras do Hoje (placar, vendas, habilidades,
+       disputas, voltas, combinados, v10 e cobranças), com o time guardado. Aqui só se confere que saem; o dublê do
+       banco não tem a forma delas. */
+    let cedo = 0; const cedoOrig = GV2.lerHojeCedo; GV2.lerHojeCedo = function () { cedo++; };
     GV2.preler('gestor@x');
+    const ctxCedo = GV2.preCtx;
     await GV2.montar();
     checar('com o mesmo time, a montagem aproveita a leitura do login (uma leitura só)', leu === 1 && !GV2.preLeitura, 'leituras ' + leu);
+    checar('a pré-leitura solta as leituras do Hoje com o time guardado e o dia útil de ontem', cedo === 1 && !!ctxCedo && ctxCedo.donos.join() === guardado.donos.map(String).join() && ctxCedo.ontem < ctxCedo.hoje && typeof cedoOrig === 'function', JSON.stringify(ctxCedo));
+    GV2.lerHojeCedo = cedoOrig;
     leu = 0;
     mem[GV2.chaveDoTime('gestor@x')] = JSON.stringify({ donos: ['999'], emails: {} });
+    GV2.lerHojeCedo = function () {};
     GV2.preler('gestor@x');
+    GV2.lerHojeCedo = cedoOrig; GV2.preCtx = null;
     await GV2.montar();
     checar('com outro time guardado, lê de novo (a leitura adiantada não vale)', leu === 2 && !GV2.preLeitura, 'leituras ' + leu);
     GV2.ler = lerOrig;
