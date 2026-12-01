@@ -8297,6 +8297,34 @@ body:has(#viewAgenda.active) .app-main > div:has(> #updatedLine),body:has(#viewM
 .gv2 .cv-g-l b{font:700 15px var(--gv2-font);}
 .gv2 .cv-g-l small{font:500 13px/1.4 var(--gv2-font);color:var(--gv2-mute);}
 .gv2 .cv-lista{display:flex;flex-direction:column;border:1px solid var(--gv2-line);border-radius:12px;overflow:hidden;}
+
+.gv2 .cv-vd{padding:20px;display:flex;flex-direction:column;gap:14px;flex:none;}
+.gv2 .cv-vd-cab{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.gv2 .cv-vd-cab b{font:700 16px/1.3 var(--gv2-font);color:var(--gv2-ink);}
+.gv2 .cv-vd-cab small{font:500 12px/1.3 var(--gv2-font);color:var(--gv2-mute);}
+.gv2 .cv-vd-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+.gv2 .cv-vd-k{border:1px solid var(--gv2-line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0;}
+.gv2 .cv-vd-k small{font:700 11px/1.3 var(--gv2-font);letter-spacing:.06em;text-transform:uppercase;color:var(--gv2-dim);}
+.gv2 .cv-vd-k b{font:700 24px/1.15 var(--gv2-font);color:var(--gv2-ink);}
+.gv2 .cv-vd-comp{font:600 12px/1.3 var(--gv2-font);color:var(--gv2-mute);}
+.gv2 .cv-vd-comp.is-ok{color:var(--gv2-ok);}
+.gv2 .cv-vd-comp.is-av{color:var(--gv2-av);}
+.gv2 .cv-vd-ls{display:flex;flex-direction:column;border:1px solid var(--gv2-line);border-radius:12px;overflow:hidden;}
+.gv2 .cv-vd-l{display:grid;grid-template-columns:24px minmax(0,1.3fr) minmax(40px,1fr) 92px 84px;align-items:center;gap:10px;min-height:44px;padding:4px 14px;border-bottom:1px solid var(--gv2-line-soft);font:500 13px var(--gv2-font);color:var(--gv2-ink);}
+.gv2 .cv-vd-l:last-child{border-bottom:0;}
+.gv2 .cv-vd-l b{font-weight:700;min-width:0;}
+.gv2 .cv-vd-l b em{font:500 11px var(--gv2-font);color:var(--gv2-mute);font-style:normal;}
+.gv2 .cv-vd-pos{color:var(--gv2-dim);font-weight:700;}
+.gv2 .cv-vd-bar{height:8px;border-radius:999px;background:var(--gv2-line-soft);overflow:hidden;}
+.gv2 .cv-vd-bar i{display:block;height:100%;border-radius:999px;background:var(--gv2-ok-barra);}
+.gv2 .cv-vd-l span:nth-last-child(-n+2){text-align:right;}
+.gv2 .cv-vd-det summary{cursor:pointer;font:700 13px/1.3 var(--gv2-font);color:var(--gv2-ink);min-height:44px;display:flex;align-items:center;}
+.gv2 .cv-vd-cs{display:flex;flex-direction:column;border:1px solid var(--gv2-line);border-radius:12px;overflow:hidden;margin-top:4px;}
+.gv2 .cv-vd-c{display:grid;grid-template-columns:48px minmax(0,1fr) 84px 76px;align-items:center;gap:10px;min-height:38px;padding:2px 14px;border-bottom:1px solid var(--gv2-line-soft);font:500 13px var(--gv2-font);color:var(--gv2-ink);}
+.gv2 .cv-vd-c:last-child{border-bottom:0;}
+.gv2 .cv-vd-c b{font-weight:600;min-width:0;}
+.gv2 .cv-vd-c span:last-child{text-align:right;}
+.gv2 .cv-vd-nota{margin:0;font:500 12px/1.5 var(--gv2-font);color:var(--gv2-mute);}
 .gv2 .cv-ll{display:grid;grid-template-columns:minmax(0,1fr) 110px 190px;align-items:center;gap:12px;min-height:48px;padding:4px 14px;border-bottom:1px solid var(--gv2-line-soft);font:500 13px var(--gv2-font);}
 .gv2 .cv-ll:last-child{border-bottom:0;}
 .gv2 .cv-ll-n{min-width:0;min-height:40px;border:0;background:transparent;padding:0;text-align:left;color:var(--gv2-ink);display:flex;flex-direction:column;justify-content:center;}
@@ -50610,6 +50638,15 @@ GV2.cvMontar = function (ev, vis, doTime) {
   (vis || []).forEach(function (v) { const o = String(v.owner_id); if (!doTime(o)) return; soma(M(GV2.diaDe(v.ref_em).slice(0, 7)).vis, o); });
   const estornado = {};
   (ev || []).forEach(function (x) { if (x.tipo === 'estorno' && x.negocio_id) estornado[String(x.negocio_id)] = true; });
+
+  (ev || []).forEach(function (x) {
+    if (x.tipo !== 'contrato') return;
+    const dia = GV2.diaDe(x.ref_em), Mv = M(dia.slice(0, 7)), nv = x.negocio_id ? String(x.negocio_id) : null;
+    Mv.vendas = Mv.vendas || []; Mv.upsells = Mv.upsells || [];
+    const item = { n: nv, dia: dia, dono: String(x.owner_id), nome: x.negocio_nome || '', valor: Number(x.valor) || 0, time: doTime(String(x.owner_id)) };
+    if (nv && estornado[nv]) { if (/^upsell$/i.test(item.nome)) Mv.upsells.push(item); return; }
+    Mv.vendas.push(item);
+  });
   (ev || []).forEach(function (x) {
     const o = String(x.owner_id); if (!doTime(o)) return;
     const dia = GV2.diaDe(x.ref_em), m = dia.slice(0, 7), n = x.negocio_id ? String(x.negocio_id) : null;
@@ -50644,9 +50681,14 @@ GV2.cvLer = function (forcar) {
   const b = GV2.base, doTime = function (o) { return !!b.porId[o]; };
   C.lendo = (async function () {
     try {
-      const ev = await GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,tipo,ref_em,negocio_id,negocio_nome').in('tipo', ['demo_realizada', 'contrato', 'estorno']).gte('ref_em', ini).order('ref_em', { ascending: true }); });
+      const ev = await GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,tipo,ref_em,negocio_id,negocio_nome,valor').in('tipo', ['demo_realizada', 'contrato', 'estorno']).gte('ref_em', ini).order('ref_em', { ascending: true }); });
       const vis = await GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,ref_em').eq('tipo', 'visita_provada').gte('ref_em', ini).order('ref_em', { ascending: true }); });
       C.d = GV2.cvMontar(ev, vis, doTime); C.erro = null;
+
+      try {
+        const et = await supa.rpc('etapas_por_mes', { p_meses: GV2.CV.MESES + 1 });
+        C.etapas = et && !et.error && et.data && typeof et.data === 'object' ? et.data : null;
+      } catch (e2) { C.etapas = null; }
     } catch (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }
     C.em = Date.now(); C.lendo = null;
     if (GV2.estado.aba === 'raiox' || GV2.estado.rxGav) GV2.pintar();
@@ -50678,7 +50720,10 @@ GV2.cvFunil = function (pessoas, mes) {
   const D = GV2.cv.d, M = D && D.meses[mes];
   if (!M) return [null, null, null, null, null];
   const s = function (o) { return pessoas.reduce(function (a, p) { return a + (o[p.id] || 0); }, 0); };
-  return [s(M.vis), null, s(M.dem), null, s(M.con)];
+
+  const E = GV2.cv.etapas && GV2.cv.etapas[mes];
+  const et = function (k) { return E ? pessoas.reduce(function (a, p) { const v = E[p.id]; return a + ((v && Number(v[k])) || 0); }, 0) : null; };
+  return [s(M.vis), et(0), s(M.dem), et(1), s(M.con)];
 };
 GV2.cvTurma = function (pessoas, mes) {
   const D = GV2.cv.d, T = D && D.turma[mes];
@@ -50836,7 +50881,10 @@ GV2.cvProtagonista = function () {
         if (R.vis.meta && R.vis.selo.k !== 'ok') { opts.portasAv = true; opts.portasSub = (p1 ? '' : 'plenos ') + R.vis.selo.t; }
         if (!p1 && R.vis.meta) faixa += ' · plenos: ' + R.vis.feito + ' de ' + GV2.v8Num(R.vis.esp) + ' visitas esperadas até hoje';
       } else {
-        faixa = 'Mês fechado: decisor e negociação não têm histórico por mês; portas, demos e clientes vêm dos eventos de pontos.'; faixaK = 'neutra';
+        faixa = f[1] == null
+          ? 'Mês fechado: decisor e negociação não foram lidos agora; portas, demos e clientes vêm dos eventos de pontos.'
+          : 'Mês fechado: portas, demos e clientes pelos eventos de pontos (os mesmos do ranking); decisor e negociação pela data em que o negócio entrou na etapa no HubSpot.';
+        faixaK = 'neutra';
       }
       corrente = (s.recorte === 'pessoa' ? '' : GV2.cvLeadHTML(s.recorte === 'praca' ? GV2.cvPraca() : null))
         + GV2.cvCorrenteMes(f, p1 ? p1.id : null, opts) + GV2.cvPontas(p1 ? p1.id : null);
@@ -50886,6 +50934,76 @@ GV2.render.cvPorPessoa = function () {
   const maior = b.pessoas.reduce(function (a, p) { return Math.max(a, (p.funil_mes && p.funil_mes.portas) || 0); }, 0);
   return '<section class="card cv-pp"><div class="cv-pp-cab"><b>Por pessoa</b><small>Leitura</small><small>Porta › decisor › demo › negociação › cliente</small></div>'
     + ls.map(function (x) { return GV2.cvPessoaLinhaHTML(x.p, x.R, maior, null); }).join('') + '</section>';
+};
+
+GV2.cvVendasDoMes = function (mes, donos) {
+  const D = GV2.cv.d, M = D && D.meses[mes];
+  if (!D) return null;
+  const ok = function (x) { return !donos || !!donos[x.dono]; };
+  const vendas = ((M && M.vendas) || []).filter(ok), upsells = ((M && M.upsells) || []).filter(ok);
+  const porDia = {}, porDono = {};
+  vendas.forEach(function (x) {
+    porDia[x.dia] = (porDia[x.dia] || 0) + 1;
+    const d = (porDono[x.dono] = porDono[x.dono] || { dono: x.dono, n: 0, mrr: 0, time: x.time });
+    d.n++; d.mrr += x.valor;
+  });
+  const melhor = Object.keys(porDia).sort(function (a, b) { return (porDia[b] - porDia[a]) || (a < b ? 1 : -1); })[0] || null;
+  const soma = function (o) { return o ? Object.keys(o).reduce(function (a, k) { return a + ((!donos || donos[k]) ? (o[k] || 0) : 0); }, 0) : 0; };
+  return { vendas: vendas, upsells: upsells, n: vendas.length, mrr: vendas.reduce(function (a, x) { return a + x.valor; }, 0),
+    mrrUpsell: upsells.reduce(function (a, x) { return a + x.valor; }, 0), foraDoTime: vendas.filter(function (x) { return !x.time; }).length,
+    melhorDia: melhor, melhorN: melhor ? porDia[melhor] : 0, demos: soma(M && M.dem), portas: soma(M && M.vis),
+    porDono: Object.keys(porDono).map(function (k) { return porDono[k]; }).sort(function (a, b) { return (b.n - a.n) || (b.mrr - a.mrr); }) };
+};
+GV2.render.cvVendas = function () {
+  const s = GV2.cvEstado(), b = GV2.base, e = GV2.e, atual = GV2.cvMesAtual(), mes = s.mes || atual, ant = GV2.cvMesAnterior(mes, 1);
+  GV2.cvLer(false);
+  const nomeMes = GV2.cvMesNome(mes), nomeAnt = GV2.cvMesNome(ant);
+  const cab = '<div class="cv-vd-cab"><b>As vendas de ' + e(nomeMes) + '</b><small>' + e(mes === atual ? 'mês correndo, até ' + GV2.ddmm(b.agora.iso) : 'mês fechado') + '</small></div>';
+
+  let donos = null;
+  if (s.recorte !== 'time') { donos = {}; GV2.cvDonos().forEach(function (p) { donos[p.id] = true; }); }
+  const V = GV2.cvVendasDoMes(mes, donos), A = GV2.cvVendasDoMes(ant, donos);
+  if (!V) return '<section class="card cv-vd">' + cab + '<p class="cv-vazio">' + e(GV2.cv.erro ? 'Não li as vendas agora (' + GV2.cv.erro + ').' : 'Lendo as vendas…') + '</p></section>';
+  const nomeDe = function (id) {
+    const p = b.porId[id];
+    if (p) return p.nome;
+    const u = (typeof DATA !== 'undefined' && DATA && Array.isArray(DATA.usuarios) ? DATA.usuarios : []).filter(function (x) { return x && String(x.ownerId) === String(id); })[0];
+    return u && (u.nome || u.name) ? String(u.nome || u.name) : 'fora do time de hoje';
+  };
+
+  const temAnt = !!(A && A.n);
+  const comp = function (agora, antes, texto) {
+    if (!temAnt || antes == null) return '';
+    const k = agora > antes ? 'ok' : agora < antes ? 'av' : 'neutra';
+    return '<span class="cv-vd-comp is-' + k + '">' + e(nomeAnt + ': ' + texto) + '</span>';
+  };
+  const taxa = function (X) { return X && X.demos >= GV2.CV.MIN ? Math.round(X.n / X.demos * 100) : null; };
+  const tV = taxa(V), tA = taxa(A);
+  const caixa = function (rot, valor, extra) { return '<div class="cv-vd-k"><small>' + e(rot) + '</small><b class="num">' + e(valor) + '</b>' + (extra || '') + '</div>'; };
+  const caixas = '<div class="cv-vd-ks">'
+    + caixa('Clientes novos', String(V.n), comp(V.n, A && A.n, A ? String(A.n) : ''))
+    + caixa('MRR novo', GV2.rsCheio(V.mrr), comp(V.mrr, A && A.mrr, A ? GV2.rsCheio(A.mrr) : ''))
+    + caixa('Demo › cliente', tV == null ? '—' : tV + '%', tV == null || tA == null ? '<span class="cv-vd-comp is-neutra">' + e(V.n + ' de ' + V.demos + ' demos') + '</span>' : comp(tV, tA, tA + '%'))
+    + caixa('Melhor dia', V.melhorDia ? V.melhorN + ' em ' + GV2.ddmm(V.melhorDia) : '—', comp(V.melhorN, A && A.melhorN, A && A.melhorDia ? A.melhorN + ' em ' + GV2.ddmm(A.melhorDia) : ''))
+    + '</div>';
+  if (!V.n) return '<section class="card cv-vd">' + cab + caixas + '<p class="cv-vazio">' + e('Nenhum cliente novo em ' + nomeMes + (s.recorte === 'time' ? '' : ' neste recorte') + '.') + '</p></section>';
+  const maior = V.porDono[0].n || 1;
+  const linhas = V.porDono.map(function (d, i) {
+    return '<div class="cv-vd-l"><span class="cv-vd-pos num">' + (i + 1) + '</span><b class="gv2-ellip">' + e(nomeDe(d.dono)) + (d.time ? '' : ' <em>fora do time de hoje</em>') + '</b>'
+      + '<span class="cv-vd-bar"><i style="width:' + Math.round(d.n / maior * 100) + '%"></i></span>'
+      + '<span class="num">' + e(GV2.pl(d.n, 'cliente', 'clientes')) + '</span><span class="num t-dim">' + e(GV2.rsCheio(d.mrr)) + '</span></div>';
+  }).join('');
+  const lista = V.vendas.slice().sort(function (x, y) { return x.dia < y.dia ? -1 : x.dia > y.dia ? 1 : 0; }).map(function (x) {
+    return '<div class="cv-vd-c"><span class="num t-dim">' + e(GV2.ddmm(x.dia)) + '</span><b class="gv2-ellip">' + e(x.nome || 'sem nome') + '</b><span class="gv2-ellip t-dim">' + e(nomeDe(x.dono).split(' ')[0]) + '</span><span class="num">' + e(GV2.rsCheio(x.valor)) + '</span></div>';
+  }).join('');
+  const notas = [];
+  if (s.recorte === 'time' && V.foraDoTime) notas.push(GV2.pl(V.n - V.foraDoTime, 'cliente', 'clientes') + ' de quem está no time hoje + ' + V.foraDoTime + ' de fora do time (o funil acima conta só o time)');
+  if (V.upsells.length) notas.push('+ ' + GV2.pl(V.upsells.length, 'upsell', 'upsells') + ' (' + GV2.rsCheio(V.mrrUpsell) + ' de MRR): soma MRR e não conta como cliente novo');
+  notas.push('Fonte: contratos nos eventos de pontos, os mesmos do ranking; o que foi estornado não entra.');
+  return '<section class="card cv-vd">' + cab + caixas
+    + '<div class="cv-vd-ls">' + linhas + '</div>'
+    + '<details class="cv-vd-det"><summary>' + e('Ver os ' + V.n + ' clientes, um a um') + '</summary><div class="cv-vd-cs">' + lista + '</div></details>'
+    + '<p class="cv-vd-nota">' + notas.map(e).join('<br>') + '</p></section>';
 };
 
 GV2.render.cvDemoContrato = function () {
@@ -50939,7 +51057,7 @@ GV2.render.raiox = function () {
   const segunda = ehAtual
     ? '<div class="cv-g2">' + GV2.render.v8MesAnterior() + meta + GV2.render.cvDemoContrato() + (p1 ? '' : GV2.render.perdas() + GV2.render.dinheiro()) + '</div>'
     : '<div class="cv-g2">' + GV2.render.cvDemoContrato() + '</div>';
-  return GV2.cvCab() + '<div class="gv2-corpo gv2-v5 gv2-v4-rx cv">' + GV2.cvProtagonista()
+  return GV2.cvCab() + '<div class="gv2-corpo gv2-v5 gv2-v4-rx cv">' + GV2.cvProtagonista() + GV2.render.cvVendas()
     + (s.recorte === 'pessoa' ? '' : GV2.render.cvPorPessoa()) + segunda + (ehAtual && !p1 ? GV2.cvMaisHTML() : '') + GV2.faltaHTML() + '</div>';
 };
 
@@ -50996,10 +51114,10 @@ GV2.cvContaConteudo = function (o) {
       + bloco('Por quê', 'A visita com prova não está ligada a um negócio. Sem esse elo não dá para seguir a mesma porta até o cliente.')
       + bloco('Onde existe', 'Na contagem do mês: portas, decisor, demo, negociação e cliente de cada mês, lado a lado.')
       + btn('Ver a contagem do mês', 'cv:conta:mes') };
-  if (o.k === 'passado') return { tit: GV2.CV.passos[Number(o.i) || 1][1] + ' em ' + GV2.cvMesNome(mes), sub: 'não medido em mês fechado',
-    corpo: grande('não medido', 'o histórico deste passo não é guardado por mês')
-      + bloco('Por quê', 'Decisor e Negociação saem da data de entrada na etapa, que o robô do HubSpot manda só para o mês que está correndo.')
-      + bloco('O que existe do mês fechado', 'Portas, demos e clientes, pelos eventos de pontos (os mesmos do ranking).') };
+  if (o.k === 'passado') return { tit: GV2.CV.passos[Number(o.i) || 1][1] + ' em ' + GV2.cvMesNome(mes), sub: 'não lido agora',
+    corpo: grande('não medido', 'a leitura do histórico não respondeu')
+      + bloco('De onde vem', 'Decisor e Negociação de mês fechado saem da data em que cada negócio entrou na etapa, guardada no espelho do HubSpot. Recarregue a aba para ler de novo.')
+      + bloco('O que existe mesmo assim', 'Portas, demos e clientes, pelos eventos de pontos (os mesmos do ranking).') };
   if (o.k === 'lead') {
     const L = GV2.cvLeadNovo(s.recorte === 'praca' ? GV2.cvPraca() : null);
     return { tit: 'Lead novo', sub: 'restaurantes recém-abertos · ' + (s.recorte === 'praca' ? GV2.pracaInfo(GV2.cvPraca()).nome : 'todas as praças'),
@@ -52674,7 +52792,7 @@ GV2.render.pgConv = function (p) {
   const demos = '<section class="card pg-dem"><div class="pg-cab"><b>' + GV2.e('As demos de ' + GV2.base.mesNome) + '</b></div><p class="pg-gr"><b class="num">' + GV2.e(T.nd ? '—' : cli + ' de ' + demo) + '</b><span>' + GV2.e(T.pct != null ? 'viraram cliente · ' + T.pct + '%' : demo ? 'viraram cliente · amostra pequena' : 'nenhuma demo no mês') + '</span></p>'
     + '<button type="button" class="pg-pl"' + (demo ? ' data-gv2="rxg:passo:2:' + p.id + '"' : ' disabled') + '><span>Demos do mês</span><i></i><b class="num">' + demo + '</b><em>›</em></button>'
     + '<button type="button" class="pg-pl" data-gv2="v8neg:travados:' + p.id + '"><span>Paradas na etapa</span><i></i><b class="num">' + (p.travados || []).filter(function (n) { return n.etapa_idx === 3; }).length + '</b><em>›</em></button>'
-    + GV2.tnNm('Por que perdeu a demo', 'perdeudemo') + GV2.tnNm('Decisor e negociação do mês fechado', 'mesfechado') + '</section>';
+    + GV2.tnNm('Por que perdeu a demo', 'perdeudemo') + '</section>';
   return '<div class="pg-g1">' + corr + '</div><div class="pg-g2 is-conv">' + demos + '<div class="pv2-col">' + GV2.pv2Seguro(GV2.pv2Funil, p, 'Funil') + '</div></div>';
 };
 
@@ -52751,7 +52869,6 @@ GV2.render.pgEvo = function (p) {
   };
   if (GV2.TN_NM) {
     GV2.TN_NM.perdeudemo = ['Por que perdeu a demo, por pessoa', 'O motivo de perda é um texto que o executivo escolhe no HubSpot, e a maior parte fica em "Outros". Não há uma régua igual para comparar pessoas.', 'Motivo de perda obrigatório e com lista fechada no HubSpot.'];
-    GV2.TN_NM.mesfechado = ['Decisor e negociação de mês fechado', 'Esses dois passos saem da data de entrada na etapa, que o robô do HubSpot manda só para o mês que está correndo.', 'Guardar a contagem de cada passo ao fechar o mês.'];
   }
 })();
 
