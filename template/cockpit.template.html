@@ -48085,7 +48085,28 @@ GV2.preler = function (email) {
     if (!t || !Array.isArray(t.donos) || !t.donos.length) return;
     const agora = GV2.agoraBR();
     GV2.preLeitura = { chave: t.donos.join(','), dia: agora.iso, p: GV2.ler(t.donos, agora, t.emails).catch(function () { return null; }) };
+    /* O HOJE INTEIRO NA PRIMEIRA PINTURA (01/12/26, "gestor instantâneo"). Placar, vendas do mês, habilidades,
+       disputas e previsão, voltas, combinados, os sinais do v10 e as cobranças da semana só eram pedidos quando a
+       tela já tinha pintado: medido em produção, a primeira pintura saía aos 1,8 s e mais 11 repinturas iam
+       chegando até 4,3 s, cada uma de ~90 ms de tela presa. Nenhuma delas depende da carga dos dados (o time vem da
+       mesma lista guardada acima), então saem agora, junto com a carga; quando a base fica pronta, quase tudo já
+       chegou e a primeira pintura é a completa. O que chega antes da base não pinta (GV2.pintar sem base volta). */
+    let ontem = GV2.somaDias(agora.iso, -1);
+    while (!GV2.util(ontem)) ontem = GV2.somaDias(ontem, -1);
+    GV2.preCtx = { donos: t.donos.map(String), hoje: agora.iso, ontem: ontem };
+    GV2.lerHojeCedo();
   } catch (e) { GV2.preLeitura = null; }
+};
+/* o contexto das leituras do Hoje: a base, quando existe; antes dela, o time guardado da última visita */
+GV2.ctxLeitura = function () {
+  const b = GV2.base;
+  if (b && b.pessoas) return { donos: b.pessoas.map(function (p) { return String(p.id); }), hoje: b.agora.iso, ontem: b.ontemIso };
+  return GV2.preCtx || null;
+};
+GV2.lerHojeCedo = function () {
+  [GV2.v6PlacarLer, GV2.v7MesLer, GV2.hbLer, GV2.rcLer, GV2.voltasLer, GV2.cbLer, GV2.v10Ler, GV2.g0Ler].forEach(function (f) {
+    try { if (typeof f === 'function') f(false); } catch (e) { console.error('[gv2] leitura cedo', e); }
+  });
 };
 GV2.ler = async function (donos, agora, emailsProntos) {
   const seg = GV2.segundaDe(agora.iso);
@@ -49006,6 +49027,7 @@ GV2.carregar = async function (manual) {
       GV2.base = nova; GV2.pendente = null;
       GV2.testes.prova();
       GV2.pintar();
+      GV2.lerAbasPorTras();
       if (GV2.playbookAtrasado) {
         const pb = GV2.playbookAtrasado; GV2.playbookAtrasado = null;
         Promise.resolve(pb).then(async function () {
@@ -49032,6 +49054,30 @@ GV2.carregar = async function (manual) {
     } finally { GV2.carregando = null; }
   })();
   return GV2.carregando;
+};
+/* REPINTURA EM LOTE (01/12/26, "gestor instantâneo"). Cada leitura que chega sozinha repintava a tela inteira
+   (~90 ms de tela presa cada): na abertura eram 12 repinturas em 2,5 s. Agora a leitura que chega pede a
+   repintura e as que chegam nos 80 ms seguintes entram na mesma. Só para dado que chega sozinho: o clique
+   continua pintando na hora, por GV2.pintar. */
+GV2.pintarCalmo = function () {
+  if (GV2.pintarCalmo.pedido) return;
+  GV2.pintarCalmo.pedido = setTimeout(function () { GV2.pintarCalmo.pedido = null; GV2.pintar(); }, 80);
+};
+/* O FUNIL, O TERRITÓRIO E A TRILHA JÁ LIDOS (01/12/26). O primeiro clique no Funil esperava 1,4 s e o do
+   Território 0,8 s, lendo do zero. Um pouco depois da primeira tela, com a página parada, as três leituras
+   saem por trás; o clique encontra o dado pronto. São as mesmas leituras do clique, com o mesmo cache. */
+GV2.lerAbasPorTras = function () {
+  if (GV2.lerAbasPorTras.feito) return;
+  GV2.lerAbasPorTras.feito = true;
+  const ir = function () {
+    if (document.hidden) { GV2.lerAbasPorTras.feito = false; return; }
+    try { if (GV2.cvLer) GV2.cvLer(false); } catch (e) { console.error('[gv2] funil por trás', e); }
+    try { if (GV2.t4Ler) GV2.t4Ler('todas', false); if (GV2.tcLer) GV2.tcLer(false); } catch (e) { console.error('[gv2] território por trás', e); }
+    try { if (typeof TE !== 'undefined' && TE.lerTurma && !TE.turma) TE.lerTurma(); } catch (e) { console.error('[gv2] trilha por trás', e); }
+  };
+  setTimeout(function () {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(ir, { timeout: 2000 }); else ir();
+  }, 1500);
 };
 GV2.pintarLendo = function () {
   const raiz = GV2.raiz();
@@ -49284,10 +49330,14 @@ GV2.recado = async function (p, texto) {
 /* COBRAR = NO APP DA PESSOA (13/10/26, Julyan: "quero cobrar direto no app do executivo, não quero
    clicar e sair da minha aba"). A cobrança vai para sugestoes_planos e abre sozinha na tela inicial
    do app dele (folha na raiz do App, src/hooks/useCobrancasNaoVistas.ts); o WhatsApp não abre mais. */
+/* NA HORA (01/12/26, "gestor instantâneo"): o "cobrado" aparece no clique; o recado sai por trás e, se o banco
+   recusa, a marca sai e o aviso de erro fica. Antes a tela só mudava depois do recado gravado (~0,5 s). */
 GV2.cobrarNoApp = async function (p, texto, chave) {
   if (!p) return false;
-  const ok = await GV2.recado(p, texto);
-  if (ok && chave) GV2.marcarCobrado(chave);
+  const antes = chave ? GV2.estado.cobrados[chave] : undefined;
+  if (chave) { GV2.marcarCobrado(chave); GV2.pintar(); }
+  const ok = await Promise.resolve().then(function () { return GV2.recado(p, texto); }).then(function (x) { return x; }, function () { return false; });
+  if (!ok && chave) { if (antes === undefined) delete GV2.estado.cobrados[chave]; else GV2.estado.cobrados[chave] = antes; }
   if (ok) { GV2.estado.recHoje = null; GV2.lerRecadosHoje(); }
   GV2.pintar();
   return ok;
@@ -49296,19 +49346,24 @@ GV2.cobrarNegocio = async function (id) {
   const n = GV2.base.negocios.find(function (x) { return x.id === id; });
   if (!n || n.agPag) return;
   const p = GV2.base.porId[n.dono];
-  GV2.estado.cobrados['neg:' + id] = '…'; GV2.pintar();
+  if (GV2.estado.cobrados['neg:' + id]) return;
+  /* na hora (01/12/26): "cobrado" no clique; a tarefa e o recado saem juntos por trás (eram em fila) */
+  GV2.marcarCobrado('neg:' + id); GV2.pintar();
   try {
-    await GV2.tarefaNoNegocio(n);
-    GV2.marcarCobrado('neg:' + id);
-    if (p) await GV2.recado(p, GV2.textoNegocios(p, [n]));
-    GV2.toast('Virou tarefa e abriu no app de ' + GV2.prim(p ? p.nome : 'quem é dono') + ' ✓');
+    const r = await Promise.all([
+      GV2.tarefaNoNegocio(n),
+      p ? Promise.resolve().then(function () { return GV2.recado(p, GV2.textoNegocios(p, [n])); }).then(function (x) { return x; }, function () { return false; }) : null
+    ]);
+    GV2.toast('Virou tarefa' + (r[1] === false ? '' : ' e abriu no app de ' + GV2.prim(p ? p.nome : 'quem é dono')) + ' ✓');
   } catch (e) { delete GV2.estado.cobrados['neg:' + id]; GV2.toast('A cobrança não saiu: ' + e.message, 'erro'); }
   GV2.pintar();
 };
 GV2.cobrarPessoa = async function (id) {
   const p = GV2.base.porId[id];
   if (!p) return;
-  await GV2.cobrarNoApp(p, GV2.textoSemPlano(p), 'pessoa:' + id);
+  const ok = await GV2.cobrarNoApp(p, GV2.textoSemPlano(p), 'pessoa:' + id);
+  /* a marca "Cobrado" saiu no clique; se o recado não gravou, ela some e a tela diz */
+  if (!ok) GV2.toast('A cobrança não saiu para o app de ' + GV2.prim(p.nome) + '. Tente de novo.', 'erro');
 };
 GV2.chamarPessoa = function (id) {
   const p = GV2.base.porId[id];
@@ -53788,22 +53843,54 @@ GV2.v5ValidarDepois = async function () {
   /* os números do topo (Hoje, Pessoas, Daily) vêm de planejamento_do_time: relê */
   if (GV2.carregar) GV2.carregar(true);
 };
+/* NA HORA (01/12/26, "gestor instantâneo"): a visita muda na tela no clique, nas semanas já lidas da Rua; o
+   banco confirma por trás e, se recusa, a visita volta ao que era e o motivo reabre com o erro. Antes eram
+   "Gravando…", a gravação, a releitura da semana e a carga inteira do painel até a linha mudar. */
+GV2.v5MarcarValidada = function (vid, valida) {
+  const mexidas = [];
+  Object.keys(GV2.rota.cache || {}).forEach(function (k) {
+    const c = GV2.rota.cache[k];
+    if (!c || !Array.isArray(c.visitas)) return;
+    let tocou = false;
+    c.visitas.forEach(function (v) {
+      if (!v || String(v.visit_id) !== String(vid)) return;
+      mexidas.push([v, v.provada, v.motivo]);
+      v.provada = !!valida; v.motivo = valida ? 'validada pelo gestor' : 'declarada';
+      tocou = true;
+    });
+    if (tocou) c._v5 = {};
+  });
+  GV2.v5SeloMem = null;
+  return function () {
+    mexidas.forEach(function (m) { m[0].provada = m[1]; m[0].motivo = m[2]; });
+    Object.keys(GV2.rota.cache || {}).forEach(function (k) { if (GV2.rota.cache[k]) GV2.rota.cache[k]._v5 = {}; });
+    GV2.v5SeloMem = null;
+  };
+};
 GV2.v5ValidarSalvar = async function (vid) {
   const el = document.getElementById('v5ValidarMotivo');
   const motivo = String(el ? el.value : '').trim();
   GV2.estado.v5ValidarTxt = motivo;
   if (motivo.length < 5) { GV2.estado.v5ValidarErro = 'Escreva o motivo (5 letras ou mais).'; GV2.pintar(); return; }
-  GV2.estado.v5ValidarErro = 'Gravando…'; GV2.pintar();
-  const r = await Promise.resolve(supa.rpc('validar_visita', { p_visit_id: vid, p_motivo: motivo })).then(function (x) { return x; }, function (e) { return { error: e }; });
-  if (r && r.error) { GV2.estado.v5ValidarErro = 'Não gravou: ' + (r.error.message || r.error); GV2.pintar(); return; }
+  const voltar = GV2.v5MarcarValidada(vid, true);
   GV2.estado.v5Validar = null; GV2.estado.v5ValidarTxt = ''; GV2.estado.v5ValidarErro = null;
+  GV2.pintar();
   GV2.toast('Visita validada · conta no x de y ✓');
+  const r = await Promise.resolve(supa.rpc('validar_visita', { p_visit_id: vid, p_motivo: motivo })).then(function (x) { return x; }, function (e) { return { error: e }; });
+  if (r && r.error) {
+    voltar();
+    GV2.estado.v5Validar = vid; GV2.estado.v5ValidarTxt = motivo; GV2.estado.v5ValidarErro = 'Não gravou: ' + (r.error.message || r.error) + ' · a visita voltou a sem prova';
+    GV2.toast('A validação não gravou: ' + (r.error.message || r.error), 'erro');
+    GV2.pintar(); return;
+  }
   await GV2.v5ValidarDepois();
 };
 GV2.v5Desvalidar = async function (vid) {
-  const r = await Promise.resolve(supa.rpc('desfazer_validacao_visita', { p_visit_id: vid })).then(function (x) { return x; }, function (e) { return { error: e }; });
-  if (r && r.error) { GV2.toast('Não desfez: ' + (r.error.message || r.error)); return; }
+  const voltar = GV2.v5MarcarValidada(vid, false);
+  GV2.pintar();
   GV2.toast('Validação desfeita · a visita volta a "sem prova"');
+  const r = await Promise.resolve(supa.rpc('desfazer_validacao_visita', { p_visit_id: vid })).then(function (x) { return x; }, function (e) { return { error: e }; });
+  if (r && r.error) { voltar(); GV2.pintar(); GV2.toast('Não desfez: ' + (r.error.message || r.error), 'erro'); return; }
   await GV2.v5ValidarDepois();
 };
 
@@ -53869,7 +53956,8 @@ GV2.v5Grupos = function () {
   const sr = b.planoErro ? [] : b.pessoas.filter(function (p) { return sit[p.id].k === 'semrota'; });
   if (sr.length) g.push({ k: 'semrota', l: 'Sem rota', sev: 0, curta: sr.some(function (p) { return p.hoje.agenda && p.hoje.agenda.n; }) ? 'agenda, sem parada' : 'sem parada hoje', regra: 'sem parada hoje · com agenda no HubSpot, então não é "sem plano"',
     chips: sr.map(function (p) { const a = p.hoje.agenda; return chip(p, a && a.n ? GV2.resumoDosCompromissos(a).replace(' na agenda', '') + (a.itens[0] ? ' ' + a.itens[0].hora : '') : 'nada na agenda'); }),
-    btn: 'Cobrar o plano', acao: sr.length === 1 ? 'cobrar:pessoa:' + sr[0].id : 'cobrar:semplano' });
+    /* 01/12/26: com uma pessoa só, o botão diz que já cobrou (antes a tela não mudava depois do clique) */
+    btn: sr.length === 1 && GV2.estado.cobrados['pessoa:' + sr[0].id] ? 'Cobrado ' + GV2.estado.cobrados['pessoa:' + sr[0].id] : 'Cobrar o plano', acao: sr.length === 1 ? 'cobrar:pessoa:' + sr[0].id : 'cobrar:semplano' });
   const fo = b.pessoas.filter(function (p) { return !(GV2.emRampa && GV2.emRampa(p)) && p.ontem.paradas_plano > 0 && p.ontem.visitas_com_prova * 2 < p.ontem.paradas_plano; });
   if (fo.length) g.push({ k: 'furou', l: 'Furou o último dia útil', sev: 1, curta: b.ontemRot + ' · < metade', regra: b.ontemRot + ' · menos da metade do plano',
     chips: fo.map(function (p) { return chip(p, 'plano ' + p.ontem.visitas_com_prova + ' de ' + p.ontem.paradas_plano + ' · ' + GV2.pl(p.ontem.visitas_todas || 0, 'visita', 'visitas'), 'v5dia:' + p.id + ':' + b.ontemIso); }),
@@ -53958,7 +54046,7 @@ GV2.voltasLer = async function () {
   } catch (e) { V.erro = (e && e.message) || String(e); }
   V.em = Date.now(); V.lendo = false;
   GV2.v5SeloMem = null;
-  if (GV2.estado.aba === 'time' || GV2.estado.v5Gav) GV2.pintar();
+  if (GV2.estado.aba === 'time' || GV2.estado.v5Gav) GV2.pintarCalmo();
 };
 GV2.voltasDe = function (p) { const V = GV2.voltas; return (V.d && V.d.pessoas && V.d.pessoas[String(p.id)]) || null; };
 GV2.voltasGrupo = function (g, b, chip) {
@@ -54030,21 +54118,22 @@ GV2.V5_SINAL = { travou: 'travou', volta: 'volta vencida', semrota: 'sem rota', 
    linhas simplesmente não aparecem — nunca um "0" que tranquiliza. */
 GV2.V10_UM_DIAS = 7;
 GV2.v10 = { dia: null, lendo: false, erro: null, d: null };
+GV2.v10Chave = function (c) { return c ? c.hoje + '|' + c.ontem + '|' + c.donos.join(',') : null; };
 GV2.v10Ler = async function () {
-  const b = GV2.base, V = GV2.v10;
-  if (!b || V.lendo || typeof supa === 'undefined' || !supa) return;
-  const chave = b.agora.iso + '|' + b.ontemIso;
+  const c = GV2.ctxLeitura(), V = GV2.v10;
+  if (!c || V.lendo || typeof supa === 'undefined' || !supa) return;
+  const chave = GV2.v10Chave(c);
   if (V.dia === chave) return;
   V.lendo = true; V.dia = chave;
   try {
-    const donos = b.pessoas.map(function (p) { return String(p.id); });
-    const ini = new Date(b.ontemIso + 'T03:00:00Z'), fim = new Date(ini.getTime() + 86400000);
+    const donos = c.donos;
+    const ini = new Date(c.ontem + 'T03:00:00Z'), fim = new Date(ini.getTime() + 86400000);
     const r = await Promise.all([
       supa.from('profiles').select('id, id_hubspot, full_name').not('id_hubspot', 'is', null),
       supa.from('um_a_um').select('owner_id, data').in('owner_id', donos).order('data', { ascending: false }).limit(1000),
       supa.from('client_visits').select('visited_by, client_id').gte('visited_at', ini.toISOString()).lt('visited_at', fim.toISOString()).limit(5000),
       supa.from('fichas_de_rua').select('criado_por, client_id').gte('ocorrido_em', ini.toISOString()).lt('ocorrido_em', fim.toISOString()).limit(5000),
-      supa.from('fecho_do_dia').select('pessoa').eq('dia', b.ontemIso)
+      supa.from('fecho_do_dia').select('pessoa').eq('dia', c.ontem)
     ]);
     r.forEach(function (x) { if (x.error) throw x.error; });
     const ownerDe = {}, saiu = [];
@@ -54080,11 +54169,11 @@ GV2.v10Ler = async function () {
   } catch (e) { V.erro = (e && e.message) || String(e); V.d = null; }
   V.lendo = false;
   GV2.v5SeloMem = null;
-  if (GV2.estado.aba === 'time') GV2.pintar();
+  if (GV2.estado.aba === 'time') GV2.pintarCalmo();
 };
 GV2.v10Grupos = function (g, b, chip) {
   const V = GV2.v10;
-  if (!V.lendo && V.dia !== b.agora.iso + '|' + b.ontemIso) setTimeout(GV2.v10Ler, 0);
+  if (!V.lendo && V.dia !== GV2.v10Chave(GV2.ctxLeitura())) setTimeout(GV2.v10Ler, 0);
   const d = V.d;
   if (!d) return;
   const util = GV2.util(b.agora.iso);
@@ -54192,15 +54281,15 @@ GV2.g0Cobrar = async function (id) {
    Os itens de rampa, ocorrências, disputa e destaque da sexta entram quando essas telas existirem —
    antes disso não há o que medir, e linha sem medida seria número inventado. */
 GV2.g0 = { chave: null, lendo: false, erro: null, d: null, cobradosSemana: [] };
-GV2.g0Segunda = function () { const iso = GV2.base.agora.iso; const w = GV2.dow(iso); return GV2.somaDias(iso, w === 0 ? -6 : 1 - w); };
+GV2.g0Segunda = function (hoje) { const iso = hoje || GV2.base.agora.iso; const w = GV2.dow(iso); return GV2.somaDias(iso, w === 0 ? -6 : 1 - w); };
 GV2.g0Ler = async function () {
-  const b = GV2.base, S = GV2.g0;
-  if (!b || S.lendo || typeof supa === 'undefined' || !supa) return;
-  const seg = GV2.g0Segunda();
-  if (S.chave === b.agora.iso) return;
-  S.lendo = true; S.chave = b.agora.iso;
+  const c = GV2.ctxLeitura(), S = GV2.g0;
+  if (!c || S.lendo || typeof supa === 'undefined' || !supa) return;
+  const seg = GV2.g0Segunda(c.hoje);
+  if (S.chave === c.hoje + '|' + c.donos.join(',')) return;
+  S.lendo = true; S.chave = c.hoje + '|' + c.donos.join(',');
   try {
-    const donos = b.pessoas.map(function (p) { return String(p.id); });
+    const donos = c.donos;
     const desde = new Date(seg + 'T03:00:00Z').toISOString();
     const r = await Promise.all([
       supa.from('um_a_um').select('owner_id, data').in('owner_id', donos).order('data', { ascending: false }).limit(1000),
@@ -54213,14 +54302,14 @@ GV2.g0Ler = async function () {
     let ruaSemana = 0; const ruaQuem = {};
     (r[1].data || []).forEach(function (g) {
       const m = g.dia_por_owner && typeof g.dia_por_owner === 'object' ? g.dia_por_owner : {};
-      Object.keys(m).forEach(function (o) { const d = String(m[o] || '').slice(0, 10); if (d >= seg && d <= b.agora.iso && !ruaQuem[o + d]) { ruaQuem[o + d] = true; ruaSemana++; } });
+      Object.keys(m).forEach(function (o) { const d = String(m[o] || '').slice(0, 10); if (d >= seg && d <= c.hoje && !ruaQuem[o + d]) { ruaQuem[o + d] = true; ruaSemana++; } });
     });
     S.d = { umSemana: umSemana, ultimoUm: ultimoUm, ruaSemana: ruaSemana, cobrancas: (r[2].data || []).map(function (c) { return { texto: String(c.texto || ''), em: c.created_at }; }), lidoEm: new Date().toISOString() };
     S.cobradosSemana = [];
     S.erro = null;
   } catch (e) { S.erro = (e && e.message) || String(e); S.d = null; S.chave = null; }
   S.lendo = false;
-  if (GV2.estado.aba === 'time' || GV2.estado.aba === 'raiox') GV2.pintar();
+  if (GV2.estado.aba === 'time' || GV2.estado.aba === 'raiox') GV2.pintarCalmo();
 };
 GV2.g0Cobrado = function (nome) {
   const S = GV2.g0;
@@ -54647,8 +54736,8 @@ GV2.cbLer = function (forcar) {
     C.lendo = false; C.em = Date.now();
     if (r && (r.error || (r.data && r.data.erro))) { C.erro = (r.error && r.error.message) || r.data.erro; C.d = null; }
     else { C.erro = null; C.d = (r && r.data) || { pessoas: [] }; }
-    if (GV2.estado.aba === 'pessoas') GV2.pintar();
-  }, function (e) { C.lendo = false; C.em = Date.now(); C.erro = (e && e.message) || 'erro'; if (GV2.estado.aba === 'pessoas') GV2.pintar(); });
+    if (GV2.estado.aba === 'pessoas') GV2.pintarCalmo();
+  }, function (e) { C.lendo = false; C.em = Date.now(); C.erro = (e && e.message) || 'erro'; if (GV2.estado.aba === 'pessoas') GV2.pintarCalmo(); });
 };
 GV2.cbPessoas = function () { return (GV2.cb.d && GV2.cb.d.pessoas) || []; };
 GV2.cbDe = function (ownerId) { return GV2.cbPessoas().find(function (x) { return String(x.ownerId) === String(ownerId); }) || null; };
@@ -54973,8 +55062,8 @@ GV2.hbLer = function (forcar) {
     H.lendo = false; H.em = Date.now();
     if (r && (r.error || (r.data && r.data.erro))) { H.erro = (r.error && r.error.message) || r.data.erro; H.d = null; }
     else { H.erro = null; H.d = (r && r.data) || { pessoas: [] }; }
-    GV2.pintar();
-  }, function (e) { H.lendo = false; H.em = Date.now(); H.erro = (e && e.message) || 'erro'; GV2.pintar(); });
+    GV2.pintarCalmo();
+  }, function (e) { H.lendo = false; H.em = Date.now(); H.erro = (e && e.message) || 'erro'; GV2.pintarCalmo(); });
 };
 GV2.hbPessoas = function () { return (GV2.hb.d && GV2.hb.d.pessoas) || []; };
 GV2.hbDe = function (ownerId) { return GV2.hbPessoas().find(function (x) { return String(x.ownerId) === String(ownerId); }) || null; };
@@ -55418,7 +55507,7 @@ GV2.rcLer = function (forcar) {
   if (R.lendo || (!forcar && R.em && Date.now() - R.em < GV2.RC.CACHE_MS)) return;
   if (typeof supa === 'undefined' || !supa) { R.erro = 'sem conexão com o banco'; R.em = Date.now(); return; }
   R.lendo = true;
-  const hoje = GV2.base.agora.iso, ant = GV2.somaDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01';
+  const hoje = GV2.base ? GV2.base.agora.iso : GV2.agoraBR().iso, ant = GV2.somaDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01';
   Promise.all([
     Promise.resolve().then(function () { return supa.rpc('disputa_quadro'); }),
     Promise.resolve().then(function () { return supa.rpc('previsao_honesta'); }),
@@ -55430,8 +55519,8 @@ GV2.rcLer = function (forcar) {
     else { R.erro = null; R.d = q.data || { pessoas: [], disputas: [], auditorias: [] }; }
     R.pv = r[1] && !r[1].error && r[1].data && !r[1].data.erro ? r[1].data : null;
     R.pvAnt = r[2] && !r[2].error && r[2].data && !r[2].data.erro ? r[2].data : null;
-    GV2.pintar();
-  }, function (e) { R.lendo = false; R.em = Date.now(); R.erro = (e && e.message) || 'erro'; GV2.pintar(); });
+    GV2.pintarCalmo();
+  }, function (e) { R.lendo = false; R.em = Date.now(); R.erro = (e && e.message) || 'erro'; GV2.pintarCalmo(); });
 };
 GV2.rcHoje = function () { return (GV2.rc.d && GV2.rc.d.hoje) || GV2.base.agora.iso; };
 GV2.rcTaxaDef = function (k) { return GV2.RC.taxas.find(function (t) { return t.k === k; }) || GV2.RC.taxas[0]; };
@@ -56536,7 +56625,7 @@ GV2.render.v5PorPessoa = function (sit, grupos) {
     if (s.k === 'travou') acao = '<button type="button" class="gv2-v5-btn is-linha is-acao" data-gv2="ligar:' + p.id + '">Chamar</button>';
     else if (s.k === 'rampa') acao = '<span class="gv2-v5-pp-info">em rampagem</span>';
     // sem o plano lido (planejamento_do_time fora) não se cobra plano de ninguém
-    else if (s.k === 'semrota' && !fonte) acao = '<button type="button" class="gv2-v5-btn is-linha" data-gv2="cobrar:pessoa:' + p.id + '">Cobrar o plano</button>';
+    else if (s.k === 'semrota' && !fonte) acao = '<button type="button" class="gv2-v5-btn is-linha" data-gv2="cobrar:pessoa:' + p.id + '">' + (GV2.estado.cobrados['pessoa:' + p.id] ? 'Cobrado ' + GV2.e(GV2.estado.cobrados['pessoa:' + p.id]) : 'Cobrar o plano') + '</button>';
     else if (s.k === 'naosaiu') acao = '<span class="gv2-v5-pp-info">' + GV2.e(GV2.v5Janela(p)) + '</span>';
     else acao = '<button type="button" class="gv2-v5-btn is-linha" data-gv2="' + abre + '">Ver o dia</button>';
     const x = (fonte ? '—' : (p.hoje.visitas_todas || 0)) + ' de ' + (GV2.V8_VISITAS_DIA || p.meta_visitas_dia);
@@ -57314,8 +57403,8 @@ GV2.v6PlacarLer = function (forcar) {
     else if (r && r.data && r.data.erro) { P.estado = 'erro'; P.erro = r.data.erro; }
     else { P.estado = 'ok'; P.dados = r.data; }
     /* Pessoas v2: o placar mora no Hoje ('time'); a Pessoas ainda repinta (a gaveta do ranking abre lá também) */
-    if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintar();
-  }, function (e) { P.estado = 'erro'; P.erro = (e && e.message) || 'erro'; P.em = Date.now(); if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintar(); });
+    if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintarCalmo();
+  }, function (e) { P.estado = 'erro'; P.erro = (e && e.message) || 'erro'; P.em = Date.now(); if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintarCalmo(); });
 };
 /* o último dia do placar: domingo (0274 do app, Julyan 17/11/26: venda, demo e visita contam de segunda a
    domingo 23:59). Sem a chave 'domingo' (migração ainda não aplicada), é a sexta + 2, ou a segunda + 6. */
@@ -57355,8 +57444,8 @@ GV2.v7MesLer = function (forcar) {
     if (r && r.error) { M.estado = 'erro'; M.erro = r.error.message || 'erro'; }
     else if (r && r.data && r.data.erro) { M.estado = 'erro'; M.erro = r.data.erro; }
     else { M.estado = 'ok'; M.dados = r.data; }
-    if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintar();
-  }, function (e) { M.estado = 'erro'; M.erro = (e && e.message) || 'erro'; M.em = Date.now(); if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintar(); });
+    if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintarCalmo();
+  }, function (e) { M.estado = 'erro'; M.erro = (e && e.message) || 'erro'; M.em = Date.now(); if (GV2.estado.aba === 'pessoas' || GV2.estado.aba === 'time') GV2.pintarCalmo(); });
 };
 GV2.v7MesNome = function (m) { const i = Number(String(m || '').slice(5, 7)) - 1; return GV2.MESES[i] || 'mês'; };
 GV2.render.v7Mes = function () {
@@ -58594,20 +58683,21 @@ GV2.render.daily = function () {
 GV2.dv3Reconhecer = async function (pid) {
   const p = GV2.base.porId[pid], P = GV2.dv3Placar(), txt = p && GV2.dv3Recon(p, GV2.dv3Linha(P, pid));
   if (!p || !txt || GV2.dv3.recon[pid]) return;
+  /* na hora (01/12/26): marca no clique; se o banco recusa, a marca sai e o erro fica */
+  GV2.dv3.recon[pid] = txt; GV2.pintar();
+  GV2.toast('Reconhecido ✓ · ' + txt);
   try {
     const { data, error } = await supa.from('registros_rodada').upsert({ tipo: 'reconhecimento', owner_id: String(pid), data: GV2.dv3Hoje(), gestor_email: (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.email) || null, detalhe: 'daily · ' + txt }, { onConflict: 'tipo,owner_id,data' }).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('o banco não devolveu a linha');
-    GV2.dv3.recon[pid] = txt;
-    GV2.toast('Reconhecido ✓ · ' + txt);
-  } catch (e) { GV2.toast('Não gravou o reconhecimento: ' + ((e && e.message) || 'erro'), 'erro'); }
-  GV2.pintar();
+  } catch (e) { delete GV2.dv3.recon[pid]; GV2.toast('Não gravou o reconhecimento: ' + ((e && e.message) || 'erro'), 'erro'); GV2.pintar(); }
 };
 GV2.dv3PedirPlano = async function (pid) {
   if (GV2.dv3.pedidos[pid]) return;
   const p = GV2.base.porId[pid];
   if (!p) return;
-  GV2.dv3.pedidos[pid] = 'enviando'; /* a trava vem antes do await: dois cliques não mandam dois pedidos */
+  /* a trava vem antes do await: dois cliques não mandam dois pedidos; e a tela já mostra "pedido" (01/12/26) */
+  GV2.dv3.pedidos[pid] = true;
   const ok = await GV2.cobrarNoApp(p, GV2.textoSemPlano(p), 'pessoa:' + pid);
   if (!ok) { delete GV2.dv3.pedidos[pid]; GV2.toast('O pedido não saiu para o app de ' + GV2.prim(p.nome) + '.', 'erro'); GV2.pintar(); return; }
   GV2.dv3.pedidos[pid] = true;
@@ -61159,7 +61249,7 @@ GV2.t4Ler = function (pr, forcar) {
       if (r.data.carga_gestor != null && GV2.t3) GV2.t3.carga = Number(r.data.carga_gestor) || null;
     } catch (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }
     C.em = Date.now(); C.lendo = null;
-    if (GV2.estado.aba === 'terr') GV2.pintar();
+    if (GV2.estado.aba === 'terr') GV2.pintarCalmo();
   })();
   return C.lendo;
 };
@@ -66091,6 +66181,10 @@ GV2.pv2MarcarIda = async function (id) {
   const p = GV2.base.porId[id], dia = GV2.estado.pv2Dia[id];
   if (!p || !dia) { GV2.toast('Escolha o dia da ida.', 'atencao'); return; }
   const bairro = GV2.pv2BairroDoDia(p, dia), gestor = String((typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.ownerId) || '');
+  /* na hora (01/12/26): a ida aparece marcada no clique; se o banco recusa, volta ao que era */
+  const okAntes = GV2.estado.pv2Ok[id];
+  GV2.estado.pv2Ok[id] = Object.assign({}, okAntes, { ida: { dia: dia } });
+  GV2.pintar();
   try {
     const r = await supa.rpc('marcar_ida_do_gestor', { p_owner: String(id), p_dia: dia, p_turno: 'manha', p_bairro: bairro, p_praca: p.praca || null });
     if (r && r.error) {
@@ -66112,10 +66206,9 @@ GV2.pv2MarcarIda = async function (id) {
       }
     }
     await GV2.recado(p, 'Acompanhamento do gestor: ' + GV2.prim((typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.nome) || 'o gestor') + ' vai a campo com você ' + GV2.diaCurto(dia) + ', de manhã' + (bairro ? ', em ' + bairro : '') + '. Roteiro: ' + GV2.roteiro(p).slice(0, 3).map(function (x) { return x.n.nome; }).join(' · '));
-    GV2.estado.pv2Ok[id] = Object.assign({}, GV2.estado.pv2Ok[id], { ida: { dia: dia } });
     GV2.toast('Ida marcada · aparece no plano do ' + GV2.prim(p.nome) + ' como acompanhamento do gestor');
-    await GV2.carregar(true);
-  } catch (e) { GV2.toast('Não marcou: ' + ((e && e.message) || 'erro'), 'erro'); GV2.pintar(); }
+    GV2.carregar(true);
+  } catch (e) { GV2.estado.pv2Ok[id] = okAntes; GV2.toast('Não marcou: ' + ((e && e.message) || 'erro'), 'erro'); GV2.pintar(); }
 };
 /* "como foi" em 3 toques: grava onde a devolutiva de campo já é gravada (um_a_um, canal campo) */
 GV2.pv2ComoFoi = async function (id) {
@@ -66267,14 +66360,19 @@ GV2.cvEstadoDaTurma = function (m) {
   if (m === GV2.cvMesAtual()) return { k: 'aberta', t: 'turma aberta' };
   return hoje > GV2.somaDias(GV2.cvFimDoMes(m), GV2.CV.JANELA) ? { k: 'fechada', t: 'turma fechada' } : { k: 'fechando', t: 'ainda fechando' };
 };
+/* 01/12/26: as páginas saem de 4 em 4, juntas (eram uma atrás da outra, ~0,3 s cada). Mesmo teto de 8 páginas;
+   a página que passa do fim volta vazia e encerra. */
 GV2.cvPaginar = async function (montar) {
   const out = [];
-  for (let i = 0; i < 8; i++) {
-    const r = await montar().range(i * 1000, i * 1000 + 999);
-    if (r && r.error) throw r.error;
-    const d = (r && r.data) || [];
-    Array.prototype.push.apply(out, d);
-    if (d.length < 1000) break;
+  for (let i = 0; i < 8; i += 4) {
+    const lote = await Promise.all([i, i + 1, i + 2, i + 3].map(function (k) { return montar().range(k * 1000, k * 1000 + 999); }));
+    for (let j = 0; j < lote.length; j++) {
+      const r = lote[j];
+      if (r && r.error) throw r.error;
+      const d = (r && r.data) || [];
+      Array.prototype.push.apply(out, d);
+      if (d.length < 1000) return out;
+    }
   }
   return out;
 };
@@ -66331,20 +66429,25 @@ GV2.cvLer = function (forcar) {
   const b = GV2.base, doTime = function (o) { return !!b.porId[o]; };
   C.lendo = (async function () {
     try {
-      const ev = await GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,tipo,ref_em,negocio_id,negocio_nome,valor').in('tipo', ['demo_realizada', 'contrato', 'estorno']).gte('ref_em', ini).order('ref_em', { ascending: true }); });
-      const vis = await GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,ref_em').eq('tipo', 'visita_provada').gte('ref_em', ini).order('ref_em', { ascending: true }); });
+      /* 01/12/26: as três leituras saem juntas (antes, uma esperava a outra: 1,4 s no primeiro clique) */
+      const etP = Promise.resolve().then(function () { return supa.rpc('etapas_por_mes', { p_meses: GV2.CV.MESES + 1 }); }).then(function (x) { return x; }, function () { return null; });
+      const lidos = await Promise.all([
+        GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,tipo,ref_em,negocio_id,negocio_nome,valor').in('tipo', ['demo_realizada', 'contrato', 'estorno']).gte('ref_em', ini).order('ref_em', { ascending: true }); }),
+        GV2.cvPaginar(function () { return supa.from('pontos_eventos').select('owner_id,ref_em').eq('tipo', 'visita_provada').gte('ref_em', ini).order('ref_em', { ascending: true }); })
+      ]);
+      const ev = lidos[0], vis = lidos[1];
       C.d = GV2.cvMontar(ev, vis, doTime); C.erro = null;
       /* DECISOR E NEGOCIAÇÃO DE MÊS FECHADO (01/12/26, Julyan: "preciso ter uma visualização do funil do mês passado,
          pra ter o histórico"). O espelho dos negócios guarda a data de entrada em cada etapa; etapas_por_mes (0286)
          conta por mês e por dono. Conferido contra o HubSpot para novembro: 134 e 107, iguais. Falhou a leitura:
          os dois passos continuam "não medido", como antes. */
       try {
-        const et = await supa.rpc('etapas_por_mes', { p_meses: GV2.CV.MESES + 1 });
+        const et = await etP;
         C.etapas = et && !et.error && et.data && typeof et.data === 'object' ? et.data : null;
       } catch (e2) { C.etapas = null; }
     } catch (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }
     C.em = Date.now(); C.lendo = null;
-    if (GV2.estado.aba === 'raiox' || GV2.estado.aba === 'pessoas' || GV2.estado.rxGav) GV2.pintar();
+    if (GV2.estado.aba === 'raiox' || GV2.estado.aba === 'pessoas' || GV2.estado.rxGav) GV2.pintarCalmo();
   })();
   return C.lendo;
 };
@@ -68767,7 +68870,7 @@ GV2.tcLer = function (forcar) {
       C.r = r.data; C.erro = null;
     } catch (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }
     C.em = Date.now(); C.lendo = null;
-    if (GV2.estado.aba === 'terr' || GV2.estado.rxGav) GV2.pintar();
+    if (GV2.estado.aba === 'terr' || GV2.estado.rxGav) GV2.pintarCalmo();
   })();
   return C.lendo;
 };
