@@ -71085,6 +71085,19 @@ body.tv .td-bolha{display:none;}
   .td-chat.is-aberto{right:0;bottom:0;width:100%;height:100%;border-radius:0;border:0;}
 }
 @media (prefers-reduced-motion:reduce){.td-enx,.td-enx-anel,.td-hex,.td-led,.td-varre i,.td-chat.is-aberto{animation:none;}}
+
+/* a aba Hubia: a mesma conversa, como pagina */
+.td-pagina{max-width:860px;margin:0 auto;padding:8px 16px 16px;}
+.td-chat.is-aberto.is-pagina{position:static;width:100%;height:calc(100vh - 150px);min-height:420px;animation:none;box-shadow:0 8px 28px rgba(0,0,0,.12);}
+.td-chat.is-pagina .td-x{display:none;}
+.td-chat.is-pagina .td-msg{max-width:78%;}
+.td-chat.is-pagina .td-atalhos{grid-template-columns:repeat(4,minmax(0,1fr));}
+@media (max-width:760px){
+  .td-pagina{padding:0;}
+  .td-chat.is-aberto.is-pagina{height:calc(100vh - 190px);min-height:380px;border-radius:16px;border:1px solid var(--td-line);}
+  .td-chat.is-pagina .td-atalhos{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .td-chat.is-pagina .td-msg{max-width:90%;}
+}
 </style>
 <script id="td-js">
 /* HUBIA NO COCKPIT (01/12/26). A Hubia e a IA do TakeatHub: conhece a wiki, a FAQ, as regras e as
@@ -71092,12 +71105,13 @@ body.tv .td-bolha{display:none;}
    que abre uma conversa. A pergunta vai para a funcao hubia do servidor, que guarda a chave da API.
    Julyan pediu so a Hubia: o Tira-duvida (busca em respostas escritas) e a situacao da semana sairam;
    a versao anterior esta em preview/td/antes-so-hubia/. */
-const TD = { hubia: { turnos: [], memoria: [], lendo: false, erro: '', desde: 0 }, chat: { aberto: false } };
+const TD = { hubia: { turnos: [], memoria: [], lendo: false, erro: '', desde: 0 }, chat: { aberto: false, modo: '', el: null } };
 
 TD.e = function (s) { return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); };
 TD.ic = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   enviar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10.5 13.5M21 3l-6.5 18-4-8.5L2 9z"/></svg>',
+  hex: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5zM12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z"/></svg>',
   copiar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>'
 };
 TD.eu = function () { return typeof sessaoAtual !== 'undefined' && sessaoAtual ? sessaoAtual : {}; };
@@ -71256,34 +71270,41 @@ TD.chatHTML = function () {
     + '<p class="td-chat-nota">A Hubia só informa. Confira antes de prometer ao cliente.</p>';
 };
 TD.chatPintar = function () {
-  const el = document.getElementById('tdChat');
+  const el = TD.chat.el;
   if (!el || !TD.chat.aberto) return;
-  const H = TD.hubia, campo = document.getElementById('tdChatTexto');
+  const H = TD.hubia, campo = el.querySelector('#tdChatTexto');
   let texto = campo ? campo.value : '';
   if (H.naoEnviada) { texto = H.naoEnviada; H.naoEnviada = ''; }
   el.innerHTML = TD.chatHTML();
-  const novo = document.getElementById('tdChatTexto'), corpo = document.getElementById('tdChatCorpo');
-  if (novo && !H.lendo) { novo.value = texto; if (window.innerWidth > 760) novo.focus(); }
+  const novo = el.querySelector('#tdChatTexto'), corpo = el.querySelector('#tdChatCorpo');
+  if (novo && !H.lendo) { novo.value = texto; if (window.innerWidth > 760 && el.isConnected) novo.focus(); }
   if (corpo) corpo.scrollTop = corpo.scrollHeight;
   clearInterval(TD.relogio);
   if (H.lendo) TD.relogio = setInterval(function () { const t = document.querySelector('[data-td-tempo]'); if (t) t.textContent = TD.segundos() + ' s'; }, 1000);
 };
-TD.chatAbrir = function () {
-  let el = document.getElementById('tdChat');
-  if (!el) { el = document.createElement('section'); el.id = 'tdChat'; el.className = 'td td-chat'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Conversa com a Hubia'); document.body.appendChild(el); }
-  TD.chat.aberto = true;
+/* a conversa abre de dois jeitos: flutuando, pelo balao, ou como pagina, pela aba Hubia do menu.
+   E sempre o mesmo elemento: a conversa nao se perde ao trocar de um para o outro. */
+TD.chatAbrir = function (modo, alvo) {
+  let el = TD.chat.el;
+  if (!el) { el = document.createElement('section'); el.id = 'tdChat'; el.className = 'td td-chat'; el.setAttribute('aria-label', 'Conversa com a Hubia'); TD.chat.el = el; }
+  const pagina = modo === 'pagina' && alvo;
+  if (pagina) { if (el.parentNode !== alvo) alvo.appendChild(el); }
+  else if (el.parentNode !== document.body) document.body.appendChild(el);
+  TD.chat.aberto = true; TD.chat.modo = pagina ? 'pagina' : 'flutua';
   el.classList.add('is-aberto');
+  el.classList.toggle('is-pagina', !!pagina);
+  if (pagina) el.removeAttribute('role'); else el.setAttribute('role', 'dialog');
   const b = document.getElementById('tdBolha'); if (b) b.classList.add('is-escondida');
   TD.chatPintar();
 };
 TD.chatFechar = function () {
-  TD.chat.aberto = false;
+  TD.chat.aberto = false; TD.chat.modo = '';
   clearInterval(TD.relogio);
-  const el = document.getElementById('tdChat'); if (el) el.classList.remove('is-aberto');
+  if (TD.chat.el) TD.chat.el.classList.remove('is-aberto');
   const b = document.getElementById('tdBolha'); if (b) b.classList.remove('is-escondida');
 };
 TD.chatEnviar = function (texto) {
-  const campo = document.getElementById('tdChatTexto');
+  const campo = TD.chat.el ? TD.chat.el.querySelector('#tdChatTexto') : null;
   const q = String(texto == null ? (campo ? campo.value : '') : texto).trim();
   if (q.length < 3 || TD.hubia.lendo) return;
   if (campo) campo.value = '';
@@ -71295,7 +71316,8 @@ document.addEventListener('click', function (ev) {
   const alvo = ev.target && ev.target.closest ? ev.target.closest('[data-td]') : null;
   if (!alvo) return;
   const a = alvo.getAttribute('data-td');
-  if (a === 'bolha') { if (TD.bolhaArrastou) return; TD.chatAbrir(); return; }
+  if (a === 'bolha') { if (TD.bolhaArrastou) return; TD.chatAbrir('flutua'); return; }
+  if (a === 'aba') { TD.abaDoExecutivo(); return; }
   if (a === 'chat-fechar') { TD.chatFechar(); return; }
   if (a === 'chat-enviar') { TD.chatEnviar(); return; }
   if (a === 'hubia-nova') { TD.hubia = { turnos: [], memoria: [], lendo: false, erro: '', desde: 0 }; TD.copiado = null; TD.chatPintar(); return; }
@@ -71303,7 +71325,7 @@ document.addEventListener('click', function (ev) {
     const at = TD.atalhos[Number(a.slice(7))];
     if (!at) return;
     /* o atalho da loja so comeca a frase: falta o nome da loja */
-    if (at[2]) { const c = document.getElementById('tdChatTexto'); if (c) { c.value = at[2]; c.focus(); } return; }
+    if (at[2]) { const c = TD.chat.el ? TD.chat.el.querySelector('#tdChatTexto') : null; if (c) { c.value = at[2]; c.focus(); } return; }
     TD.chatEnviar(at[1]);
     return;
   }
@@ -71317,19 +71339,64 @@ document.addEventListener('click', function (ev) {
   }
 });
 document.addEventListener('keydown', function (ev) {
-  if (ev.key === 'Escape' && TD.chat.aberto) { TD.chatFechar(); return; }
+  if (ev.key === 'Escape' && TD.chat.aberto && TD.chat.modo === 'flutua') { TD.chatFechar(); return; }
   if (ev.key === 'Enter' && ev.target && ev.target.id === 'tdChatTexto') { ev.preventDefault(); TD.chatEnviar(); }
 });
 
-/* ── quem ve o balao: todo executivo, em qualquer aba, e o gestor ─────────────────── */
+/* ── a aba Hubia: no menu do executivo e no do gestor. A aba e o proprio chat ────── */
+TD.noMenu = function () {
+  if (document.getElementById('tabBtnHubia')) return;
+  const antes = document.getElementById('tabBtnMeuPainel'), hoje = document.getElementById('viewMeuPainel');
+  if (!antes || !antes.parentNode || !hoje || !hoje.parentNode) return;
+  const v = document.createElement('div');
+  v.className = 'view'; v.id = 'viewHubia';
+  v.innerHTML = '<div class="td td-pagina" id="tdPaginaAlvo"></div>';
+  hoje.parentNode.appendChild(v);
+  const b = document.createElement('button');
+  b.className = 'tab-btn'; b.id = 'tabBtnHubia'; b.type = 'button';
+  b.setAttribute('data-view', 'viewHubia'); b.setAttribute('data-td', 'aba');
+  b.innerHTML = '<span class="tab-btn-icon" aria-hidden="true">' + TD.ic.hex + '</span><span class="tab-btn-label">Hubia</span>';
+  antes.parentNode.insertBefore(b, antes.nextSibling);
+  /* ao sair da aba por qualquer caminho, a conversa fecha e o balao volta */
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(function () {
+    if (!v.classList.contains('active') && TD.chat.modo === 'pagina') TD.chatFechar();
+  }).observe(v, { attributes: true, attributeFilter: ['class'] });
+};
+TD.abaDoExecutivo = function () {
+  if (typeof activateTab === 'function') activateTab('viewHubia');
+  const alvo = document.getElementById('tdPaginaAlvo');
+  if (alvo) TD.chatAbrir('pagina', alvo);
+};
+
+/* ── quem ve a Hubia: todo executivo e o gestor, no balao de qualquer tela e na aba ─ */
 TD.sessao = function () {
   if (TD.eu().role !== 'rep') return;
   TD.bolha();
+  TD.noMenu();
 };
-/* o gestor ve o balao em qualquer aba do cockpit dele: entra na primeira pintura */
-if (typeof GV2 !== 'undefined' && GV2.pintar) {
+if (typeof GV2 !== 'undefined' && GV2.pintar && GV2.ABAS && GV2.render) {
+  GV2.ABAS.push(['hubia', 'Hubia', 'M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5zM12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z']);
+  GV2.render.hubia = function () { return '<div class="gv2-corpo"><div class="td td-pagina" id="tdPaginaAlvo"></div></div>'; };
+  /* o cockpit do gestor repinta a tela inteira quando chega dado novo. A conversa sai do documento
+     antes da repintura e volta depois, com o texto digitado e o foco no lugar. */
   const tdPintarDoGestor = GV2.pintar;
-  GV2.pintar = function () { const r = tdPintarDoGestor.apply(this, arguments); TD.bolha(); return r; };
+  GV2.pintar = function () {
+    const el = TD.chat.el, naPagina = TD.chat.modo === 'pagina' && el && el.isConnected;
+    const campo = naPagina ? el.querySelector('#tdChatTexto') : null, focado = !!(campo && document.activeElement === campo);
+    const ini = focado ? campo.selectionStart : 0, fim = focado ? campo.selectionEnd : 0, rolagem = naPagina ? (el.querySelector('#tdChatCorpo') || {}).scrollTop : 0;
+    if (naPagina) el.remove();
+    const r = tdPintarDoGestor.apply(this, arguments);
+    TD.bolha();
+    const alvo = GV2.estado && GV2.estado.aba === 'hubia' ? document.querySelector('#gv2Raiz #tdPaginaAlvo') : null;
+    if (alvo) {
+      if (naPagina) {
+        alvo.appendChild(el);
+        const corpo = el.querySelector('#tdChatCorpo'); if (corpo) corpo.scrollTop = rolagem;
+        if (focado) { campo.focus(); try { campo.setSelectionRange(ini, fim); } catch (e) { /* campo sem selecao */ } }
+      } else TD.chatAbrir('pagina', alvo);
+    } else if (TD.chat.modo === 'pagina') TD.chatFechar();
+    return r;
+  };
 }
 </script>
 <!-- td:fim -->
