@@ -379,7 +379,11 @@ const nColunas = (listaCols.match(/\{ id: /g) || []).length;
    do grid e "não rola de lado") mediam uma tela que não existia mais; esta mede a que existe. */
 checar('o kanban desenha uma coluna por item de FN3_COLUNAS (hoje ' + nColunas + ')',
   nColunas >= 7
-  && template.indexOf("'<div class=\"kb7-quadro\" role=\"list\">' + FN3_COLUNAS.map(c => kb7Coluna(c, vistos, acesos)).join('')") > 0,
+  /* 01/12/26: as colunas saem de kb7ColunasHTML (as vazias vão para a faixa do fim, mas TODAS saem de FN3_COLUNAS) */
+  && template.indexOf("'<div class=\"kb7-quadro\" role=\"list\">' + kb7ColunasHTML(vistos, acesos, perdidos.length, time)") > 0
+  && template.indexOf('const cols = FN3_COLUNAS.map(c => kb7Coluna(c, vistos, acesos));') > 0
+  && template.indexOf("return cheias.join('') + '<div class=\"kb7-vazias\"") > 0
+  && template.indexOf("+ vazias.join('') + perdido + '</div>'") > 0,
   'o quadro deixou de sair de FN3_COLUNAS — coluna nova na lista não apareceria no kanban');
 checar('o corte por coluna deixou de esconder cartão',
   template.indexOf('const FN2_VISIVEIS_POR_COLUNA = 60;') > 0,
