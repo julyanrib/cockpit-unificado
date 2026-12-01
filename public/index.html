@@ -21770,17 +21770,28 @@ async function renderProspeccaoExecutivo() {
   const repintarSeAberto = function () { if (GV2.PLV3.box === box && GV2.PLV3.rep === meuRep6a) GV2.PLV3.pintarComCalma(); };
   const ult = pl6Carregar.ultimo;
   const semanaNaMao = !esperaProspeccao && !!ult && ult.dono === String(meuRep6a.ownerId) && ult.segunda === pl6SegundaEmFoco();
+
+  const pinosFrescos = function () { const em = pl6CarregarPinosPorTras.em; return !!em && em.dono === String(meuRep6a.ownerId) && Date.now() - em.t < 300000; };
+  const lerPinos = function () {
+    return pl6CarregarPinosPorTras(meuRep6a).then(function () { pl6CarregarPinosPorTras.em = { dono: String(meuRep6a.ownerId), t: Date.now() }; repintarSeAberto(); });
+  };
   if (semanaNaMao) {
     pintarPlanejamento();
 
+    const foto = function () { return pl6Plano ? JSON.stringify([pl6Plano.grade, pl6Plano.regioes, pl6Plano.atualizado_em]) : ''; };
+    const antes = foto();
     Promise.resolve(pl6Carregar(meuRep6a, null, { soGrade: true }))
-      .then(function () { repintarSeAberto(); return pl6CarregarPinosPorTras(meuRep6a); })
-      .then(repintarSeAberto, function (e) { console.warn('Planejamento: releitura por trás falhou —', e && e.message); });
+      .then(function () {
+        const mudou = foto() !== antes;
+        if (mudou) repintarSeAberto();
+        if (mudou || !pinosFrescos()) return lerPinos();
+      })
+      .catch(function (e) { console.warn('Planejamento: releitura por trás falhou —', e && e.message); });
     return;
   }
   await Promise.all([esperaProspeccao, pl6Carregar(meuRep6a, null, { soGrade: true })]);
   pintarPlanejamento();
-  pl6CarregarPinosPorTras(meuRep6a).then(repintarSeAberto);
+  lerPinos();
 }
 
 function renderAgenda() {
