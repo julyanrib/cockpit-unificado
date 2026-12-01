@@ -64033,7 +64033,14 @@ PLV3.porNoDia = async function (ref, di, lote) {
     st.gravando[ref] = { di: di, nome: linha.nome, etapaIdx: linha.etapaIdx, bairroNome: linha.bairroNome || '' };
     /* só o dia e a fila, não a tela inteira (01/12/26): o "gravando…" aparecia aos ~0,3 s porque a pintura
        inteira do Planejamento custa ~170 ms; o dia e a fila saem em menos da metade */
-    if (!lote) { if (PLV3.box && PLV3.box.querySelector('[data-pv3-dia="' + di + '"]')) { PLV3.pintarDias([di]); PLV3.pintarFila(); } else PLV3.pintar(); }
+    if (!lote) {
+      if (PLV3.box && PLV3.box.querySelector('[data-pv3-dia="' + di + '"]')) {
+        /* o dia primeiro (~50 ms); a fila (~110 ms) depois que o quadro com o "gravando…" já saiu */
+        PLV3.pintarDias([di]);
+        const filaDepois = function () { if (st.gravando[ref]) PLV3.pintarFila(); };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { setTimeout(filaDepois, 0); }); else filaDepois();
+      } else PLV3.pintar();
+    }
   }
   try {
   await pl6AgendarNoSlot(rep, ref, di, si, {
