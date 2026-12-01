@@ -2244,7 +2244,7 @@ Este é o guia definitivo de consultas rápidas para o campo. Se está escrito a
 > **PagBank**\
 > **PicPay**\
 > **iFood Pago**\
-> **Cielo** *( Em breve / Consultar liberação)*
+> **Cielo**
 
 ### Quais balanças de automação nós integramos?
 
