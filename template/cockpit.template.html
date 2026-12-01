@@ -14242,10 +14242,19 @@ function reidratarPosLogin() {
   // vazia) e re-renderiza a lista de executivos e o dossiê que dependem dela.
   if (DATA.supabase && supa && typeof carregarDailies === 'function') {
     (async () => {
-      await carregarDailies();
-      if (typeof carregarPdiCompromissos === 'function') await carregarPdiCompromissos();
-      if (typeof carregarAgendaDoApp === 'function') await carregarAgendaDoApp();
-      if (typeof carregarPlanoDosNegocios === 'function') await carregarPlanoDosNegocios();
+      /* EM PARALELO, NÃO EM FILA (01/12/26, "Cockpit instantâneo"). As quatro leituras não dependem uma da
+         outra (dailies+visitas, PDI, agenda do app, plano dos negócios) e iam uma atrás da outra: medido na
+         visão de executivo, a cadeia terminava aos 6,6 s, com cada degrau esperando ~0,35 s de Oregon. Juntas,
+         a última chega com a mais lenta. Uma que falha não segura as outras. */
+      const leituras = [
+        carregarDailies(),
+        typeof carregarPdiCompromissos === 'function' ? carregarPdiCompromissos() : null,
+        typeof carregarAgendaDoApp === 'function' ? carregarAgendaDoApp() : null,
+        typeof carregarPlanoDosNegocios === 'function' ? carregarPlanoDosNegocios() : null
+      ];
+      await Promise.all(leituras.map(function (p) {
+        return Promise.resolve(p).catch(function (e) { console.error('[abertura] leitura falhou:', e && e.message); });
+      }));
       // BLOCO 2 (10/08/26): antes daqui saía um redesenho de Cockpit + Daily + Meu Painel
       // de uma vez, mesmo pra quem só ia olhar a aba "Hoje" — as abas invisíveis eram
       // remontadas por nada. Agora só a aba ABERTA é reaplicada com o cache já quente;
@@ -14512,10 +14521,22 @@ function repintarOndeONegocioAparece() {
     try { if (typeof viewsDesenhadas !== 'undefined') viewsDesenhadas.delete(viewId); } catch (e) {}
   });
   if (REPINTE_AGENDADO) return;
-  REPINTE_AGENDADO = setTimeout(function () {
+  /* DEPOIS DA PINTURA, NÃO ANTES (01/12/26, "Cockpit instantâneo"). Quem chama acabou de redesenhar a tela do
+     gesto; o setTimeout(0) rodava a SEGUNDA pintura da mesma tela antes de o navegador mostrar a primeira, e o
+     cartão movido só aparecia ~0,45 s depois do clique. Agora o quadro sai, e a repintura vem logo atrás
+     (o rAF + 0 é "depois do próximo quadro"; o teto de 120 ms cobre a aba escondida, que não tem quadro). */
+  let feito = false;
+  const rodar = function () {
+    if (feito) return;
+    feito = true;
     REPINTE_AGENDADO = null;
     repintarTelaAtivaDoNegocio();
-  }, 0);
+  };
+  REPINTE_AGENDADO = true;
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(function () { setTimeout(rodar, 0); });
+    setTimeout(rodar, 120);
+  } else setTimeout(rodar, 0);
 }
 
 function repintarTelaAtivaDoNegocio() {
@@ -19450,6 +19471,10 @@ function kb7AjustarAltura() {
     const q = raizQ && !raizQ.classList.contains('is-time') && raizQ.querySelector('.kb7-quadro');
     if (!q || !q.offsetParent) return;
     const y = Math.round(q.getBoundingClientRect().top + (window.scrollY || 0));
+    /* só escreve quando muda (01/12/26): escrever o mesmo valor sujava o estilo da página inteira e o
+       navegador refazia o layout do quadro (~30 ms) em toda pintura do Meu funil */
+    if (kb7AjustarAltura.ultimo === y) return;
+    kb7AjustarAltura.ultimo = y;
     document.documentElement.style.setProperty('--kb7-y', y + 'px');
   } catch (e) { /* sem medida, vale a altura padrão da folha */ }
 }
@@ -20508,8 +20533,10 @@ async function fn2PintarDemoGanho(r) {
    e o quadro logo abaixo. A mesma regra do cartão e da ficha: v5ProximoPasso. */
 function fn2MovimentosDoPasso(itens) {
   const sem = fn2SemPasso(itens);
-  const venc = sem.filter(function (x) { return v5ProximoPasso(x.lead).vencido; });
-  const nunca = sem.filter(function (x) { return !v5ProximoPasso(x.lead).vencido; });
+  /* uma conta por negócio, não duas (01/12/26) */
+  const ehVenc = sem.map(function (x) { return !!v5ProximoPasso(x.lead).vencido; });
+  const venc = sem.filter(function (x, i) { return ehVenc[i]; });
+  const nunca = sem.filter(function (x, i) { return !ehVenc[i]; });
   return [
     { id: 'passo-vencido', n: venc.length, rot: venc.length === 1 ? 'com passo vencido' : 'com passo vencido', grave: false, itens: venc,
       frase: 'você marcou e a data passou. Abra o cartão e remarque.' },
@@ -21083,7 +21110,11 @@ async function renderMeuFunil() {
   }
   try {
     el.innerHTML = fn2ShellHTML(r);
-    kb7AjustarAltura();
+    /* a medida vai para o quadro da pintura (01/12/26): medir logo depois do innerHTML forçava um layout
+       inteiro no meio do gesto, e o fn2Ligar sujava de novo para o navegador refazer antes de pintar */
+    if (!renderMeuFunil.medida && typeof requestAnimationFrame === 'function') {
+      renderMeuFunil.medida = requestAnimationFrame(function () { renderMeuFunil.medida = 0; kb7AjustarAltura(); });
+    } else if (typeof requestAnimationFrame !== 'function') kb7AjustarAltura();
     fn2Ligar(el, r);
     void fn2PintarDemoGanho(r);
   } catch (e) {
@@ -28387,44 +28418,47 @@ async function pl6CarregarPinosDoApp(rep) {
       if (c.lead_prospeccao_id) porLead.set(String(c.lead_prospeccao_id), p);
     };
     const COLS = 'id, id_hubspot, lead_prospeccao_id, latitude, longitude, bairro, cidade, cep, endereco, empresa, nome';
-    /* os pinos dele, em páginas: o PostgREST corta em 1000 sem avisar */
-    for (let de = 0; de < 6000; de += 1000) {
-      const r = await supa.from('clients').select(COLS).eq('vendedor_id_hubspot', dono).range(de, de + 999);
-      if (r.error) throw r.error;
-      (r.data || []).forEach(guardar);
-      if ((r.data || []).length < 1000) break;
-    }
-    /* e os que são dele no funil ou na importação mas o pino está em outro nome */
-    const deals = [], leads = [];
-    (typeof meusNegociosAbertos === 'function' ? meusNegociosAbertos(dono) : []).forEach(function (d) { if (d && d.id && !porDeal.has(String(d.id))) deals.push(String(d.id)); });
-    (Array.isArray(DATA.leadsReciclagem60) ? DATA.leadsReciclagem60 : []).forEach(function (l) { if (String(l.ownerId) === dono && l.id && !porDeal.has(String(l.id))) deals.push(String(l.id)); });
-    (typeof prospeccaoCache !== 'undefined' && Array.isArray(prospeccaoCache) ? prospeccaoCache : []).forEach(function (l) { if (String(l.responsavel_owner_id) === dono && l.id && !porLead.has(String(l.id))) leads.push(String(l.id)); });
-    for (let i = 0; i < deals.length; i += 200) {
-      const r = await supa.from('clients').select(COLS).in('id_hubspot', deals.slice(i, i + 200));
-      if (!r.error) (r.data || []).forEach(guardar);
-    }
-    for (let i = 0; i < leads.length; i += 200) {
-      const r = await supa.from('clients').select(COLS).in('lead_prospeccao_id', leads.slice(i, i + 200));
-      if (!r.error) (r.data || []).forEach(guardar);
-    }
+    const emLotes = function (ids, n) { const out = []; for (let i = 0; i < ids.length; i += n) out.push(ids.slice(i, i + n)); return out; };
+    /* DUAS FRENTES JUNTAS (01/12/26): os pinos dele (páginas → os de outro nome) e os clientes em queda
+       (mapa_contexto → os clientes) não dependem uma da outra, e dentro de cada uma os lotes vão juntos. Eram
+       até 8 idas em fila (~2,5 s); agora são duas idas de cada lado. */
+    const frentePinos = (async function () {
+      /* os pinos dele, em páginas: o PostgREST corta em 1000 sem avisar */
+      for (let de = 0; de < 6000; de += 1000) {
+        const r = await supa.from('clients').select(COLS).eq('vendedor_id_hubspot', dono).range(de, de + 999);
+        if (r.error) throw r.error;
+        (r.data || []).forEach(guardar);
+        if ((r.data || []).length < 1000) break;
+      }
+      /* e os que são dele no funil ou na importação mas o pino está em outro nome */
+      const deals = [], leads = [];
+      (typeof meusNegociosAbertos === 'function' ? meusNegociosAbertos(dono) : []).forEach(function (d) { if (d && d.id && !porDeal.has(String(d.id))) deals.push(String(d.id)); });
+      (Array.isArray(DATA.leadsReciclagem60) ? DATA.leadsReciclagem60 : []).forEach(function (l) { if (String(l.ownerId) === dono && l.id && !porDeal.has(String(l.id))) deals.push(String(l.id)); });
+      (typeof prospeccaoCache !== 'undefined' && Array.isArray(prospeccaoCache) ? prospeccaoCache : []).forEach(function (l) { if (String(l.responsavel_owner_id) === dono && l.id && !porLead.has(String(l.id))) leads.push(String(l.id)); });
+      const rs = await Promise.all(emLotes(deals, 200).map(function (ids) { return supa.from('clients').select(COLS).in('id_hubspot', ids); })
+        .concat(emLotes(leads, 200).map(function (ids) { return supa.from('clients').select(COLS).in('lead_prospeccao_id', ids); })));
+      rs.forEach(function (r) { if (!r.error) (r.data || []).forEach(guardar); });
+    })();
     /* os clientes em queda do território dele: a MESMA lista do mapa */
-    let queda = [];
-    try {
-      const ctx = await supa.rpc('mapa_contexto');
-      if (!ctx.error && ctx.data && Array.isArray(ctx.data.queda)) {
+    const frenteQueda = (async function () {
+      try {
+        const ctx = await supa.rpc('mapa_contexto');
+        if (ctx.error || !ctx.data || !Array.isArray(ctx.data.queda)) return { lista: [], lidos: [] };
         const meus = ctx.data.queda.filter(function (q) { return Array.isArray(q) && String(q[3]) === dono; });
         const ids = meus.map(function (q) { return String(q[0]); });
-        const porId = {};
-        for (let i = 0; i < ids.length; i += 200) {
-          const r = await supa.from('clients').select(COLS).in('id', ids.slice(i, i + 200));
-          if (!r.error) (r.data || []).forEach(function (c) { porId[c.id] = c; guardar(c); });
-        }
-        queda = meus.map(function (q) {
+        const porId = {}, lidos = [];
+        const rs = await Promise.all(emLotes(ids, 200).map(function (l) { return supa.from('clients').select(COLS).in('id', l); }));
+        rs.forEach(function (r) { if (!r.error) (r.data || []).forEach(function (c) { porId[c.id] = c; lidos.push(c); }); });
+        return { lidos: lidos, lista: meus.map(function (q) {
           const c = porId[String(q[0])];
           return c && c.id_hubspot ? { c: c, motivo: q[1] || 'em queda', faturamento: q[2] == null ? null : Number(q[2]) } : null;
-        }).filter(Boolean);
-      }
-    } catch (e) { queda = []; }
+        }).filter(Boolean) };
+      } catch (e) { return { lista: [], lidos: [] }; }
+    })();
+    const [, quedaLida] = await Promise.all([frentePinos, frenteQueda]);
+    /* os pinos da queda entram DEPOIS dos dele, na mesma ordem de antes (o último guardar vence) */
+    (quedaLida.lidos || []).forEach(guardar);
+    const queda = quedaLida.lista || [];
     PL6_PINO = { dono: dono, em: Date.now(), porDeal: porDeal, porLead: porLead, queda: queda };
   })();
   try { await PL6_PINO_VOO; }
@@ -29614,21 +29648,37 @@ async function pl6CriarLead(rep, campos) {
    do app e os sem endereço são do Planejamento, que sempre chama a carga completa ao abrir:
    medido em produção, eram 6 a 9 leituras de clients a mais em toda abertura do Hoje do executivo. */
 async function pl6Carregar(rep, segundaPedida, opcoes) {
-  pl6Plano = null;
-  if (!DATA.supabase || !supa) return { ok: false, motivo: 'sem conexão com o servidor nesta sessão' };
   const segunda = segundaPedida || pl6SegundaEmFoco();
+  /* RELER A MESMA SEMANA NÃO APAGA A TELA (01/12/26). Zerar aqui fazia toda pintura que caísse durante a
+     leitura (a base chegando, o ao vivo) desenhar a semana vazia por ~0,4 s. Outra semana ou outro dono
+     continua zerando: aí o plano velho seria mentira. */
+  const ult = pl6Carregar.ultimo;
+  if (!ult || ult.dono !== String(rep.ownerId) || ult.segunda !== segunda) pl6Plano = null;
+  if (!DATA.supabase || !supa) { pl6Plano = null; return { ok: false, motivo: 'sem conexão com o servidor nesta sessão' }; }
   const { data, error } = await supa.from('planos_semanais').select('*')
     .eq('owner_id', String(rep.ownerId)).eq('data_segunda', segunda).limit(1);
   if (error) {
     console.error('Plano semanal, leitura:', error.message);
+    pl6Plano = null;
+    pl6Carregar.ultimo = null;
     return { ok: false, motivo: error.message || 'o banco recusou a leitura' };
   }
   pl6Plano = (data && data[0]) ? data[0] : null;
+  pl6Carregar.ultimo = { dono: String(rep.ownerId), segunda: segunda, em: Date.now() };
   /* o espelho fica mesmo no soGrade: é 1 leitura pequena, só quando falta negócio, e sem ela o negócio criado hoje no app
      não conta na vaga do dia (o "Pôr em" sugeriria um dia cheio) */
   if (opcoes && opcoes.soGrade) await pl6CompletarDoEspelho(rep).catch(function () {});
   else await Promise.all([pl6CarregarPinos(), pl6CarregarPinosDoApp(rep).catch(function () {}), pl6CompletarDoEspelho(rep).catch(function () {})]);
   return { ok: true, tinhaLinha: !!pl6Plano };
+}
+/* OS PINOS POR TRÁS (01/12/26): a semana já pintada pela linha do plano; os pinos (onde fica cada conta, os
+   sem endereço, os clientes em queda) chegam depois e repintam. Medido: eram 2 a 3 s de leituras em fila
+   antes da primeira pintura do Planejamento do executivo. */
+function pl6CarregarPinosPorTras(rep) {
+  return Promise.all([
+    Promise.resolve().then(pl6CarregarPinos).catch(function () {}),
+    Promise.resolve().then(function () { return pl6CarregarPinosDoApp(rep); }).catch(function () {})
+  ]);
 }
 
 /* ══ O NEGÓCIO CRIADO DEPOIS DE O COCKPIT ABRIR (06/11/26) ═══════════════════════════
@@ -29697,6 +29747,8 @@ async function pl6CarregarPinos() {
   });
   try {
     const comPino = new Set();
+    /* negócios e leads de prospecção vão juntos (01/12/26): eram duas cadeias em fila */
+    await Promise.all([(async function () {
     if (deals.length) {
       const r = await supa.from('clients').select('id_hubspot, empresa, nome, bairro, latitude, longitude, status').in('id_hubspot', deals.slice(0, 300));
       if (r.error) throw r.error;
@@ -29709,6 +29761,7 @@ async function pl6CarregarPinos() {
       });
       PL6_DO_APP = doApp;
     }
+    })(), (async function () {
     if (leads.length) {
       const r1 = await supa.from('clients').select('lead_prospeccao_id').in('lead_prospeccao_id', leads.slice(0, 300));
       if (r1.error) throw r1.error;
@@ -29728,6 +29781,7 @@ async function pl6CarregarPinos() {
         }
       }
     }
+    })()]);
     const sem = new Set();
     ids.forEach(function (id) {
       const medido = id.indexOf('c-') === 0 || id.indexOf('r-') === 0 || id.indexOf('n-') === 0;
@@ -30708,10 +30762,13 @@ async function renderProspeccaoExecutivo() {
   // CRÍTICO: a função antiga (agora bypassada pra reps) era quem disparava o
   // primeiro carregarProspeccao(). Sem isto aqui, prospeccaoCache nunca carrega e a
   // tela fica sempre vazia — exatamente o "não tem lead nenhum" que não pode acontecer.
+  /* A fila de contas-alvo já carregada na abertura vale (01/12/26): esperar de novo era ~0,45 s no 1º clique */
+  if (!agendaProspeccaoPronta && carregarProspeccao.pronta) agendaProspeccaoPronta = true;
+  let esperaProspeccao = null;
   if (!agendaProspeccaoPronta) {
-    box.innerHTML = '<div class="empty-state">Carregando sua fila de contas-alvo…</div>';
-    await carregarProspeccao();
-    agendaProspeccaoPronta = true;
+    if (!box.querySelector('[data-pv3-raiz]')) box.innerHTML = '<div class="empty-state">Carregando sua fila de contas-alvo…</div>';
+    /* em paralelo com a linha do plano, lá embaixo: as duas leituras não dependem uma da outra */
+    esperaProspeccao = Promise.resolve(carregarProspeccao()).then(function () { agendaProspeccaoPronta = true; });
   }
 
   const ownerId = sessaoAtual.ownerId;
@@ -30758,11 +30815,29 @@ async function renderProspeccaoExecutivo() {
     box.innerHTML = '<div class="empty-state">Não encontrei o seu cadastro de executivo nesta sessão.</div>';
     return;
   }
-  await pl6Carregar(meuRep6a);
-  /* a v3 não tem editor da palavra da semana nem "ajustar a promessa": a meta é só leitura na faixa */
-  const pm8 = document.getElementById('pm8Raiz');
-  if (pm8) pm8.style.display = 'none';
-  GV2.PLV3.render(box, meuRep6a);
+  /* PINTA JÁ, CONFIRMA POR TRÁS (01/12/26, "Cockpit instantâneo"). Antes: a fila de contas-alvo, a linha do
+     plano e TODA a cadeia de pinos (até 8 leituras em fila) antes da primeira pintura — o executivo via
+     "Carregando…" por 3,6 s. Agora: com a semana já lida nesta sessão (o Hoje lê a mesma linha), pinta na hora;
+     senão, espera só a linha do plano e a fila, juntas. Os pinos chegam depois e repintam com calma. */
+  const pintarPlanejamento = function () {
+    const pm8 = document.getElementById('pm8Raiz');
+    if (pm8) pm8.style.display = 'none';
+    GV2.PLV3.render(box, meuRep6a);
+  };
+  const repintarSeAberto = function () { if (GV2.PLV3.box === box && GV2.PLV3.rep === meuRep6a) GV2.PLV3.pintarComCalma(); };
+  const ult = pl6Carregar.ultimo;
+  const semanaNaMao = !esperaProspeccao && !!ult && ult.dono === String(meuRep6a.ownerId) && ult.segunda === pl6SegundaEmFoco();
+  if (semanaNaMao) {
+    pintarPlanejamento();
+    /* a mesma releitura de sempre, por trás: linha do plano + espelho, depois os pinos */
+    Promise.resolve(pl6Carregar(meuRep6a, null, { soGrade: true }))
+      .then(function () { repintarSeAberto(); return pl6CarregarPinosPorTras(meuRep6a); })
+      .then(repintarSeAberto, function (e) { console.warn('Planejamento: releitura por trás falhou —', e && e.message); });
+    return;
+  }
+  await Promise.all([esperaProspeccao, pl6Carregar(meuRep6a, null, { soGrade: true })]);
+  pintarPlanejamento();
+  pl6CarregarPinosPorTras(meuRep6a).then(repintarSeAberto);
 }
 
 
@@ -35648,6 +35723,49 @@ function abrirFichaLeadFunilDrawer(l, voltarPara, foco) {
 // mudança na próxima atualização automática (ver SYNC_CADENCIA) — os três avisos de
 // sucesso dizem isso explicitamente, porque "achei que tinha atualizado sozinho"
 // já causou confusão de diagnóstico neste projeto antes (DATA.agenda é a mesma lição).
+/* O PRÓXIMO PASSO APARECE NO CLIQUE (01/12/26, "Cockpit instantâneo"). A ficha esperava o HubSpot responder
+   (1 a 3 s; até 8 s com a função fria) para mudar qualquer coisa na tela. Agora o passo entra NA TELA na hora —
+   no cartão do funil, na agenda local e na faixa da ficha, pelo mesmo espelho que a resposta usaria
+   (registrarAgendamentoLocal, idempotente) — e a gravação confirma por trás. Recusou? `desfazer` devolve as
+   tarefas de cada cópia do negócio e tira da agenda local o que este gesto pôs, e a tela volta a ser a de antes.
+   O plano da semana (espelharPassoNoPlanoSemanal) é GRAVAÇÃO e continua só depois do ok do HubSpot. */
+function fichaPassoNaTelaJa(container, l, dealId, dataISO, tipoPasso, hora) {
+  const alvo = String(dealId == null ? '' : dealId);
+  const antes = new Map();
+  const guardar = function (x) { if (x && String(x.id) === alvo && !antes.has(x)) antes.set(x, Array.isArray(x.tarefas) ? x.tarefas.slice() : undefined); };
+  try {
+    Object.values((typeof DATA !== 'undefined' && DATA.funilLeads) || {}).forEach(function (lista) { (lista || []).forEach(guardar); });
+    ((typeof DATA !== 'undefined' && DATA.reps) || []).forEach(function (r) { ['travados', 'criticos', 'quentes'].forEach(function (k) { (r[k] || []).forEach(guardar); }); });
+    if (typeof DATA !== 'undefined' && DATA.temperatura) { (DATA.temperatura.quentes || []).forEach(guardar); (DATA.temperatura.frios || []).forEach(guardar); }
+  } catch (e) { /* sem a foto do antes, o desfazer devolve o que conseguir */ }
+  const agendaAntes = new Set(agendaAgendadosLocal);
+  const rot = String(tipoPasso || '').toLowerCase();
+  const tipo = (rot.indexOf('reuni') >= 0 || rot.indexOf('demo') >= 0) ? 'reuniao' : rot.indexOf('visita') >= 0 ? 'rota' : 'follow_up';
+  const horaOk = (hora && /^\d{1,2}:\d{2}$/.test(String(hora))) ? String(hora) : '09:00';
+  const dono = (l && l.ownerId != null && String(l.ownerId) !== '') ? String(l.ownerId)
+    : (typeof donoDoNegocioNaTela === 'function' ? donoDoNegocioNaTela(l) : null);
+  try {
+    if (dono) {
+      registrarAgendamentoLocal({ id: alvo, name: l && l.name, nome: (l && (l.name || l.nome)) || '', bairro: l && l.bairro, cidade: l && l.cidade,
+        lat: l && l.lat, lng: l && l.lng }, dataISO, horaOk, dono, tipo);
+    } else {
+      espelharPassoNoFunilLocal(alvo, dataISO, horaOk, tipo === 'rota' ? 'Visita' : tipo === 'reuniao' ? 'Reunião' : 'Follow-up');
+      if (typeof kb7AtualizarPassoDoCartao === 'function') kb7AtualizarPassoDoCartao(alvo);
+    }
+  } catch (e) { console.error('passo na tela:', e && e.message); }
+  if (typeof fichaPassoAtualizar === 'function') fichaPassoAtualizar(container, alvo);
+  if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
+  return function desfazer() {
+    antes.forEach(function (t, x) { if (t === undefined) delete x.tarefas; else x.tarefas = t; });
+    for (let i = agendaAgendadosLocal.length - 1; i >= 0; i--) {
+      if (!agendaAntes.has(agendaAgendadosLocal[i])) agendaAgendadosLocal.splice(i, 1);
+    }
+    if (typeof kb7AtualizarPassoDoCartao === 'function') kb7AtualizarPassoDoCartao(alvo);
+    if (typeof fichaPassoAtualizar === 'function') fichaPassoAtualizar(container, alvo);
+    if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
+  };
+}
+
 function wireFichaLeadFunilEdicao(container, l) {
   const dealId = l.id, ownerId = l.ownerId || null;
 
@@ -35823,7 +35941,12 @@ function wireFichaLeadFunilEdicao(container, l) {
     }
     btnPasso.disabled = true;
     statusEl.style.color = 'var(--muted2)';
-    statusEl.textContent = 'Salvando no HubSpot...';
+    statusEl.textContent = 'Já está na tela · confirmando no HubSpot…';
+    /* na tela agora; a resposta do HubSpot confirma ou devolve (ver fichaPassoNaTelaJa) */
+    let desfazerTela = null;
+    try { desfazerTela = fichaPassoNaTelaJa(container, l, dealId, data, passoTipoAtivo, horaEscolhida); }
+    catch (e) { console.error('passo na tela:', e && e.message); }
+    const voltarTela = function () { if (desfazerTela) { try { desfazerTela(); } catch (e) {} desfazerTela = null; } };
     try {
       const token = await tokenDeSessaoGlobal();
 
@@ -35845,11 +35968,14 @@ function wireFichaLeadFunilEdicao(container, l) {
       }), 8000, 'criar-nota-negocio-proximo-passo');
       const respData = await resp.json().catch(() => ({}));
       if (!resp.ok || !respData.ok) {
-        statusEl.textContent = (respData && respData.erro) || 'Não consegui salvar o próximo passo.';
+        voltarTela();
+        statusEl.textContent = ((respData && respData.erro) || 'Não consegui salvar o próximo passo.') + ' A tela voltou ao que era.';
         statusEl.style.color = 'var(--red)';
         btnPasso.disabled = false;
         return;
       }
+      /* gravou: daqui para baixo nada desfaz a tela (um erro de pintura não é recusa do HubSpot) */
+      desfazerTela = null;
       // O servidor devolve o que gravou; espelhar aqui é o que faz a ficha parar de
       // cobrar a qualificação na mesma sessão (o sync roda na cadência de SYNC_CADENCIA).
       if (respData.qualificacao) {
@@ -35915,7 +36041,8 @@ function wireFichaLeadFunilEdicao(container, l) {
       }
       btnPasso.disabled = false;
     } catch (e) {
-      statusEl.textContent = 'Falha ao falar com o HubSpot: ' + String((e && e.message) || e);
+      voltarTela();
+      statusEl.textContent = 'Falha ao falar com o HubSpot: ' + String((e && e.message) || e) + '. A tela voltou ao que era.';
       statusEl.style.color = 'var(--red)';
       btnPasso.disabled = false;
     }
@@ -38119,10 +38246,13 @@ async function carregarVisitasDoApp(forcar) {
       });
       /* os nomes dos chips "visitou X" saem do pino visitado, não da tarefa do HubSpot */
       const ids = Array.from(clientes).filter(function (id) { return !VISITAS_DO_APP.nomes[id]; });
-      for (let i = 0; i < ids.length; i += 150) {
-        const q = await supa.from('clients').select('id, nome, empresa').in('id', ids.slice(i, i + 150));
+      /* os lotes vão juntos (01/12/26): eram 4 idas em fila, ~1,5 s na abertura do executivo */
+      const lotes = [];
+      for (let i = 0; i < ids.length; i += 150) lotes.push(ids.slice(i, i + 150));
+      const respostas = await Promise.all(lotes.map(function (lote) { return supa.from('clients').select('id, nome, empresa').in('id', lote); }));
+      respostas.forEach(function (q) {
         (q.data || []).forEach(function (c) { VISITAS_DO_APP.nomes[c.id] = (c.empresa && String(c.empresa).trim()) || c.nome || ''; });
-      }
+      });
       VISITAS_DO_APP.porDonoDia = porDonoDia;
       VISITAS_DO_APP.todos = !!(sessaoAtual && sessaoAtual.role === 'manager');
       VISITAS_DO_APP.em = Date.now();
@@ -40880,7 +41010,7 @@ function v5ProximoPasso(lead) {
       .filter(function (x) { return x && !isNaN(x); })
       .sort(function (a, b) { return b - a; })[0];
     if (venc) return { texto: 'passo vencido', vencido: true, falta: true, quando: venc,
-      data: 'era ' + venc.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) + ' · remarque' };
+      data: 'era ' + v5ProximoPasso.dia(venc) + ' · remarque' };
     return { texto: 'sem próximo passo', data: '', falta: true };
   }
   const d = new Date(p);
@@ -40889,8 +41019,14 @@ function v5ProximoPasso(lead) {
     : (rot && rot !== 'atividade' && rot !== 'reunião') ? rot
     : (rot === 'reunião') ? 'reunião'
     : (lead.proximaAtividadeAssunto || lead.proximoPasso || 'próximo passo');
-  return { texto: txt, data: isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }), falta: false };
+  return { texto: txt, data: isNaN(d) ? '' : v5ProximoPasso.dia(d), falta: false };
 }
+/* o formatador guardado na própria função (01/12/26): toLocaleDateString com fuso monta um Intl novo a cada
+   chamada; o Meu funil chama 192 vezes por pintura (~40 ms). Mesmo texto, montado uma vez. */
+v5ProximoPasso.dia = function (d) {
+  if (!v5ProximoPasso.fmt) v5ProximoPasso.fmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  return v5ProximoPasso.fmt.format(d);
+};
 function v5CartaoLinha(lead, opcoes) {
   if (!lead) return '';
   const o = opcoes || {};
@@ -42600,6 +42736,9 @@ async function carregarProspeccao() {
   const agoraOrdem = Date.now();
   prospeccaoCache = (data || []).map(l => ({ ...l, cidade: canonizarCidade(l.cidade) }))
     .sort((a, b) => prospeccaoCompararOrdem(a, b, agoraOrdem));
+  /* a fila desta sessão está na mão: o Planejamento não precisa ler de novo no 1º clique (só com sessão:
+     antes do login a leitura volta vazia e não pode valer) */
+  if (sessaoAtual) carregarProspeccao.pronta = true;
   const badge = document.getElementById('badgeLeadsPraca');
   if (badge) {
     const acionaveis = prospeccaoCache.filter(l => prospeccaoAtiva(l) && prospeccaoFazSentido(l)).length;
@@ -63865,7 +64004,9 @@ PLV3.porNoDia = async function (ref, di, lote) {
   /* a conta-alvo abre o painel de criar negócio antes; o "gravando…" é só de quem grava direto */
   if (!alvo && linha) {
     st.gravando[ref] = { di: di, nome: linha.nome, etapaIdx: linha.etapaIdx, bairroNome: linha.bairroNome || '' };
-    if (!lote) PLV3.pintar();
+    /* só o dia e a fila, não a tela inteira (01/12/26): o "gravando…" aparecia aos ~0,3 s porque a pintura
+       inteira do Planejamento custa ~170 ms; o dia e a fila saem em menos da metade */
+    if (!lote) { if (PLV3.box && PLV3.box.querySelector('[data-pv3-dia="' + di + '"]')) { PLV3.pintarDias([di]); PLV3.pintarFila(); } else PLV3.pintar(); }
   }
   try {
   await pl6AgendarNoSlot(rep, ref, di, si, {
@@ -63917,14 +64058,20 @@ PLV3.tarefa = async function (ref, tipo, di) {
   const l = st.linhas[ref];
   if (!l || !l.dealId) { PLV3.toast('Esta conta ainda não é negócio no HubSpot: ponha num dia para a visita criar o negócio.', 'atencao'); return; }
   st.menu = null;
+  /* A LINHA FICA VERDE NO CLIQUE (01/12/26, "Cockpit instantâneo"): antes ela esperava o HubSpot (1 a 3 s)
+     parada, sem sinal. Agora sai já como "gravando…" e a resposta confirma ou devolve. */
+  const rotPasso = 'passo em ' + PLV3.rotDia(d) + ' · ' + (tipo === 'ligar' ? 'ligar' : 'WhatsApp');
+  st.feitos[ref] = rotPasso + ' · gravando…';
+  PLV3.pintarFila();
+  const devolver = function () { if (st.feitos[ref] === rotPasso + ' · gravando…') delete st.feitos[ref]; };
   if (l.n && GV2.DV && GV2.DV.estado.p) {
     await EXH4.gravar(l.n, GV2.DV.estado.p, tipo, d.iso);
-    if (!EXH4.estado.marcados[l.dealId]) { PLV3.pintar(); return; }
+    if (!EXH4.estado.marcados[l.dealId]) { devolver(); PLV3.pintar(); return; }
   } else {
     const titulo = (tipo === 'ligar' ? 'Ligar para ' : 'Mandar WhatsApp para ') + String(l.nome).replace(/\s+/g, ' ').trim();
     const r = await supa.functions.invoke('hubspot-sync', { body: { type: 'create_task', id_hubspot: String(l.dealId), titulo: titulo,
       descricao: 'Próximo passo marcado no Planejamento do Cockpit.', due_at: d.iso + 'T12:00:00.000Z', owner_id: String(PLV3.rep.ownerId), concluida: false } }).then(function (x) { return x; }, function (er) { return { error: er }; });
-    if (r.error || (r.data && r.data.error)) { PLV3.toast('O HubSpot recusou a tarefa: ' + ((r.error && r.error.message) || r.data.error) + '. O lead continua sem próximo passo.', 'erro'); PLV3.pintar(); return; }
+    if (r.error || (r.data && r.data.error)) { PLV3.toast('O HubSpot recusou a tarefa: ' + ((r.error && r.error.message) || r.data.error) + '. O lead continua sem próximo passo.', 'erro'); devolver(); PLV3.pintar(); return; }
     if (typeof espelharPassoNasTelas === 'function') espelharPassoNasTelas((l.n && l.n.lead) || { id: l.dealId, name: l.nome }, d.iso, 'Follow-up', String(PLV3.rep.ownerId), '09:00', { silencioso: true });
   }
   PLV3.marcarFeito(ref, 'passo em ' + PLV3.rotDia(d) + ' · ' + (tipo === 'ligar' ? 'ligar' : 'WhatsApp') + ' · salvo · no app', { dealId: l.dealId, tipo: tipo, data: d.iso });

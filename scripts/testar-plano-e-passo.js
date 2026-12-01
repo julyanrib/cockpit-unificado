@@ -73,7 +73,13 @@ checar('nenhuma leitura direta de proximaAtividade decide "sem próximo passo"',
 
 /* a carga existe, roda depois do login e de cada gravação do plano */
 checar('carregarPlanoDosNegocios roda depois do login (reidratarPosLogin)',
-  /if \(typeof carregarAgendaDoApp === 'function'\) await carregarAgendaDoApp\(\);\s*if \(typeof carregarPlanoDosNegocios === 'function'\) await carregarPlanoDosNegocios\(\);/.test(tpl));
+  /* 01/12/26: as quatro leituras da abertura vão juntas (Promise.all), não em fila */
+  (function () {
+    const i = tpl.indexOf('function reidratarPosLogin()');
+    const corpo = i < 0 ? '' : tpl.slice(i, tpl.indexOf('\nfunction ', i + 10));
+    return /typeof carregarPlanoDosNegocios === 'function' \? carregarPlanoDosNegocios\(\) : null/.test(corpo)
+      && /await Promise\.all\(leituras\.map/.test(corpo);
+  })());
 /* era "(semana e dia)", === 2: o gravador do plano do DIA (salvarPlanoDoDia) saiu em 20/11/26 —
    ninguém o chamava desde que o dia virou parte da grade da semana. */
 checar('o plano gravado recarrega o registro',
