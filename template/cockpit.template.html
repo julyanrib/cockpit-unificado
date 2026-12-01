@@ -66021,7 +66021,7 @@ GV2.pv2Comando = function (cmd, parte) {
    não tem negócio amarrado. Nenhuma tabela nova; uma leitura leve, guardada por 5 minutos.
 
    REGRA DE CLIQUE: nome de pessoa abre a ficha; número abre a lista; taxa abre a conta. */
-GV2.CV = { PLAYBOOK: 40, JANELA: 30, MESES: 3, CACHE_MS: 300000, MIN: 3,
+GV2.CV = { PLAYBOOK: 40, JANELA: 30, MESES: 6, CACHE_MS: 300000, MIN: 3,
   passos: [['portas', 'Portas'], ['decisor', 'Decisor'], ['demo', 'Demo'], ['proposta', 'Negociação'], ['fechado', 'Cliente']] };
 GV2.cv = { d: null, erro: null, lendo: null, em: 0 };
 GV2.cvEstado = function () {
@@ -66122,7 +66122,7 @@ GV2.cvLer = function (forcar) {
       } catch (e2) { C.etapas = null; }
     } catch (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }
     C.em = Date.now(); C.lendo = null;
-    if (GV2.estado.aba === 'raiox' || GV2.estado.rxGav) GV2.pintar();
+    if (GV2.estado.aba === 'raiox' || GV2.estado.aba === 'pessoas' || GV2.estado.rxGav) GV2.pintar();
   })();
   return C.lendo;
 };
@@ -66157,6 +66157,31 @@ GV2.cvFunil = function (pessoas, mes) {
   const E = GV2.cv.etapas && GV2.cv.etapas[mes];
   const et = function (k) { return E ? pessoas.reduce(function (a, p) { const v = E[p.id]; return a + ((v && Number(v[k])) || 0); }, 0) : null; };
   return [s(M.vis), et(0), s(M.dem), et(1), s(M.con)];
+};
+/* OS MESES ANTERIORES (01/12/26, Julyan: "preciso ver os meses anteriores na aba de funil e pessoas"). O seletor
+   oferecia o mês correndo e os dois de trás. Agora oferece todo mês que tem dado na janela lida (GV2.CV.MESES),
+   do mais novo ao mais antigo; antes de a leitura chegar, os três de sempre. */
+GV2.cvMesesDoMenu = function () {
+  const atual = GV2.cvMesAtual(), D = GV2.cv.d;
+  if (!D) return [atual, GV2.cvMesAnterior(atual, 1), GV2.cvMesAnterior(atual, 2)];
+  const tem = function (m) { const M = D.meses[m]; return !!M && [M.vis, M.dem, M.con].some(function (o) { return o && Object.keys(o).length > 0; }); };
+  const out = [atual];
+  for (let i = 1; i <= GV2.CV.MESES; i++) { const m = GV2.cvMesAnterior(atual, i); if (tem(m)) out.push(m); }
+  return out;
+};
+GV2.cvMenuMesHTML = function () {
+  const s = GV2.cvEstado(), atual = GV2.cvMesAtual(), mes = s.mes || atual;
+  const menu = s.menu ? '<div class="cv-menu" role="menu">' + GV2.cvMesesDoMenu().map(function (m) {
+    return '<button type="button" role="menuitem" class="' + (m === mes ? 'is-on' : '') + '" data-gv2="cv:mes:' + m + '"><b>' + GV2.e(GV2.cvMesNomeM(m) + (m.slice(0, 4) === atual.slice(0, 4) ? '' : ' de ' + m.slice(0, 4))) + '</b><span>' + GV2.e(m === atual ? 'mês correndo' : 'mês fechado') + '</span></button>';
+  }).join('') + '</div>' : '';
+  return '<div class="cv-menu-w"><button type="button" class="cv-bt" data-gv2="cv:menu" aria-haspopup="menu" aria-expanded="' + !!s.menu + '">' + GV2.e(GV2.cvMesNomeM(mes)) + ' <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' + menu + '</div>';
+};
+/* o funil de UMA pessoa no mês escolhido, no formato de p.funil_mes (o do mês correndo) */
+GV2.cvFunilDaPessoa = function (p, mes) {
+  if (!mes || mes === GV2.cvMesAtual()) return p.funil_mes || {};
+  const v = GV2.cvFunil([p], mes), o = {};
+  GV2.CV.passos.forEach(function (P, i) { o[P[0]] = v[i]; });
+  return o;
 };
 GV2.cvTurma = function (pessoas, mes) {
   const D = GV2.cv.d, T = D && D.turma[mes];
@@ -66240,14 +66265,10 @@ GV2.cvLeadHTML = function (pk) {
 /* ── a tela ── */
 GV2.cvCab = function () {
   const s = GV2.cvEstado(), b = GV2.base, M = GV2.v8Mes(), atual = GV2.cvMesAtual(), mes = s.mes || atual;
-  const meses = [atual, GV2.cvMesAnterior(atual, 1), GV2.cvMesAnterior(atual, 2)];
-  const menu = s.menu ? '<div class="cv-menu" role="menu">' + meses.map(function (m) {
-    return '<button type="button" role="menuitem" class="' + (m === mes ? 'is-on' : '') + '" data-gv2="cv:mes:' + m + '"><b>' + GV2.e(GV2.cvMesNomeM(m)) + '</b><span>' + GV2.e(m === atual ? 'mês correndo · todos os passos' : 'portas, demos e clientes') + '</span></button>';
-  }).join('') + '</div>' : '';
   const sub = 'do lead novo ao cliente que fica · ' + (mes === atual ? b.mesNome + ', dia útil ' + M.hoje + ' de ' + M.uteis : GV2.cvMesNome(mes) + ', mês fechado');
   return GV2.cabHTML('Funil', sub, '<div class="cv-cab">'
     + GV2.cvChave('cv:recorte', [['time', 'Time'], ['praca', 'Praça'], ['pessoa', 'Pessoa']], s.recorte)
-    + '<div class="cv-menu-w"><button type="button" class="cv-bt" data-gv2="cv:menu" aria-haspopup="menu" aria-expanded="' + !!s.menu + '">' + GV2.e(GV2.cvMesNomeM(mes)) + ' <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' + menu + '</div>'
+    + GV2.cvMenuMesHTML()
     + '<button type="button" class="cv-bt' + (s.comparar ? ' is-on' : '') + '" data-gv2="cv:comparar" aria-pressed="' + !!s.comparar + '">Comparar</button>'
     + '<button type="button" class="cv-bt is-ir" data-gv2="cv:ir:time"><span>cobranças no</span> Hoje →</button></div>');
 };
@@ -66346,8 +66367,8 @@ GV2.cvReguaHTML = function (pessoas) {
     + '<div class="cv-regua-c is-ref"><b class="num">' + GV2.CV.PLAYBOOK + '%</b><span>Playbook</span><small>referência fixa</small><i class="cv-barra"><u style="width:' + GV2.CV.PLAYBOOK + '%"></u></i></div></div></div>';
 };
 /* o desenho do funil de uma pessoa: 5 barras na mesma escala do time (a maior porta = altura cheia) */
-GV2.cvBarrasHTML = function (p, maior) {
-  const f = p.funil_mes || {};
+GV2.cvBarrasHTML = function (p, maior, doMes) {
+  const f = doMes || p.funil_mes || {};
   return '<button type="button" class="cv-barras" data-gv2="cv:funil:' + p.id + '" aria-label="' + GV2.e('funil de ' + p.nome + ': ' + GV2.CV.passos.map(function (P) { return (f[P[0]] || 0) + ' ' + P[1].toLowerCase(); }).join(', ')) + '">'
     + GV2.CV.passos.map(function (P, i) {
       const n = Number(f[P[0]]) || 0;
@@ -66362,9 +66383,31 @@ GV2.cvPessoaLinhaHTML = function (p, R, maior, extra) {
   return '<div class="cv-pl' + (extra != null ? ' is-4' : '') + '"><button type="button" class="cv-pl-nome" data-gv2="pessoa:' + p.id + '"><i>' + GV2.e(p.iniciais) + '</i><span><b class="gv2-ellip">' + GV2.e(p.nome) + '</b><small class="gv2-ellip">' + GV2.e(GV2.cvPapel(p)) + '</small></span></button>'
     + '<div class="cv-pl-leit">' + GV2.cvLeituraHTML(p, R) + '</div>' + GV2.cvBarrasHTML(p, maior) + (extra != null ? extra : '') + '</div>';
 };
+/* POR PESSOA, NO MÊS ESCOLHIDO (01/12/26): com novembro no seletor, esta lista continuava mostrando o mês correndo
+   (leitura do ritmo e barras de dezembro sob o título de novembro). No mês fechado cada linha é a pessoa naquele mês:
+   o resultado (clientes e MRR) e as barras porta › decisor › demo › negociação › cliente daquele mês. */
+GV2.render.cvPorPessoaDoMes = function (mes, pessoas) {
+  const e = GV2.e;
+  GV2.cvLer(false);
+  if (!GV2.cv.d) return '<section class="card cv-pp"><div class="cv-pp-cab"><b>Por pessoa · ' + e(GV2.cvMesNome(mes)) + '</b></div><p class="cv-vazio">' + e(GV2.cv.erro ? 'Não li ' + GV2.cvMesNome(mes) + ' agora (' + GV2.cv.erro + ').' : 'Lendo ' + GV2.cvMesNome(mes) + '…') + '</p></section>';
+  const ls = pessoas.map(function (p) {
+    const fm = GV2.cvFunilDaPessoa(p, mes), d = {}; d[p.id] = true;
+    const V = GV2.cvVendasDoMes(mes, d);
+    return { p: p, f: fm, cli: Number(fm.fechado) || 0, mrr: V ? V.mrr : 0 };
+  }).sort(function (x, y) { return (y.cli - x.cli) || ((Number(y.f.demo) || 0) - (Number(x.f.demo) || 0)) || ((Number(y.f.portas) || 0) - (Number(x.f.portas) || 0)); });
+  const maior = ls.reduce(function (a, x) { return Math.max(a, Number(x.f.portas) || 0); }, 0);
+  return '<section class="card cv-pp"><div class="cv-pp-cab"><b>Por pessoa · ' + e(GV2.cvMesNome(mes)) + '</b><small>Resultado</small><small>Porta › decisor › demo › negociação › cliente</small></div>'
+    + ls.map(function (x) {
+      const tag = '<span class="cv-tag' + (x.cli ? ' is-ok' : '') + '" title="' + e((Number(x.f.portas) || 0) + ' portas · ' + (x.f.decisor == null ? 'decisor não medido' : x.f.decisor + ' decisor') + ' · ' + (Number(x.f.demo) || 0) + ' demos · ' + (x.f.proposta == null ? 'negociação não medida' : x.f.proposta + ' negociação')) + '">'
+        + e(GV2.pl(x.cli, 'cliente', 'clientes') + (x.mrr ? ' · ' + GV2.rsCheio(x.mrr) : '')) + '</span>';
+      return '<div class="cv-pl"><button type="button" class="cv-pl-nome" data-gv2="pessoa:' + x.p.id + '"><i>' + e(x.p.iniciais) + '</i><span><b class="gv2-ellip">' + e(x.p.nome) + '</b><small class="gv2-ellip">' + e(GV2.cvPapel(x.p)) + '</small></span></button>'
+        + '<div class="cv-pl-leit">' + tag + '</div>' + GV2.cvBarrasHTML(x.p, maior, x.f) + '</div>';
+    }).join('') + '</section>';
+};
 GV2.render.cvPorPessoa = function () {
   const s = GV2.cvEstado(), b = GV2.base;
   const pessoas = s.recorte === 'praca' ? GV2.pracaInfo(GV2.cvPraca()).pessoas : b.pessoas;
+  if (s.mes && s.mes !== GV2.cvMesAtual()) return GV2.render.cvPorPessoaDoMes(s.mes, pessoas);
   const ls = pessoas.slice().map(function (p) { return { p: p, R: GV2.v8Ritmo(p) }; }).sort(GV2.v8OrdemFechou);
   const maior = b.pessoas.reduce(function (a, p) { return Math.max(a, (p.funil_mes && p.funil_mes.portas) || 0); }, 0);
   return '<section class="card cv-pp"><div class="cv-pp-cab"><b>Por pessoa</b><small>Leitura</small><small>Porta › decisor › demo › negociação › cliente</small></div>'
@@ -66392,8 +66435,8 @@ GV2.cvVendasDoMes = function (mes, donos) {
     melhorDia: melhor, melhorN: melhor ? porDia[melhor] : 0, demos: soma(M && M.dem), portas: soma(M && M.vis),
     porDono: Object.keys(porDono).map(function (k) { return porDono[k]; }).sort(function (a, b) { return (b.n - a.n) || (b.mrr - a.mrr); }) };
 };
-GV2.render.cvVendas = function () {
-  const s = GV2.cvEstado(), b = GV2.base, e = GV2.e, atual = GV2.cvMesAtual(), mes = s.mes || atual, ant = GV2.cvMesAnterior(mes, 1);
+GV2.render.cvVendas = function (doTime) {
+  const s0 = GV2.cvEstado(), s = doTime ? { recorte: 'time', mes: s0.mes } : s0, b = GV2.base, e = GV2.e, atual = GV2.cvMesAtual(), mes = s.mes || atual, ant = GV2.cvMesAnterior(mes, 1);
   GV2.cvLer(false);
   const nomeMes = GV2.cvMesNome(mes), nomeAnt = GV2.cvMesNome(ant);
   const cab = '<div class="cv-vd-cab"><b>As vendas de ' + e(nomeMes) + '</b><small>' + e(mes === atual ? 'mês correndo, até ' + GV2.ddmm(b.agora.iso) : 'mês fechado') + '</small></div>';
@@ -66853,11 +66896,17 @@ GV2.render.pessoas = function () {
   const sub = GV2.pl(ps.length, 'pessoa', 'pessoas') + ' · ' + GV2.pl(ps.length - nov, 'pleno', 'plenos') + ' e ' + GV2.pl(nov, 'novato', 'novatos') + ' · ' + b.mesNome;
   const L = GV2.semanaDoLider ? GV2.semanaDoLider() : [];
   const falta = L.reduce(function (a, c) { return a + (c.total > 0 && c.n < c.total ? 1 : 0); }, 0);
-  const direita = '<div class="cv-cab"><button type="button" class="cv-bt" data-gv2="cv:pg:mapa">Mapa de calor</button>'
+  /* O MÊS NA ABA PESSOAS (01/12/26): o seletor é o mesmo do Funil (o mês escolhido lá é o daqui). Num mês fechado a
+     lista do dia a dia (o que precisa de mim, sem próximo passo) não existe: entram as vendas e cada pessoa naquele mês. */
+  const mesPg = GV2.cvEstado().mes && GV2.cvEstado().mes !== GV2.cvMesAtual() ? GV2.cvEstado().mes : null;
+  if (mesPg) GV2.cvLer(false);
+  const direita = '<div class="cv-cab">' + GV2.cvMenuMesHTML() + '<button type="button" class="cv-bt" data-gv2="cv:pg:mapa">Mapa de calor</button>'
     + '<button type="button" class="cv-bt" data-gv2="cv:pg:semana">Minha semana de líder' + (falta ? '<span class="cv-selo">' + falta + '</span>' : '') + '</button></div>';
   const sel = b.porId[GV2.estado.pessoa] || ps[0];
   return GV2.cabHTML('Pessoas', sub, direita)
-    + '<div class="gv2-corpo gv2-v5 gv2-v5-pes pv2 cv">' + GV2.render.cvPessoasInd() + GV2.render.cvPessoasTime() + GV2.faltaHTML() + '</div>'
+    + '<div class="gv2-corpo gv2-v5 gv2-v5-pes pv2 cv">' + (mesPg
+      ? '<p class="pg-fr">' + GV2.e(GV2.cvMesNomeM(mesPg) + ', mês fechado: o que cada pessoa fez. Para o dia a dia de agora, volte o mês para ' + GV2.cvMesNomeM(GV2.cvMesAtual()) + '.') + '</p>' + GV2.render.cvVendas(true) + GV2.render.cvPorPessoaDoMes(mesPg, b.pessoas)
+      : GV2.render.cvPessoasInd() + GV2.render.cvPessoasTime()) + GV2.faltaHTML() + '</div>'
     + GV2.render.cvPg()
     + (GV2.estado.pv2Pan && b.porId[GV2.estado.pv2Pan] && GV2.render.pv2Painel ? GV2.render.pv2Painel(b.porId[GV2.estado.pv2Pan]) : '')
     + (GV2.estado.pv2Ver && GV2.render.pv2Ver ? GV2.render.pv2Ver() : '')
