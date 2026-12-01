@@ -60564,14 +60564,14 @@ html.td-travado{overflow:hidden;}
 @media (prefers-reduced-motion:reduce){.td-hubia-lendo i{animation:none;}}
 
 
-.td-bolha{position:fixed;right:18px;bottom:18px;z-index:8990;display:flex;align-items:center;gap:8px;padding:6px;border:0;border-radius:999px;background:none;color:var(--td-ink);}
+.td-bolha{position:fixed;right:14px;bottom:14px;z-index:8990;display:flex;align-items:center;gap:8px;padding:4px;touch-action:none;cursor:grab;border:0;border-radius:999px;background:none;color:var(--td-ink);}
 .td-bolha.is-escondida{display:none;}
 body.tv .td-bolha{display:none;}
 .td-bolha-nome{position:absolute;right:100%;top:50%;white-space:nowrap;text-align:right;line-height:1.15;padding:8px 14px;border-radius:999px;background:var(--td-card);border:1px solid var(--td-line);box-shadow:0 6px 18px rgba(0,0,0,.14);opacity:0;transform:translate(8px,-50%);transition:opacity .2s ease,transform .2s ease;pointer-events:none;}
 .td-bolha:hover .td-bolha-nome,.td-bolha:focus-visible .td-bolha-nome{opacity:1;transform:translate(0,-50%);}
 .td-bolha-nome b{display:block;font:800 15px/1.15 Poppins,system-ui,sans-serif;}
 .td-bolha-nome small{text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px;}
-.td-radar{flex:none;display:block;width:72px;height:72px;filter:drop-shadow(0 8px 14px rgba(229,26,49,.34));}
+.td-radar{flex:none;display:block;width:56px;height:56px;filter:drop-shadow(0 8px 14px rgba(229,26,49,.34));}
 .td-radar svg{display:block;width:100%;height:100%;overflow:visible;}
 .td-radar.is-pequeno{width:40px;height:40px;filter:none;}
 .td-enx-anel{transform-origin:32px 32px;animation:td-anel 18s linear infinite;}
@@ -60621,12 +60621,16 @@ body.tv .td-bolha{display:none;}
 .td-chat-enviar:disabled{background:var(--td-sub);color:var(--td-mute);cursor:not-allowed;}
 .td-chat-prontas{min-height:40px;border:0;background:var(--td-card);color:var(--td-mute);font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:0 12px 8px;}
 @media (max-width:760px){
-  .td-bolha{right:10px;bottom:80px;padding:4px;}
+  .td-bolha{right:8px;bottom:76px;padding:4px;}
   .td-bolha-nome{display:none;}
-  .td-radar{width:62px;height:62px;}
+  .td-radar{width:52px;height:52px;}
   .td-chat.is-aberto{right:0;bottom:0;width:100%;height:100%;border-radius:0;border:0;}
 }
 @media (prefers-reduced-motion:reduce){.td-enx,.td-enx-anel,.td-hex,.td-msg.is-pensando i{animation:none;}}
+
+
+.td .td-busca input,.td .td-busca input:focus,.td .td-busca input:focus-visible{border:0;border-radius:0;box-shadow:none;outline:0;background:none;min-height:0;}
+.td .td-chat-pe input:focus,.td .td-chat-pe input:focus-visible{box-shadow:none;outline:0;border-color:var(--td-red);}
 </style>
 <script id="td-js">
 
@@ -60874,6 +60878,40 @@ TD.bolha = function () {
   b.type = 'button'; b.id = 'tdBolha'; b.className = 'td td-bolha'; b.setAttribute('data-td', 'bolha'); b.setAttribute('aria-label', 'Perguntar à Hubia');
   b.innerHTML = '' + TD.radar('') + '<span class="td-bolha-nome"><b>Hubia</b><small>pergunte aqui</small></span>';
   document.body.appendChild(b);
+  TD.bolhaPor();
+   
+  let ini = null;
+  b.addEventListener('pointerdown', function (ev) { ini = { x: ev.clientX, y: ev.clientY, r: b.getBoundingClientRect(), moveu: false }; });
+  window.addEventListener('pointermove', function (ev) {
+    if (!ini) return;
+    const dx = ev.clientX - ini.x, dy = ev.clientY - ini.y;
+    if (!ini.moveu && Math.abs(dx) + Math.abs(dy) < 8) return;
+    ini.moveu = true;
+    const L = Math.max(4, Math.min(window.innerWidth - ini.r.width - 4, ini.r.left + dx)), T = Math.max(4, Math.min(window.innerHeight - ini.r.height - 4, ini.r.top + dy));
+    b.style.left = L + 'px'; b.style.top = T + 'px'; b.style.right = 'auto'; b.style.bottom = 'auto';
+  });
+  window.addEventListener('pointerup', function () {
+    if (!ini) return;
+    if (ini.moveu) {
+      TD.bolhaArrastou = true;
+      const r = b.getBoundingClientRect();
+      try { localStorage.setItem('td.bolha.pos', JSON.stringify({ d: Math.round(window.innerWidth - r.right), b: Math.round(window.innerHeight - r.bottom) })); } catch (e) {   }
+      setTimeout(function () { TD.bolhaArrastou = false; }, 60);
+    }
+    ini = null;
+  });
+  window.addEventListener('resize', TD.bolhaPor);
+};
+ 
+TD.bolhaPor = function () {
+  const b = document.getElementById('tdBolha');
+  if (!b) return;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem('td.bolha.pos') || 'null'); } catch (e) { p = null; }
+  b.style.left = ''; b.style.top = '';
+  if (!p || typeof p.d !== 'number' || typeof p.b !== 'number') { b.style.right = ''; b.style.bottom = ''; return; }
+  b.style.right = Math.max(4, Math.min(window.innerWidth - 70, p.d)) + 'px';
+  b.style.bottom = Math.max(4, Math.min(window.innerHeight - 70, p.b)) + 'px';
 };
 TD.chatHTML = function () {
   const H = TD.hubia;
@@ -60972,7 +61010,7 @@ TD.html = function () {
   return '<div class="td-fundo" data-td="fechar"></div><section class="td-folha" role="dialog" aria-modal="true" aria-label="Tira-dúvida">'
     + '<header class="td-topo"><div><small>Field Sales</small><h2>Tira-dúvida</h2></div>'
     + '<button type="button" class="td-x" data-td="fechar" aria-label="Fechar">' + TD.ic.x + '</button></header>'
-    + '<label class="td-busca">' + TD.ic.lupa + '<input id="tdBusca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Qual é a dúvida?" value="' + TD.e(TD.estado.q) + '"></label>'
+    + '<label class="td-busca">' + TD.ic.lupa + '<input id="tdBusca" type="text" autocomplete="off" enterkeyhint="search" placeholder="Qual é a dúvida?" value="' + TD.e(TD.estado.q) + '"></label>'
     + '<div class="td-res" id="tdRes">' + TD.resHTML() + '</div></section>';
 };
 TD.raiz = function () {
@@ -61196,7 +61234,7 @@ document.addEventListener('click', function (ev) {
   }
   if (a === 'hubia') { TD.perguntarHubia(); return; }
   if (a === 'hubia-nova') { TD.hubia = { turnos: [], memoria: [], lendo: false, erro: '' }; TD.chat.prontas = {}; TD.repintar(); return; }
-  if (a === 'bolha') { TD.chatAbrir(); return; }
+  if (a === 'bolha') { if (TD.bolhaArrastou) return; TD.chatAbrir(); return; }
   if (a === 'chat-fechar') { TD.chatFechar(); return; }
   if (a === 'chat-enviar') { TD.chatEnviar(); return; }
   if (a.indexOf('chat-sug:') === 0) { TD.chatEnviar(a.slice(9)); return; }
