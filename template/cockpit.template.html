@@ -12524,6 +12524,20 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
    clientes #16A34A · leads na base #8B94A3 · visitas #E23B3B · âmbar #F5A524 · ex-clientes #EC4899. */
 .gv2 .gv2-corpo.tc{gap:0;overflow:hidden;margin-bottom:-12px;}
 .gv2 .tc-frase{padding:0 0 10px;}
+/* as três decisões da semana */
+.gv2 .tc-dec{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 12px;}
+.gv2 .tc-dc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;padding:10px 14px;border:1px solid var(--gv2-line);border-radius:14px;background:var(--gv2-card);color:var(--gv2-ink);cursor:pointer;min-width:0;}
+.gv2 .tc-dc:hover{border-color:var(--gv2-ink);}
+.gv2 .tc-dc:focus-visible{outline:2px solid var(--gv2-ink);outline-offset:2px;}
+.gv2 .tc-dc-rot{grid-column:1 / -1;display:flex;align-items:center;gap:6px;font:700 11px/1.3 var(--gv2-font);letter-spacing:.03em;text-transform:uppercase;color:var(--gv2-mute);}
+.gv2 .tc-dc-rot i{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--gv2-chip);font-style:normal;color:var(--gv2-ink);}
+.gv2 .tc-dc-n{display:flex;align-items:baseline;gap:8px;min-width:0;}
+.gv2 .tc-dc-n b{font:800 24px/1.1 var(--gv2-font);}
+.gv2 .tc-dc.is-acao .tc-dc-n b{color:var(--gv2-erro);}
+.gv2 .tc-dc-n span{font:600 13px/1.25 var(--gv2-font);color:var(--gv2-ink);min-width:0;}
+.gv2 .tc-dc em{grid-row:2 / span 2;grid-column:2;font:700 12px var(--gv2-font);font-style:normal;color:var(--gv2-mute);white-space:nowrap;}
+.gv2 .tc-dc small{font:500 12px/1.3 var(--gv2-font);color:var(--gv2-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+@media (max-width:1050px){.gv2 .tc-dec{grid-template-columns:1fr;gap:8px;}}
 .gv2 .tc-fora{color:var(--gv2-av);}
 .gv2 .tn-bt.is-36{height:36px;font-size:12px;padding:0 12px;}
 .gv2 .tc-grade{flex:1;min-height:0;display:grid;grid-template-columns:680px minmax(0,1fr);gap:12px;}
@@ -68726,6 +68740,10 @@ GV2.TC = { LEI: [['atacar', 'Onde atacar'], ['dono', 'De quem é'], ['rende', 'O
   LINHAS: 8, PASSO: 50, PONTOS: 80, ROTULOS: 40, LIMITE: 13, AMBAR: 9, RENDE_OK: 20, ATOA: 10,
   EM: { rj: 'No RJ', sp: 'Em SP', vv: 'No ES' },
   ETAPAS: ['Prospecção', 'Visita', 'Decisor', 'Demo', 'Negociação', 'Ag. pagamento'],
+  /* 01/12/26 (Julyan: "não sei como usar"): a palavra da praça em texto claro; a conta é a de tnPalavra */
+  palavra: { 'bate': 'bem coberto', 'buraco': 'cobertura fraca', 'maior buraco': 'pior cobertura', 'sem dono': 'bairro sem dono' },
+  palavraDica: { 'bate': '60% ou mais dos leads novos caem onde o time anda', 'buraco': 'menos de 60% dos leads novos caem onde o time anda', 'maior buraco': 'a praça onde menos leads novos caem onde o time anda', 'sem dono': 'há bairro com lead novo e sem dono' },
+  COBRAR: 2,
   nota: { atacar: 'do que mais vale ao que menos', dono: 'a linha mostra os bairros dela no mapa', rende: 'demo ou adiante sobre restaurantes visitados' },
   leg: { temos: ['Verde: clientes nossos', 'maior, mais clientes'], dono: ['Borda: o dono', 'ponto verde: anda lá · âmbar: até 4 km · vermelho: longe'], rende: ['Cor: quanto rende', 'verde: 20% ou mais · âmbar: abaixo · vermelho: nada'] } };
 GV2.tc = { C: { em: 0, lendo: null, r: null, erro: null }, M: null, lista: {}, hover: null };
@@ -68839,12 +68857,12 @@ GV2.tcBairros = function (T, pr) {
 GV2.tcEstado = function (b) {
   if (!b.donoId) return { t: 'sem dono', k: 'acao', longo: 'sem dono' };
   const foi = (b.quem || []).some(function (q) { return String(q.id) === String(b.donoId); });
-  if (foi) return { t: 'anda lá', k: 'ok', longo: 'anda lá' };
+  if (foi) return { t: 'visita lá', k: 'ok', longo: 'anda lá' };
   if (!isFinite(b.dd)) return { t: 'não foi lá', k: 'acao', longo: 'não foi lá em 4 semanas' };
   /* até 1,5 km é a régua de "anda lá" do v5; quando ele não entrou no bairro, a tela diz a distância em vez de afirmar a visita */
-  if (b.dd <= GV2.T5.ANDA) return { t: b.dd < .05 ? 'anda lá' : 'anda a ' + GV2.t5Km(b.dd), k: 'ok', longo: b.dd < .05 ? 'anda lá' : 'anda a ' + GV2.t5Km(b.dd) + ' daqui' };
-  if (b.dd <= GV2.T5.PERTO) return { t: 'a ' + GV2.t5Km(b.dd), k: 'av', longo: 'anda a ' + GV2.t5Km(b.dd) };
-  return { t: 'a ' + GV2.t5Km(b.dd), k: 'acao', longo: 'longe: está a ' + GV2.t5Km(b.dd) };
+  if (b.dd <= GV2.T5.ANDA) return { t: b.dd < .05 ? 'visita lá' : 'visitou a ' + GV2.t5Km(b.dd), k: 'ok', longo: b.dd < .05 ? 'anda lá' : 'anda a ' + GV2.t5Km(b.dd) + ' daqui' };
+  if (b.dd <= GV2.T5.PERTO) return { t: 'visitou a ' + GV2.t5Km(b.dd), k: 'av', longo: 'anda a ' + GV2.t5Km(b.dd) };
+  return { t: 'visitou a ' + GV2.t5Km(b.dd), k: 'acao', longo: 'longe: está a ' + GV2.t5Km(b.dd) };
 };
 GV2.tcMotivo = function (b, semChao) {
   const p = [];
@@ -68928,10 +68946,10 @@ GV2.render.tc = function () {
   if (M && T) GV2.tcEndereco.gravar(s);
   const hoje = (b && b.agora && b.agora.iso) || (M && M.hoje) || '';
   const hora = function (d) { return GV2.hm(d).replace(':', 'h'); };
-  const sub = 'o chão · 4 semanas' + (hoje ? ' · ' + GV2.t4Dia(hoje) : '') + (M && M.R.lido_em ? ' · dado de ' + hora(new Date(M.R.lido_em)) : '');
+  const sub = 'últimas 4 semanas' + (hoje ? ' · ' + GV2.t4Dia(hoje) : '') + (M && M.R.lido_em ? ' · dado de ' + hora(new Date(M.R.lido_em)) : '');
   const rec = '<div class="tn-rec" role="tablist" aria-label="recorte por praça">' + [['todas', 'Todas']].concat(GV2.TN.PK.map(function (k) { return [k, GV2.T4.ROT[k]]; })).map(function (p) {
     const w = M && p[0] !== 'todas' ? GV2.tnPalavra(M, p[0]) : null;
-    return '<button type="button" role="tab" aria-selected="' + (s.pr === p[0]) + '" class="' + (s.pr === p[0] ? 'is-on' : '') + '" data-gv2="tn:pr:' + p[0] + '">' + (w ? '<i class="tn-dot is-' + w.k + '"></i>' : '') + '<span>' + GV2.e(p[1]) + '</span>' + (w ? '<em> · ' + GV2.e(w.t) + '</em>' : '') + '</button>';
+    return '<button type="button" role="tab" aria-selected="' + (s.pr === p[0]) + '" class="' + (s.pr === p[0] ? 'is-on' : '') + '" data-gv2="tn:pr:' + p[0] + '">' + (w ? '<i class="tn-dot is-' + w.k + '"></i>' : '') + '<span>' + GV2.e(p[1]) + '</span>' + (w ? '<em title="' + GV2.e(GV2.TC.palavraDica[w.t] || '') + '"> · ' + GV2.e(GV2.TC.palavra[w.t] || w.t) + '</em>' : '') + '</button>';
   }).join('') + '</div>';
   const cab = '<header class="gv2-cab tn-cab tc-cab"><div class="gv2-cab-txt"><h1>Território</h1><p>' + GV2.e(sub) + '</p></div><div class="tn-cab-d">' + rec
     + '<button type="button" class="tn-bt tn-bt-ab" data-gv2="tn:abastecer">' + (M && GV2.tnPonto(M) ? '<i class="tn-dot is-ambar"></i>' : '') + 'Abastecer a semana</button>'
@@ -68970,16 +68988,42 @@ GV2.tcFrase = function (M, T, s) {
 GV2.render.tcCorpo = function (M, T) {
   const s = GV2.tcS();
   if (s.pes && !GV2.tnX(M, s.pes)) s.pes = null;
-  const F = GV2.tcFrase(M, T, s), fx = GV2.tnFaixa({ M: M });
+  const F = GV2.tcFrase(M, T, s);
   const frase = '<div class="tn-frase tc-frase"><div class="tn-fr-t"><button type="button" class="tn-fr' + (F.frase.length > 92 ? ' is-longa2' : F.frase.length > 74 ? ' is-longa' : '') + '" data-gv2="' + F.acao + '">' + GV2.e(F.frase) + '</button>'
     + '<p' + (T.semChao ? ' class="tc-fora"' : '') + '>' + GV2.e(F.ctx) + (T.semChao ? GV2.e(' · Fonte fora · territorio_chao' + (T.erro ? ' (' + T.erro + ')' : '')) + ' <button type="button" class="tn-bt is-p" data-gv2="tc:ler">Tentar de novo</button>' : '') + '</p></div>'
-    + '<div class="tn-fr-d">' + (fx ? '<button type="button" class="tn-faixa" data-gv2="' + fx.acao + '">' + GV2.e(fx.t) + '</button>' : '') + '</div></div>';
+    + '</div>' + GV2.t4Seguro(function () { return GV2.tcDecisoes(M, T); }, 'as decisões da semana');
   const lista = GV2.t4Seguro(function () { return GV2.render.tcLista(M, T); }, 'a lista');
   const mapa = GV2.t4Seguro(function () { return GV2.render.tcMapa(M, T); }, 'o mapa');
   const peCel = '<div class="tn-pe-cel tc-pe-cel"><button type="button" class="tn-bt" data-gv2="tn:abastecer">' + (GV2.tnPonto(M) ? '<i class="tn-dot is-ambar"></i>' : '') + 'Abastecer a semana</button>'
     + '<button type="button" class="tn-bt" data-gv2="aba:pessoas">Pessoas →</button><button type="button" class="tn-bt" data-gv2="aba:rua">Rua →</button></div>';
   return frase + '<div class="tc-grade">' + lista + mapa + '</div>' + peCel
     + '<button type="button" class="tc-flut" data-gv2="tc:mapa">' + (s.tcMapa ? 'Lista' : 'Mapa') + '</button>';
+};
+/* AS TRÊS DECISÕES DA SEMANA (01/12/26, Julyan: "é a que menos uso, não sei como usar"). A tela dizia como está
+   o chão e não o que fazer. Três cartões, na ordem em que o gestor decide na segunda: onde o time vai, o lead
+   novo que vai vencer e quem tem fila demais. Cada um leva à parte da tela que já resolve (os comandos são os
+   de sempre: a leitura da lista e a gaveta Abastecer a semana). Os números são os do recorte; o caminho do lead
+   novo é do time todo, e o cartão diz isso. Nada aqui grava. */
+GV2.tcDecisoes = function (M, T) {
+  const s = GV2.tcS(), pr = s.pr, N = GV2.tnN, t = T.tot[pr];
+  const fortes = GV2.tcAtacar(T, pr).filter(function (b) { return b.cli >= 5 && b.vis === 0; });
+  const d1 = T.semChao ? { n: '—', rot: 'clientes por bairro fora do ar', sm: 'a lista segue com as visitas' }
+    : fortes.length ? { n: N(t.sem5), tom: 'acao', rot: t.sem5 === 1 ? 'bairro com 5 clientes ou mais e nenhuma visita' : 'bairros com 5 clientes ou mais e nenhuma visita', sm: 'comece por ' + GV2.lista(fortes.slice(0, 2).map(function (b) { return b.nome; })) }
+    : { n: '0', rot: 'bairros fortes sem visita', sm: 'todo bairro com 5 clientes ou mais recebeu visita' };
+  const vencem = GV2.TN.PK.reduce(function (a, pk) { return pr !== 'todas' && pr !== pk ? a : a + M.B[pk].lista.reduce(function (x, b) { return x + (b.noResumo ? (Number(b.vencem) || 0) : 0); }, 0); }, 0);
+  const f = M.f || {};
+  const d2 = { n: N(vencem), tom: vencem ? 'acao' : '', rot: vencem === 1 ? 'lead novo vence sem visita em 14 dias' : 'leads novos vencem sem visita em 14 dias',
+    sm: 'time todo, 30 dias: ' + N(Number(f.chegou) || 0) + ' chegaram, ' + N(Number(f.visitado) || 0) + (Number(f.visitado) === 1 ? ' visitado' : ' visitados') };
+  const ps = GV2.tcPessoas(M, T, pr), acima = ps.filter(function (x) { return x.sem > GV2.TC.LIMITE; });
+  const d3 = acima.length ? { n: String(acima.length), tom: 'acao', rot: acima.length === 1 ? 'pessoa com fila acima de 13 semanas' : 'pessoas com fila acima de 13 semanas',
+      sm: GV2.lista(acima.slice(0, 3).map(function (x) { return GV2.t4Nome(x.nome) + ' (' + x.sem + ' sem.)'; })) + ': o lead vence antes da vez' }
+    : { n: '0', rot: 'pessoas com fila acima de 13 semanas', sm: ps.length ? 'a maior fila é a de ' + GV2.t4Nome(ps[0].nome) + ': ' + GV2.pl(ps[0].sem, 'semana', 'semanas') : 'ninguém do time neste recorte' };
+  const C = function (i, tit, d, cmd, vai) {
+    return '<button type="button" class="tc-dc' + (d.tom ? ' is-' + d.tom : '') + '" data-gv2="' + cmd + '"><span class="tc-dc-rot"><i>' + i + '</i>' + GV2.e(tit) + '</span>'
+      + '<span class="tc-dc-n"><b class="num">' + GV2.e(d.n) + '</b><span>' + GV2.e(d.rot) + '</span></span><small>' + GV2.e(d.sm) + '</small><em>' + GV2.e(vai) + ' ›</em></button>';
+  };
+  return '<div class="tc-dec" role="group" aria-label="as três decisões da semana">' + C(1, 'Onde ir nesta semana', d1, 'tc:lei:atacar', 'ver os bairros')
+    + C(2, 'Lead novo que vai vencer', d2, 'tn:abastecer', 'redistribuir') + C(3, 'Quem tem lead demais', d3, 'tc:lei:dono', 'ver a carteira') + '</div>';
 };
 GV2.tcChave = function (cmd, ops, atual, rot) {
   return '<div class="tc-chave" role="tablist" aria-label="' + GV2.e(rot) + '">' + ops.map(function (o) { return '<button type="button" role="tab" aria-selected="' + (o[0] === atual) + '" class="' + (o[0] === atual ? 'is-on' : '') + '" data-gv2="' + cmd + ':' + o[0] + '">' + GV2.e(o[1]) + '</button>'; }).join('') + '</div>';
@@ -69007,9 +69051,12 @@ GV2.render.tcAtacar = function (M, T) {
   const ls = s.tcTodos ? todos.slice(0, s.tcN) : todos.slice(0, GV2.TC.LINHAS);
   const mxT = Math.max.apply(null, ls.map(function (b) { return b.cli + b.base; }).concat([1])), mxV = Math.max.apply(null, ls.map(function (b) { return b.vis; }).concat([1]));
   let verm = true;
+  /* cobrar seis bairros da mesma pessoa não é plano: o botão fica nos dois primeiros de cada dono; os outros abrem a ficha */
+  const jaCobra = {};
   const linhas = ls.map(function (b, i) {
     const st = GV2.tcEstado(b);
     let acao = GV2.tcAcao(M, b, verm);
+    if (acao && /data-gv2="(tccobrar|t5cobrarb):/.test(acao)) { const dn = String(b.donoId); jaCobra[dn] = (jaCobra[dn] || 0) + 1; if (jaCobra[dn] > GV2.TC.COBRAR) acao = ''; }
     if (acao && acao.indexOf('is-verm') > 0) verm = false;
     const w = function (n, mx) { return Math.max(n ? 3 : 0, Math.round(n / mx * 100)); };
     const g = '<span class="tc-g" aria-hidden="true"><i class="tc-g-t"><i class="is-cli" style="width:' + w(b.cli, mxT) + '%"></i><i class="is-base" style="width:' + w(b.base, mxT) + '%"></i></i>'
@@ -69037,13 +69084,13 @@ GV2.render.tcDono = function (M, T) {
   const s = GV2.tcS(), ps = GV2.tcPessoas(M, T, s.pr), C = { lim: GV2.TC.LIMITE, amb: GV2.TC.AMBAR };
   if (!ps.length) return '<div class="tc-l-corpo"><p class="tc-vazio">Ninguém do time neste recorte.</p></div>';
   const mxB = Math.max.apply(null, ps.map(function (x) { return x.visitou; }).concat([1])), mxS = Math.max.apply(null, ps.map(function (x) { return x.sem; }).concat([C.lim * 2]));
-  const cab = '<div class="tc-d is-cab" aria-hidden="true"><span>Pessoa</span><span>Bairros que visitou</span><span>A fila dura</span><span>Visitas</span></div>';
+  const cab = '<div class="tc-d is-cab" aria-hidden="true"><span>Pessoa</span><span>Bairros que visitou</span><span>Leads novos na fila</span><span>Visitas</span></div>';
   const linhas = ps.map(function (x) {
     const tom = x.sem > C.lim ? 'acao' : x.sem >= C.amb ? 'av' : 'ok', on = s.pes === x.id;
     return '<div class="tc-d' + (on ? ' is-on' : '') + '"><button type="button" class="tc-l-f" data-gv2="tc:pes:' + GV2.e(x.id) + '" aria-pressed="' + on + '" aria-label="' + GV2.e((on ? 'soltar o filtro de ' : 'mostrar no mapa só os bairros de ') + x.nome) + '"></button>'
       + '<span class="tc-d-p"><i class="tn-dot" style="background:' + x.cor + '"></i><span><button type="button" class="tn-nome" data-gv2="pessoa:' + GV2.e(x.id) + '">' + GV2.e(GV2.t4Nome(x.nome)) + '</button><small>' + GV2.e(GV2.T4.ROT[x.pk] + (x.rampa ? ' · em rampa' : '')) + '</small></span></span>'
       + '<span class="tc-d-b"><i class="tc-bar"><i style="width:' + Math.round(x.visitou / mxB * 100) + '%"></i></i><small>' + GV2.e('visitou ' + x.visitou + (x.dono ? ' · é dono de ' + x.dono : '')) + '</small></span>'
-      + '<span class="tc-d-b"><i class="tc-bar is-' + tom + '"><i style="width:' + Math.min(100, Math.round(x.sem / mxS * 100)) + '%"></i><s style="left:' + Math.round(C.lim / mxS * 100) + '%"></s></i><small>' + GV2.e(GV2.pl(x.sem, 'semana', 'semanas') + ' · ' + GV2.pl(x.fila, 'lead', 'leads')) + '</small></span>'
+      + '<span class="tc-d-b"><i class="tc-bar is-' + tom + '"><i style="width:' + Math.min(100, Math.round(x.sem / mxS * 100)) + '%"></i><s style="left:' + Math.round(C.lim / mxS * 100) + '%"></s></i><small>' + GV2.e(GV2.pl(x.fila, 'lead', 'leads') + ' · ' + GV2.pl(x.sem, 'semana', 'semanas') + ' para visitar') + '</small></span>'
       + '<b class="num">' + x.vis + '</b></div>';
   }).join('');
   const nomes = function (l) { return GV2.lista(l.map(function (x) { return GV2.t4Nome(x.nome); })); };
