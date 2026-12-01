@@ -17,8 +17,8 @@ function linha(nome) {
 const GV2 = { render: {}, cv: { d: null, etapas: null, erro: null }, MESES: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] };
 const DATA = { usuarios: [{ ownerId: '9', nome: 'Julyan Ribeiro' }] };
 let codigo = "GV2.FMT = { dia: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }) };\n";
-['GV2.diaDe', 'GV2.ddmm', 'GV2.rsCheio', 'GV2.pl', 'GV2.cvMesNome'].forEach(function (n) { codigo += linha(n) + '\n'; });
-['GV2.cvMesAnterior', 'GV2.cvMontar', 'GV2.cvFunil', 'GV2.cvVendasDoMes', 'GV2.render.cvVendas'].forEach(function (n) { codigo += pega(n) + '\n'; });
+['GV2.diaDe', 'GV2.ddmm', 'GV2.rsCheio', 'GV2.pl', 'GV2.cvMesNome', 'GV2.cvMesNomeM'].forEach(function (n) { codigo += linha(n) + '\n'; });
+['GV2.cvMesAnterior', 'GV2.cvMontar', 'GV2.cvFunil', 'GV2.cvVendasDoMes', 'GV2.render.cvVendas', 'GV2.cvMesesDoMenu', 'GV2.cvMenuMesHTML', 'GV2.cvFunilDaPessoa', 'GV2.cvBarrasHTML', 'GV2.render.cvPorPessoaDoMes'].forEach(function (n) { codigo += pega(n) + '\n'; });
 codigo += linha('GV2.CV') + '\n';
 /* GV2.CV ocupa mais de uma linha: fecha o objeto se a linha não fechou */
 if (!/\};\s*$/.test(linha('GV2.CV'))) { const i = s.indexOf('\nGV2.CV = '); codigo = codigo.replace(linha('GV2.CV') + '\n', s.slice(i + 1, s.indexOf('};', i) + 2) + '\n'); }
@@ -27,7 +27,8 @@ const estado = { recorte: 'time', mes: '2026-11' };
 GV2.cvEstado = function () { return estado; };
 GV2.cvMesAtual = function () { return '2026-12'; };
 GV2.cvLer = function () {};
-const pessoas = [{ id: '1', nome: 'Bruno Martins' }, { id: '2', nome: 'Sandro Brito' }];
+const pessoas = [{ id: '1', nome: 'Bruno Martins', iniciais: 'BM', funil_mes: { portas: 99 } }, { id: '2', nome: 'Sandro Brito', iniciais: 'SB', funil_mes: { portas: 77 } }];
+GV2.cvPapel = function () { return 'pleno'; };
 GV2.base = { agora: { iso: '2026-12-01' }, porId: { 1: pessoas[0], 2: pessoas[1] }, pessoas: pessoas };
 GV2.cvDonos = function () { return estado.recorte === 'pessoa' ? [pessoas[1]] : pessoas; };
 new Function('GV2', 'DATA', codigo)(GV2, DATA);
@@ -91,5 +92,22 @@ estado.mes = '2026-09'; estado.recorte = 'time';
 ok(/Nenhum cliente novo em setembro/.test(GV2.render.cvVendas()), 'mês sem venda não quebra');
 GV2.cv.d = null;
 ok(/Lendo as vendas/.test(GV2.render.cvVendas()), 'antes de a leitura chegar, avisa que está lendo');
+/* os meses anteriores (01/12/26): o seletor, o funil de uma pessoa num mês e a lista por pessoa do mês fechado */
+GV2.cv.d = GV2.cvMontar(ev, vis, function (o) { return o === '1' || o === '2'; });
+GV2.cv.etapas = { '2026-11': { 1: [10, 6], 2: [7, 4] } };
+estado.recorte = 'time'; estado.mes = '2026-11';
+ok(GV2.cvMesesDoMenu().join(',') === '2026-12,2026-11,2026-10', 'o seletor lista o mês correndo e só os meses que têm dado (' + GV2.cvMesesDoMenu().join(',') + ')');
+estado.menu = true;
+ok(/data-gv2="cv:mes:2026-10"/.test(GV2.cvMenuMesHTML()) && !/cv:mes:2026-09/.test(GV2.cvMenuMesHTML()), 'o menu oferece outubro e não oferece mês vazio');
+estado.menu = false;
+const fp = GV2.cvFunilDaPessoa(pessoas[0], '2026-11');
+ok(fp.portas === 1 && fp.decisor === 10 && fp.demo === 2 && fp.proposta === 6 && fp.fechado === 2, 'o funil do Bruno em novembro é o de novembro: ' + JSON.stringify(fp));
+ok(GV2.cvFunilDaPessoa(pessoas[0], '2026-12').portas === 99 && GV2.cvFunilDaPessoa(pessoas[0], null).portas === 99, 'no mês correndo continua o funil_mes da base');
+const pm = GV2.render.cvPorPessoaDoMes('2026-11', pessoas);
+ok(/Por pessoa · novembro/.test(pm) && pm.indexOf('2 clientes · R$ 724') > 0, 'a lista por pessoa diz o mês, os clientes e o MRR de cada um');
+ok(pm.indexOf('2 clientes · R$ 724') > 0 && pm.indexOf('2 clientes · R$ 504') > 0, 'cada pessoa com o resultado dela: Bruno R$ 724, Sandro R$ 504');
+ok(!/99 portas/.test(pm), 'as barras não usam o funil do mês correndo');
+GV2.cv.d = null;
+ok(/Lendo novembro/.test(GV2.render.cvPorPessoaDoMes('2026-11', pessoas)), 'antes de a leitura chegar, a lista avisa que está lendo');
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 process.exit(falhas ? 1 : 0);
