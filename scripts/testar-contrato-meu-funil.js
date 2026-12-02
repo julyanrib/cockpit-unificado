@@ -136,6 +136,25 @@ checar('as 8 etapas do funil continuam na ordem oficial',
 checar('Ganho continua sem ser destino de arrasto — quem move é o ASAAS',
   tpl.indexOf('ETAPAS_DESTINO') > -1 || /Ganho/.test(tpl),
   'a régua de destino saiu da tela');
+/* auditoria 01/12/26: campo de negócio em Ganho não vai ao servidor (a rota recusa Ganho como destino) e a tela
+   diz o caminho. Executa a função de verdade: fetch que for chamado reprova. */
+{
+  const ini = cru.indexOf('async function gravarPropriedadesDoNegocio(');
+  const fim = cru.indexOf('function ligarPropsFichaEditaveis', ini);
+  let chamou = false, resp = null;
+  try {
+    const fn = new Function('fetch', 'tokenDeSessaoGlobal', 'comPrazoGlobal', 'aplicarEtapaNoDataLocal', cru.slice(ini, fim).split(String.fromCharCode(13)).join('') + ';return gravarPropriedadesDoNegocio;')(
+      function () { chamou = true; return Promise.resolve({ ok: false, json: function () { return Promise.resolve({}); } }); },
+      function () { return Promise.resolve('t'); }, function (f) { return f(null); }, function () {});
+    fn({ id: '1', stageId: '1396006162' }, { celular: '27999990000' }).then(function (r) { resp = r; });
+  } catch (e) { resp = { erro: 'lançou: ' + e.message }; }
+  setTimeout(function () {
+    if (chamou || !resp || resp.ok !== false || !/onboarding/i.test(String(resp.erro))) {
+      console.error('CONTRATO QUEBRADO: campo de negócio em Ganho tem de parar antes do servidor e apontar o envio ao onboarding — ' + JSON.stringify({ chamou: chamou, resp: resp }));
+      process.exit(1);
+    }
+  }, 50);
+}
 checar('o cartão de Onboarding continua não arrastável',
   /const arrasta = et !== KB7_ONB\b/.test(tpl),
   'Onboarding é espelho: cartão que se arrasta ali promete o que a tela não faz');
