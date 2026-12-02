@@ -108,6 +108,7 @@ const abrir = async (cod, opcoes) => {
   let pinturas = 0;
   GV2.pintar = function () { pinturas++; };
   GV2.toast = function () {};
+  GV2.TS.VIS_ATRASO = 0;
   GV2.rpcTudo = async (nome, args) => global.supa.rpc(nome, args);
   const pessoas = ex.map(e => ({ id: e.owner_id, nome: e.nome, praca: { rj: 'Rio de Janeiro', sp: 'São Paulo', vv: 'Vila Velha/ES' }[e.praca], iniciais: 'E',
     negocios: e.owner_id === '11' ? [{ id: 'n1', nome: 'Bar do Zé', dono: '11', etapa_idx: 3, lead: { bairro: 'Vila Valqueire', lat: -22.88, lng: -43.36 } }, { id: 'n2', nome: 'Sem Bairro', dono: '11', etapa_idx: 1, lead: {} }, { id: 'n3', nome: 'Cantina', dono: '11', etapa_idx: 1, lead: { bairro: 'Todos os Santos', lat: -22.895, lng: -43.283 } }] : [],
