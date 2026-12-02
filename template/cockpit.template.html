@@ -33974,6 +33974,14 @@ function propsFichaHTML(lead, idxAtual) {
    vazio que o executivo descobriu na rua e alimentar o CRM; propriedade formatada,
    pipeline e etapa continuam intocados. */
 async function gravarPropriedadesDoNegocio(lead, props) {
+  /* NEGÓCIO EM GANHO NÃO GRAVA CAMPO POR AQUI, E A TELA DIZ POR QUÊ (auditoria 01/12/26). A rota manda a etapa
+     atual junto do campo, e Ganho não é destino que ela aceite (quem marca Ganho é o Asaas). Medido nos logs:
+     um executivo tentou 6 vezes em um minuto salvar um campo de um negócio pago e leu 6 vezes "Etapa inválida —
+     esta rota move entre as etapas abertas do funil e Perdido", que não diz o que fazer. Agora nem vai ao
+     servidor: a frase aponta o caminho que existe, o envio ao onboarding. */
+  if (String(lead && lead.stageId) === '1396006162') {
+    return { ok: false, erro: 'Este negócio já está pago (Ganho), então o campo não muda por aqui. O que faltar você preenche em "Enviar para onboarding", no cartão dele no Meu funil.' };
+  }
   try {
     const token = await tokenDeSessaoGlobal();
     const resp = await comPrazoGlobal(async (signal) => fetch('/api/negocio-acao', {
