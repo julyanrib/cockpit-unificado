@@ -30,7 +30,7 @@ const fim = tpl.indexOf('</script><!-- /gv2-js -->');
 const codigo = tpl.slice(ini + '<script id="gv2-js">'.length, fim).replace('GV2.instalar();', '');
 checar('o chão é a aba terr: a última atribuição, e a tela antiga (render.tn) não existe mais', codigo.lastIndexOf('GV2.render.terr = ') === codigo.lastIndexOf('GV2.render.terr = GV2.render.tc;') && codigo.indexOf('GV2.render.tn = ') < 0);
 const bloco = codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* tc:js:fim */'));
-checar('o bloco novo só chama as duas leituras do chão (nenhuma função que grava)', (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join() === "supa.rpc('territorio_chao',supa.rpc('territorio_chao_lista'" && !/\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(bloco), (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join());
+checar('o bloco novo só chama as leituras do chão e das referências (nenhuma função que grava)', (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join() === "supa.rpc('territorio_chao',supa.rpc('territorio_referencias',supa.rpc('territorio_referencias_lista',supa.rpc('territorio_chao_lista'" && !/\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(bloco), (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join());
 checar('o bloco novo não lê nenhuma tabela direto', !/supa\.from\(/.test(bloco));
 
 const R0 = Date;
@@ -100,7 +100,7 @@ const abrir = async (cod, opcoes) => {
   const consulta = () => { const o = resp([]); ['select', 'eq', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit'].forEach(k => { o[k] = () => o; }); return o; };
   const visProva = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ owner_id: '11', provada: true, client_id: 'c' + (i % 4), visited_at: '2026-11-1' + (i % 5) + 'T1' + (3 + i % 4) + ':20:00Z', dia: '2026-11-1' + (i % 5) }));
   global.supa = {
-    rpc: (nome, args) => { pedidos.push(nome); return resp(nome === 'territorio_resumo' ? (opcoes && opcoes.fora ? null : R) : nome === 'visitas_com_prova' ? visProva : nome === 'territorio_chao' ? (opcoes && opcoes.semChao ? null : CHAO) : nome === 'territorio_chao_lista' ? { itens: [{ nome: 'Churrasquinho do Isac', queda: true, motivo: 'sem comanda há 12 dias', ultima: '2026-11-05', plano: 'Inovação' }], total: 1 } : nome === 'territorio_lista' ? { itens: [{ id: 1, nome: 'RESTAURANTE NOVO', bairro: 'Recreio', status: 'atribuido', chegou_ha_d: 12, vence_em_d: 9 }], total: 1 } : null); },
+    rpc: (nome, args) => { pedidos.push(nome); return resp(nome === 'territorio_resumo' ? (opcoes && opcoes.fora ? null : R) : nome === 'visitas_com_prova' ? visProva : nome === 'territorio_chao' ? (opcoes && opcoes.semChao ? null : CHAO) : nome === 'territorio_referencias' ? (opcoes && opcoes.ref ? { lido_em: '2026-11-17T14:52:00Z', bairros: [['vv|vitoria|centro', 30, 40]] } : null) : nome === 'territorio_referencias_lista' ? { itens: [{ nome: 'RB CANGUSSU LTDA', endereco: 'R RIO BRANCO, 208', fonte: 'Casa dos Dados', nota: null, tel: null, dono: '31', m: 40, ref: 'Yalla Café' }, { nome: 'Bar <b>do</b> Teste', endereco: null, fonte: 'Google Places', nota: 4.6, tel: '27999', dono: null, m: 120, ref: 'Padaria Sol' }] } : nome === 'territorio_chao_lista' ? { itens: [{ nome: 'Churrasquinho do Isac', queda: true, motivo: 'sem comanda há 12 dias', ultima: '2026-11-05', plano: 'Inovação' }], total: 1 } : nome === 'territorio_lista' ? { itens: [{ id: 1, nome: 'RESTAURANTE NOVO', bairro: 'Recreio', status: 'atribuido', chegou_ha_d: 12, vence_em_d: 9 }], total: 1 } : null); },
     from: (t) => { pedidos.push('from:' + t); tabelas.push(t); const o = consulta(); if (t === 'clients') o.then = (a, b) => Promise.resolve({ data: [0, 1, 2, 3].map(i => ({ id: 'c' + i, bairro: 'Vila Valqueire', cidade: 'Rio de Janeiro', latitude: -22.8829, longitude: -43.3664 })), error: null }).then(a, b); return o; }
   };
   const GV2 = new Function(cod + '\nreturn GV2;')();
@@ -130,7 +130,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   /* ── a abertura ── */
   const A = await abrir(codigo), G = A.GV2;
   let h = A.h;
-  checar('a abertura faz 3 pedidos ao banco: o resumo, o chão e a medição', A.pedidos.length === 3 && ['territorio_resumo', 'territorio_chao', 'registrar_abertura'].every(n => A.pedidos.filter(p => p === n).length === 1), A.pedidos.join(', '));
+  checar('a abertura faz 4 pedidos ao banco: o resumo, o chão, as referências e a medição', A.pedidos.length === 4 && ['territorio_resumo', 'territorio_chao', 'territorio_referencias', 'registrar_abertura'].every(n => A.pedidos.filter(p => p === n).length === 1), A.pedidos.join(', '));
   checar('a abertura não lê nenhuma tabela direto nem as visitas', A.tabelas.length === 0 && A.pedidos.indexOf('visitas_com_prova') < 0, A.pedidos.join(', '));
   checar('a tela montou: frase, lista, mapa, chave de leitura do mapa e legenda', /class="tn-fr/.test(h) && /class="tc-lista"/.test(h) && /data-gv2-tnmapa="vv"/.test(h) && /class="tc-ov tc-m-topo"/.test(h) && /class="tc-ov tc-m-leg"/.test(h), h.slice(0, 200));
   const T = G.tc.M, M = G.tn.M;
@@ -285,6 +285,24 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   /* ── estados ── */
   const F = await abrir(codigo, { fora: true });
   checar('fonte fora: "—" e o nome da fonte, com Tentar de novo; nenhum zero', /— · os números do Território estão fora agora/.test(F.h) && /Fonte fora · territorio_resumo/.test(F.h) && /data-gv2="tc:ler"/.test(F.h) && !/>0</.test(F.h));
+  /* 02/12/26 · perto de quem já é cliente: a ordem, a linha, a ficha e o aviso */
+  {
+    const h0ref = A.h;
+    checar('sem a leitura das referências a tela segue igual: nenhuma linha diz "perto de cliente" e a ordem é a de sempre', !/perto de cliente/.test(h0ref) && A.GV2.tc.M.semRef === true);
+    const RF = await abrir(codigo, { ref: true }), G2 = RF.GV2, T2 = G2.tc.M, bc = T2.por['vv|vitoria|centro'];
+    checar('as contas perto de cliente entram no bairro pela mesma chave (40 a até 500 m, 30 a até 200 m)', bc && bc.r500 === 40 && bc.r200 === 30 && T2.semRef === false);
+    checar('cada conta a até 500 m soma um ponto e a até 200 m, dois: o Centro de Vitória sobe do 4º para o 2º lugar de Onde atacar', bc.pts === bc.soma * bc.mult + 70 && G2.tcAtacar(T2, 'vv')[1].k === 'vv|vitoria|centro' && A.GV2.tcAtacar(A.GV2.tc.M, 'vv')[3].k === 'vv|vitoria|centro', G2.tcAtacar(T2, 'vv').map(b => b.k + ':' + b.pts).join(' '));
+    checar('a linha do bairro diz quantas contas ficam perto de cliente', /40 perto de cliente/.test(RF.h));
+    G2.estado.rxGav = { t: 'tn6', k: 'vv|vitoria|centro', a: 'b' };
+    let fb = G2.tnGavBairro(G2.tn.M, 'vv|vitoria|centro').corpo;
+    checar('a ficha do bairro abre o bloco das contas e mostra que está lendo', /Contas perto de cliente nosso · 40 · 30 a até 200 m/.test(fb) && /lendo as contas/.test(fb), RF.pedidos.filter(p => p === 'territorio_referencias_lista').length + ' · ' + fb.slice(fb.indexOf('Contas perto'), fb.indexOf('Contas perto') + 160));
+    await RF.espera(); fb = G2.tnGavBairro(G2.tn.M, 'vv|vitoria|centro').corpo;
+    checar('a lista traz a conta, a distância e o cliente de referência, com o nome escapado, e não lê de novo', /<b>RB CANGUSSU LTDA<\/b>/.test(fb) && /a 40 m de Yalla Café/.test(fb) && /Bar &lt;b>do&lt;\/b> Teste/.test(fb) && !/Bar <b>do/.test(fb) && /nota 4,6/.test(fb) && /sem dono/.test(fb) && RF.pedidos.filter(p => p === 'territorio_referencias_lista').length === 1, fb.slice(fb.indexOf('tc-refs'), fb.indexOf('tc-refs') + 500));
+    const txs = G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [bc] });
+    checar('o aviso da semana leva as duas contas mais perto e o cliente para citar', /Centro · Vitória \(.*; comece por RB CANGUSSU LTDA \(a 40 m de Yalla Café\) e Bar <b>do<\/b> Teste \(a 120 m de Padaria Sol\)\)\. Põe um dia em ele no plano\?$/.test(txs), txs);
+    checar('bairro sem a lista lida vai no aviso sem as contas (não inventa)', !/comece por/.test(G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [T2.por['vv|vitoria|jardim camburi']] })));
+    G2.estado.rxGav = null;
+  }
   const SC = await abrir(codigo, { semChao: true });
   checar('só o chão fora: a tela segue com o que tem, mostra "—" no lugar dos clientes e diz o nome da fonte', /Fonte fora · territorio_chao/.test(SC.h) && /— clientes · — leads na base/.test(SC.h) && /<small>— clientes · /.test(SC.h) && !/temos 0 clientes/.test(SC.h) && /data-gv2="tc:ler"/.test(SC.h), (SC.h.match(/class="tc-fora"[^>]*>[^<]*/) || [])[0]);
   const vazio = G.render.tcAtacar(M, { B: { rj: [], sp: [], vv: [] }, tot: {}, semChao: false });
