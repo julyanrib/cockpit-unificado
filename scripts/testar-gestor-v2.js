@@ -928,6 +928,13 @@ tabelas.gv2_falta_etapa = [
     }
     checar('v5 · Território: sem jargão', !/torneira|munição|backlog/i.test(GV2.render.terr()));
   }
+  /* 02/12/26: deslocando tem prazo */
+  checar('estado da pessoa: "deslocando" só até 90 min do último check-in; depois diz há quanto tempo', (function () {
+    const fd = GV2.base.foraDaJornada; GV2.base.foraDaJornada = false;
+    const r = [GV2.statusRot({ hoje: { status: 'desloc', min_desde: 264 } }), GV2.statusRot({ hoje: { status: 'desloc', min_desde: 60 } }), GV2.statusRot({ hoje: { status: 'visita', min_desde: 10 } }), GV2.statusRot({ hoje: { status: 'sem', min_desde: null } })];
+    GV2.base.foraDaJornada = fd;
+    return r.join('|') === 'sem check-in há 4h24|deslocando|em visita|sem check-in';
+  })());
   /* D1 e D2 (08/10/26): só dá para medir no Google de verdade; aqui, que as travas estão no lugar */
   {
     const mg = codigo.slice(codigo.indexOf('GV2.mapa = {'), codigo.indexOf('GV2.mapa = {') + 11000);

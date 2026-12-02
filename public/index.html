@@ -33342,7 +33342,13 @@ GV2.STATUS = {
   desloc: { cor: 'var(--gv2-rota)', rot: 'deslocando' },
   sem: { cor: 'var(--gv2-av-barra)', rot: 'sem check-in' }
 };
-GV2.statusRot = function (p) { return GV2.base && GV2.base.foraDaJornada && p.hoje.status !== 'sem' ? 'dia encerrado' : GV2.STATUS[p.hoje.status].rot; };
+
+GV2.statusRot = function (p) {
+  if (GV2.base && GV2.base.foraDaJornada && p.hoje.status !== 'sem') return 'dia encerrado';
+  const m = p.hoje.min_desde;
+  if (p.hoje.status === 'desloc' && m != null && m > 90) return 'sem check-in há ' + Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
+  return GV2.STATUS[p.hoje.status].rot;
+};
 GV2.temp = function (etapaIdx) { return etapaIdx >= 4 ? 'var(--gv2-quente)' : etapaIdx >= 2 ? 'var(--gv2-morno)' : 'var(--gv2-frio)'; };
 
 GV2.html = {
@@ -34586,10 +34592,10 @@ GV2.montar = async function (so, leituraPronta) {
     const ramp = typeof rampDoOwner === 'function' ? rampDoOwner(id) : null;
     const checks = (mapa.checkins || []).filter(function (c) { return String(c.ownerId) === id; });
     const ult = checks[checks.length - 1];
-    let status = 'sem', ultima, posicao = null, posOntem = false;
+    let status = 'sem', ultima, posicao = null, posOntem = false, minDesdeUlt = null;
     if (ult) {
       const minDesde = Math.round((Date.now() - new Date(ult.em).getTime()) / 60000);
-      status = minDesde <= 40 ? 'visita' : 'desloc';
+      status = minDesde <= 40 ? 'visita' : 'desloc'; minDesdeUlt = minDesde;
       ultima = GV2.horaDe(ult.em) + (ult.nome ? ' · ' + ult.nome : '');
       if (ult.lat != null) posicao = { lat: Number(ult.lat), lng: Number(ult.lng) };
     } else if (s.ultimo && s.ultimo.em) {
@@ -34628,7 +34634,7 @@ GV2.montar = async function (so, leituraPronta) {
       meta_clientes_mes: typeof metaClientesDoRep === 'function' ? metaClientesDoRep(r) : (r.metaMensal || 0),
 
       hoje: { paradas_plano: Number(dHoje.planejadas) || 0, visitas_com_prova: Number(dHoje.feitasDoPlano) || 0, visitas_todas: Number(dHoje.provadas) || 0, repetidas: repMedido ? (repHoje[id] || 0) : null, fora: Math.max(0, (Number(dHoje.provadas) || 0) - (Number(dHoje.feitasDoPlano) || 0)), feitas: Number(dHoje.feitas) || 0, agenda: GV2.compromissosDoDia(id, agora.iso), sem_lugar: Number(dHoje.semLugar) || 0,
-        status: status, ultima_atividade: ultima, posicao: posicao, posicaoOntem: posOntem, paradas: paradas, fora_pts: foraPts },
+        status: status, min_desde: minDesdeUlt, ultima_atividade: ultima, posicao: posicao, posicaoOntem: posOntem, paradas: paradas, fora_pts: foraPts },
 
       ontem: { paradas_plano: Number(dOntem.planejadas) || 0, visitas_com_prova: Number(dOntem.feitasDoPlano) || 0, visitas_todas: Number(dOntem.provadas) || 0, feitas_do_plano: Number(dOntem.feitasDoPlano) || 0 },
       semana: semanaP, semanaTotal: semanaP.reduce(function (x, d) { return x + d.planejadas; }, 0),
@@ -42041,7 +42047,9 @@ GV2.render.v5PorPessoa = function (sit, grupos) {
     const planoS = fonte ? 'sem resposta' : plan ? (p.hoje.sem_lugar ? GV2.pl(p.hoje.sem_lugar, 'sem lugar no mapa', 'sem lugar no mapa') : ok && d.semHora ? GV2.pl(d.semHora, 'parada sem hora', 'paradas sem hora') : 'todas com hora') : (p.hoje.agenda && p.hoje.agenda.n ? GV2.resumoDosCompromissos(p.hoje.agenda) : 'nada na agenda');
     const j = ok ? d.jornada : null;
     let jT, jS, jC = '';
-    if (j) { jT = j.n > 1 ? GV2.hhmm(j.ini) + '–' + GV2.hhmm(j.fim) + ' · ' + j.porta + ' min/porta' : GV2.hhmm(j.ini) + ' · 1º check-in'; jS = GV2.pl(j.n, 'check-in com prova', 'check-ins com prova'); }
+    if (j) { jT = j.n > 1 ? GV2.hhmm(j.ini) + '–' + GV2.hhmm(j.fim) + ' · ' + j.porta + ' min/porta' : GV2.hhmm(j.ini) + ' · 1º check-in'; jS = GV2.pl(j.n, 'check-in com prova', 'check-ins com prova');
+
+      if (j.colados) { jC = 't-av'; jS = 'check-ins colados: ' + j.n + ' portas em ' + j.min + ' min'; } }
     else if (s.k === 'rampa') { jT = 'em rampagem'; jS = 'Playbook e Onboarding'; jC = 't-mute'; }
     else if (s.k === 'folga') { jT = 'sem expediente'; jS = 'fim de semana ou feriado'; jC = 't-mute'; }
     else if (s.k === 'semrota') { jT = fonte ? '—' : 'sem rota'; jS = fonte ? 'plano não respondeu' : 'sem parada no plano'; jC = 't-mute'; }
