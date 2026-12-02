@@ -68677,7 +68677,8 @@ GV2.tnMapa = {
        Dois cantos do mapa passam pela projeção do Google; o resto é a mesma conta de Mercator, linear entre eles. */
     let pj = g.proj;
     const bd = g.mapa && g.mapa.getBounds ? g.mapa.getBounds() : null;
-    if (bd) {
+    const reto = !(g.mapa && ((g.mapa.getHeading && g.mapa.getHeading()) || (g.mapa.getTilt && g.mapa.getTilt())));
+    if (bd && reto) {
       const ne = bd.getNorthEast(), sw = bd.getSouthWest(), A = g.proj(ne.lat(), ne.lng()), B = g.proj(sw.lat(), sw.lng());
       const my = function (la) { const s = Math.sin(la * Math.PI / 180); return Math.log((1 + s) / (1 - s)) / 2; };
       const dLo = ne.lng() - sw.lng(), dY = my(ne.lat()) - my(sw.lat());
@@ -68692,17 +68693,13 @@ GV2.tnMapa = {
     const cor = escuro ? Object.assign({}, GV2.TS.COR, { vis: GV2.TS.COR.visEscuro }) : GV2.TS.COR;
     ['vis', 'porta', 'cli'].forEach(function (tipo) {
       x.fillStyle = cor[tipo]; x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.5;
-      x.beginPath();
-      let n = 0;
       pts.forEach(function (p, i) {
         if (p.t !== tipo) return;
         const q = qs[i];
         if (!q || q.x < -40 || q.y < -40 || q.x > W + 40 || q.y > H + 40) return;
-        x.moveTo(q.x + p.r, q.y); x.arc(q.x, q.y, p.r, 0, 6.2832); n++;
+        x.beginPath(); x.arc(q.x, q.y, p.r, 0, 6.2832); x.fill();
+        if (tipo !== 'vis') x.stroke();
       });
-      if (!n) return;
-      x.fill();
-      if (tipo !== 'vis') x.stroke();
     });
     /* O NOME DO CLIENTE (02/12/26, Julyan: "tem vários pontos verdes, mas não vejo o nome dos clientes"). Com o mapa
        aproximado (zoom 15 ou mais) cada cliente nosso ganha o nome ao lado, sem um nome cobrir o outro; mais longe, o
@@ -68719,7 +68716,10 @@ GV2.tnMapa = {
     const zoom = g.google && g.mapa && g.mapa.getZoom ? g.mapa.getZoom() : 0;
     if (zoom >= GV2.TS.ZOOM_NOME && vistos.length) {
       x.font = '600 11px Poppins, system-ui, sans-serif'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-      const ocup = [];
+      const ocup = [], rc = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 };
+      const por = function (n) { const r = n.getBoundingClientRect(); if (r.width) ocup.push({ a: r.left - rc.left - 2, b: r.right - rc.left + 2, c: r.top - rc.top - 2, d: r.bottom - rc.top + 2 }); };
+      if (el.parentNode && el.parentNode.querySelectorAll) el.parentNode.querySelectorAll('.tc-ov').forEach(por);
+      if (el.querySelectorAll) el.querySelectorAll('.tn-rot, .tn-pt').forEach(por);
       const livre = function (r) { return r.a >= 2 && r.b <= W - 2 && r.c >= 2 && r.d <= H - 2 && !ocup.some(function (o) { return r.a < o.b && r.b > o.a && r.c < o.d && r.d > o.c; }); };
       vistos.forEach(function (v) { ocup.push({ a: v.x - 6, b: v.x + 6, c: v.y - 6, d: v.y + 6 }); });
       vistos.filter(function (v) { return !v.ja; }).forEach(function (v) {
@@ -69947,12 +69947,12 @@ GV2.tcRefLer = function (k) {
   if (R[k] && !R[k].erro && !R[k].slim) return R[k].p || Promise.resolve();
   if (R[k] && R[k].slim && R[k].lendo) return R[k].p || Promise.resolve();
   const L = R[k] = { itens: (R[k] && R[k].itens) || null, lendo: true, erro: null, slim: !!(R[k] && R[k].slim) };
-  const fim = function () { L.lendo = false; L.p = null; if (GV2.estado.rxGav) GV2.pintar(); else if (GV2.estado.aba === 'terr' && GV2.pintarCalmo) GV2.pintarCalmo(); };
+  const fim = function () { L.lendo = false; L.p = null; GV2.ts.refN = (GV2.ts.refN || 0) + 1; if (GV2.estado.rxGav) GV2.pintar(); else if (GV2.estado.aba === 'terr' && GV2.pintarCalmo) GV2.pintarCalmo(); };
   if (typeof supa === 'undefined' || !supa || !supa.rpc) { L.erro = 'sem conexão com o banco'; L.lendo = false; return Promise.resolve(); }
   L.p = Promise.resolve().then(function () { return supa.rpc('territorio_referencias_lista', { p_k: k }); }).then(function (r) {
     if (r && r.error) throw r.error;
     L.itens = (r && r.data && r.data.itens) || []; L.slim = false; fim();
-  }).catch(function (e) { if (L.slim && L.itens) { L.lendo = false; L.p = null; return; } L.erro = String((e && (e.message || e.code)) || 'erro'); fim(); });
+  }).catch(function (e) { if (L.slim && L.itens) { L.cheiaFalhou = true; fim(); return; } L.erro = String((e && (e.message || e.code)) || 'erro'); fim(); });
   return L.p;
 };
 GV2.tcRefLinha = function (x) {
@@ -69961,12 +69961,13 @@ GV2.tcRefLinha = function (x) {
 GV2.tcRefHTML = function (b) {
   const T = GV2.tc.M;
   if (!T || T.semRef || !b.r500) return '';
-  const s = GV2.tcS(), L = (GV2.tc.refL || {})[b.k];
-  if (!L || (L.slim && !L.lendo)) { GV2.tcRefLer(b.k); }
+  const s = GV2.tcS();
+  let L = (GV2.tc.refL || {})[b.k];
+  if (!L || (L.slim && !L.lendo && !L.cheiaFalhou)) { GV2.tcRefLer(b.k); L = (GV2.tc.refL || {})[b.k]; }
   const denovo = '<button type="button" class="tn-bt is-p" data-gv2="tc:refde:' + GV2.e(b.k) + '">Tentar de novo</button>';
   const rot = '<small class="cv-fb-rot">' + GV2.e('Contas perto de cliente nosso · ' + b.r500 + (b.r200 ? ' · ' + b.r200 + ' a até 200 m' : '')) + '</small>';
   let corpo;
-  if (!L || L.lendo) corpo = '<p class="tc-cx-leg">lendo as contas…</p>';
+  if (!L || (L.lendo && !(L.itens && L.itens.length))) corpo = '<p class="tc-cx-leg">lendo as contas…</p>';
   else if (L.erro) corpo = '<p class="tc-cx-leg tc-fora">' + GV2.e('— · Fonte fora · territorio_referencias (' + L.erro + ')') + ' ' + denovo + '</p>';
   else {
     const todas = s.tcRefTodas === b.k, ls = todas ? L.itens : L.itens.slice(0, GV2.TC.REFS);
@@ -69976,7 +69977,8 @@ GV2.tcRefHTML = function (b) {
         + '<em>' + GV2.e('a ' + x.m + ' m de ' + x.ref + ', cliente nosso') + '</em></div>';
     }).join('') + '</div>'
       + (L.itens.length > GV2.TC.REFS ? '<button type="button" class="tn-lk" data-gv2="tc:refs:' + GV2.e(b.k) + '">' + GV2.e(todas ? 'ver só as ' + GV2.TC.REFS + ' mais perto' : 'ver as ' + L.itens.length) + '</button>' : '')
-      + '<p class="tc-cx-leg">conta que ainda não virou negócio (Casa dos Dados, Google ou rua), a até 500 m de um cliente ativo, da mais perto para a mais longe</p>';
+      + '<p class="tc-cx-leg">conta que ainda não virou negócio (Casa dos Dados, Google ou rua), a até 500 m de um cliente ativo, da mais perto para a mais longe</p>'
+      + (L.slim && L.cheiaFalhou ? '<p class="tc-cx-leg tc-fora">Lista resumida: o endereço, a nota e o telefone não carregaram. ' + denovo + '</p>' : L.slim && L.lendo ? '<p class="tc-cx-leg">lendo o endereço, a nota e o telefone…</p>' : '');
   }
   return '<section class="cv-fb">' + rot + corpo + '</section>';
 };
@@ -70231,18 +70233,23 @@ GV2.tsAvisar = async function (soIds) {
 GV2.tsPend = function (k) { return (GV2.ts.pends || []).filter(function (P) { return P.k === k; })[0] || null; };
 GV2.tsPedirSai = function (P) {
   GV2.ts.pends = (GV2.ts.pends || []).filter(function (x) { return x !== P; });
-  if (GV2.estado.cobrados && GV2.estado.cobrados[P.chave] === 'fila') delete GV2.estado.cobrados[P.chave];
-  GV2.tcCobrar(P.chave);
+  const cb = GV2.estado.cobrados || {};
+  [P.chave, P.chave5].forEach(function (c) { if (cb[c] === 'fila') delete cb[c]; });
+  /* o bairro ou o dono mudou nos 6 segundos (o modelo foi relido): diz que não saiu, em vez de sumir calado */
+  const T = GV2.tc.M, b = T ? T.por[P.k] : null;
+  if (!b || !b.donoId || GV2.t4Nome(b.dono) !== P.nome) { GV2.toast('O pedido para ' + P.nome + ' não saiu: o bairro mudou enquanto esperava. Peça de novo.', 'erro'); GV2.pintar(); return; }
+  Promise.resolve(GV2.tcCobrar(P.chave)).then(function () { if (cb[P.chave] && cb[P.chave] !== '…' && !cb[P.chave5]) cb[P.chave5] = cb[P.chave]; GV2.pintar(); });
 };
 GV2.tsPedir = function (k) {
   const M = GV2.tn.M, T = GV2.tc.M, b = T ? T.por[k] : null;
   if (!M || !b || !b.donoId) return;
-  const chave = 'tc:b:' + k + ':' + M.hoje;
+  const chave = 'tc:b:' + k + ':' + M.hoje, chave5 = 't5:b:' + k + ':' + M.hoje;
   GV2.estado.cobrados = GV2.estado.cobrados || {};
-  if (GV2.estado.cobrados[chave] || GV2.tsPend(k)) return;
-  const P = { k: k, chave: chave, nome: GV2.t4Nome(b.dono), bairro: b.nome };
-  /* na fila: a ficha do bairro mostra que o pedido vai sair e não oferece outro */
-  GV2.estado.cobrados[chave] = 'fila';
+  /* o mesmo pedido pode ter saído pelo "Cobrar" da ficha (chave t5:) ou pelo da tela (tc:): nenhum dos dois sai duas vezes */
+  if (GV2.estado.cobrados[chave] || GV2.estado.cobrados[chave5] || GV2.tsPend(k)) return;
+  const P = { k: k, chave: chave, chave5: chave5, nome: GV2.t4Nome(b.dono), bairro: b.nome };
+  /* na fila: a ficha do bairro mostra que o pedido vai sair e não oferece outro, por nenhuma das duas chaves */
+  GV2.estado.cobrados[chave] = 'fila'; GV2.estado.cobrados[chave5] = 'fila';
   P.t = setTimeout(function () { GV2.tsPedirSai(P); }, GV2.TS.DESFAZ);
   GV2.ts.pends = (GV2.ts.pends || []).concat([P]);
   GV2.pintar();
@@ -70252,11 +70259,11 @@ GV2.tsDesfazer = function () {
   const ps = GV2.ts.pends || [], P = ps[ps.length - 1];
   if (!P) return;
   clearTimeout(P.t); GV2.ts.pends = ps.slice(0, -1);
-  if (GV2.estado.cobrados && GV2.estado.cobrados[P.chave] === 'fila') delete GV2.estado.cobrados[P.chave];
+  [P.chave, P.chave5].forEach(function (c) { if (GV2.estado.cobrados && GV2.estado.cobrados[c] === 'fila') delete GV2.estado.cobrados[c]; });
   GV2.toast('Pedido desfeito. Nada foi enviado.'); GV2.pintar();
 };
 GV2.tsPedirHTML = function (M, b, p, avisado) {
-  const nome = GV2.t4Nome(b.dono), chave = 'tc:b:' + b.k + ':' + M.hoje, c = (GV2.estado.cobrados || {})[chave];
+  const nome = GV2.t4Nome(b.dono), chave = 'tc:b:' + b.k + ':' + M.hoje, cb = GV2.estado.cobrados || {}, c = cb[chave] || cb['t5:b:' + b.k + ':' + M.hoje];
   if (GV2.tsPend(b.k) || c === 'fila') return '<span class="ts-ped is-ok">' + GV2.e('Pedido enviado para ' + nome) + '</span>';
   if (c) return '<span class="ts-ped is-ok">' + GV2.e(c === '…' ? 'Enviando…' : 'Pedido enviado para ' + nome) + '</span>';
   if (avisado) return '<span class="ts-ped">já foi no recado</span>';
@@ -70326,7 +70333,9 @@ GV2.tsMapaLer = function (forcar) {
     const R = GV2.tc.refL = GV2.tc.refL || {};
     /* as portas da leitura do mapa vêm enxutas (sem endereço, fonte, nota e telefone): servem ao mapa, aos achados e ao
        recado; a ficha do bairro completa a lista quando abre. A lista completa que já estiver aqui não é trocada. */
-    Object.keys(d.itens).forEach(function (k) { if (!R[k] || R[k].erro || R[k].slim) R[k] = { itens: d.itens[k] || [], lendo: false, erro: null, slim: true }; });
+    /* 7 · a leitura completa em curso não é trocada pela enxuta */
+    Object.keys(d.itens).forEach(function (k) { if (!R[k] || R[k].erro || (R[k].slim && !R[k].lendo)) R[k] = { itens: d.itens[k] || [], lendo: false, erro: null, slim: true }; });
+    GV2.ts.refN = (GV2.ts.refN || 0) + 1;
     C.todas = true; C.erro = null;
   }).catch(function (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); C.todas = false; }).then(function () {
     C.em = Date.now(); C.lendo = null;
@@ -70358,7 +70367,7 @@ GV2.tsAchados = function (M, T, pr, pes) {
   return G.v;
 };
 /* a versão das portas lidas: muda quando um bairro termina de ler (a leitura por bairro, ou a do mapa) */
-GV2.tsRefVer = function () { const R = GV2.tc.refL || {}; let n = 0; Object.keys(R).forEach(function (k) { if (R[k] && R[k].itens && !R[k].lendo) n++; }); return n; };
+GV2.tsRefVer = function () { return GV2.ts.refN || 0; };
 GV2.tsAchadosCalc = function (M, T, pr, pes) {
   const out = [], pl = GV2.pl, N = GV2.tnN, LIM = GV2.TS.ACHADOS;
   const meu = function (b) { return !pes || String(b.donoId) === String(pes); };
@@ -70749,11 +70758,12 @@ GV2.tsComando = function (cmd, parte) {
   if (cmd === 'tc' && parte[1] === 'ler') {
     /* "Tentar de novo" relê tudo o que a aba usa, inclusive as visitas (antes ficavam com o erro até recarregar a página) */
     if (GV2.ts.mapa) { GV2.ts.mapa.em = 0; GV2.ts.mapa.todas = false; }
-    if (GV2.pv2 && (GV2.pv2.visErro || !GV2.pv2.visLendo)) { GV2.pv2.vis = null; GV2.pv2.visErro = null; if (GV2.px) GV2.px.global = null; }
+    if (GV2.pv2 && GV2.pv2.visErro && !GV2.pv2.visLendo) { GV2.pv2.vis = null; GV2.pv2.visErro = null; if (GV2.px) GV2.px.global = null; }
     GV2.tn.conv = {}; GV2.ts.achMemo = null; GV2.ts.nuvMemo = null;
     return false;
   }
   /* "A semana de Fulano" (ficha da pessoa, em qualquer aba): abre o Território na praça dela */
+  if (cmd === 'tn' && (parte[1] === 'pessoa' || parte[1] === 'pes') && GV2.tsS().tsIndo) { GV2.toast('Espere o recado terminar de sair.', 'aviso'); return true; }
   if (cmd === 'tn' && (parte[1] === 'pessoa' || parte[1] === 'pes')) {
     const s = GV2.tsS(), X = GV2.tn.M ? GV2.tnX(GV2.tn.M, parte.slice(2).join(':')) : null;
     GV2.tnFecharGav(); s.tsFoco = null; s.tsConf = false; s.pes = null; s.tcAuto = false;
@@ -70763,6 +70773,7 @@ GV2.tsComando = function (cmd, parte) {
   }
   if (cmd !== 'ts') return false;
   const s = GV2.tsS(), a = parte[1], resto = parte.slice(2).join(':');
+  if ((a === 'foco' || a === 'nomapa') && s.tsIndo && resto) { const bx = GV2.tc.M ? GV2.tc.M.por[resto] : null; if (bx && bx.pk !== s.pr) { GV2.toast('Espere o recado terminar de sair para trocar de praça.', 'aviso'); return true; } }
   if (a === 'foco') {
     const T = GV2.tc.M, b = T && resto ? T.por[resto] : null;
     if (!resto || !b) { s.tsFoco = null; GV2.pintar(); return true; }
@@ -70816,6 +70827,8 @@ GV2.tsComando = function (cmd, parte) {
     /* quem tenta sair da página com um pedido nos 6 segundos de espera: o navegador pergunta antes (o envio de uma
        página fechando não é garantido; melhor esperar os segundos que faltam do que perder o pedido calado) */
     if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', function (ev) { if ((GV2.ts.pends || []).length) { ev.preventDefault(); ev.returnValue = ''; } });
+    /* no celular (Safari e app instalado) a página vai para o fundo sem pergunta nenhuma: a fila sai antes */
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') (GV2.ts.pends || []).slice().forEach(function (P) { clearTimeout(P.t); GV2.tsPedirSai(P); }); });
   }
 })();
 /* a aba Território é a semana de cada pessoa. O chão (bloco tc) segue por trás: o modelo, as gavetas e os comandos. */

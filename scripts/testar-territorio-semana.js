@@ -112,6 +112,7 @@ const abrir = async (cod, op) => {
       if (nome === 'territorio_referencias') return resp(op.semRef ? null : { lido_em: '2026-11-17T14:52:00Z', bairros: REFS });
       if (nome === 'territorio_mapa') return op.semMapa ? resp(null, { message: 'função não existe' }) : resp({ lido_em: '2026-11-17T14:52:00Z', clientes: CLIENTES, itens: Object.fromEntries(REFS.map(r => [r[0], PORTAS])) });
       if (nome === 'territorio_referencias_varias') return resp({ itens: Object.fromEntries((args.p_ks || []).map(k => [k, PORTAS])) });
+      if (nome === 'territorio_referencias_lista' && op.listaFora) { listas.push(args && args.p_k); return resp(null, { message: 'caiu' }); }
       if (nome === 'territorio_referencias_lista') { listas.push((args && args.p_k) + ' @ ' + new Error().stack.split(String.fromCharCode(10)).slice(3, 7).map(l => (l.match(/at ([^ ]+)/) || [])[1]).join(' < ')); return resp({ itens: PORTAS }); }
       if (nome === 'visitas_com_prova') return resp([]);
       return resp(null);
@@ -387,6 +388,41 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     checar('com o filtro de pessoa, o achado de visita só entra se o bairro é dela', G.tsAchadosCalc(M, T, 'vv', donoJP).some(a => a.tipo === 'sola') && !G.tsAchadosCalc(M, T, 'vv', outro.id).some(a => a.tipo === 'sola'));
     G.tcRende = r0;
     checar('o bairro sem lng (ou lng zero) não tem ponto no mapa', G.tsTemPonto({ lat: -20.3, lng: null }) === false && G.tsTemPonto({ lat: -20.3, lng: 0 }) === false && G.tsTemPonto({ lat: -20.3, lng: -40.3 }) === true);
+  }
+
+  /* ── a segunda revisão independente (02/12/26) ── */
+  {
+    /* a lista completa que falha: estado final, lista resumida com Tentar de novo, e nada de reler a cada pintura */
+    await new Promise(r => setTimeout(r, 150));
+    const LF = await abrir(codigo, { listaFora: true }), GL = LF.GV2, kc = 'vv|vitoria|centro';
+    GL.estado.rxGav = { t: 'tn6', k: 'bairro', a: kc };
+    GL.tnGavBairro(GL.tn.M, kc); await LF.espera(); const f1 = GL.tnGavBairro(GL.tn.M, kc).corpo; GL.tnGavBairro(GL.tn.M, kc); GL.tnGavBairro(GL.tn.M, kc); await LF.espera();
+    checar('se a lista completa falha, a ficha mostra a lista resumida com "Tentar de novo" e não relê sozinha a cada pintura', LF.listas.length === 1 && /Lista resumida: o endereço, a nota e o telefone não carregaram\./.test(f1) && /data-gv2="tc:refde:vv\|vitoria\|centro"/.test(f1) && /RB CANGUSSU LTDA/.test(f1), LF.listas.length + ' leituras');
+    clicar(GL, 'tc:refde:' + kc); await LF.espera();
+    checar('"Tentar de novo" relê a lista uma vez', LF.listas.length === 2);
+    GL.estado.rxGav = null;
+    /* o pedido trava também a chave do "Cobrar" da ficha (t5:), nos dois sentidos */
+    const P2 = await abrir(codigo), GP = P2.GV2, bp = [].concat(...GP.tsPessoas(GP.tn.M, GP.tc.M, 'vv').map(p => p.bairros)).filter(b => b.donoId)[0];
+    GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] = '10:00';
+    clicar(GP, 'ts:pedir:' + bp.k);
+    checar('se o "Cobrar" da ficha já mandou o pedido deste bairro hoje, o "Pedir" da tela não manda outro', GP.ts.pends.length === 0 && /Pedido enviado para/.test(GP.tsPedirHTML(GP.tn.M, bp, null, false)));
+    delete GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje];
+    clicar(GP, 'ts:pedir:' + bp.k);
+    checar('o pedido na fila marca as duas chaves: a ficha não oferece o "Cobrar" dela', GP.estado.cobrados['tc:b:' + bp.k + ':' + GP.tn.M.hoje] === 'fila' && GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] === 'fila');
+    await P2.espera(12);
+    checar('saído o pedido, as duas chaves ficam marcadas como enviadas', P2.enviados.length === 1 && !!GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] && GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] !== 'fila');
+    /* o bairro mudou nos 6 segundos: o pedido não some calado */
+    const P3 = await abrir(codigo), G3 = P3.GV2, b3 = [].concat(...G3.tsPessoas(G3.tn.M, G3.tc.M, 'vv').map(p => p.bairros)).filter(b => b.donoId)[0];
+    clicar(G3, 'ts:pedir:' + b3.k); G3.tc.M.por[b3.k].donoId = null; await P3.espera(12);
+    checar('se o bairro mudou enquanto o pedido esperava, nada sai e a tela diz que não saiu', P3.enviados.length === 0 && P3.toasts.some(x => /não saiu: o bairro mudou/.test(x)) && !G3.estado.cobrados['tc:b:' + b3.k + ':' + G3.tn.M.hoje]);
+    /* "Tentar de novo" não joga fora as visitas que carregaram bem */
+    G.pv2.vis = [{ ok: 1 }]; G.pv2.visErro = null; clicar(G, 'tc:ler');
+    checar('"Tentar de novo" mantém as visitas que carregaram bem (só relê as que falharam)', Array.isArray(G.pv2.vis) && G.pv2.vis.length === 1);
+    await A.espera(); G.render.terr(); await A.espera();
+    /* a praça fica travada também pelo foco num bairro de outra praça */
+    const Y2 = await abrir(codigo), GY2 = Y2.GV2; GY2.tsS().tsIndo = true;
+    clicar(GY2, 'ts:foco:rj|rio de janeiro|barra da tijuca');
+    checar('enquanto o recado sai, o foco num bairro de outra praça também espera', GY2.tsS().pr === 'vv' && !GY2.tsS().tsFoco && Y2.toasts.some(x => /terminar de sair/.test(x)));
   }
 
   /* ── as fontes fora ── */
