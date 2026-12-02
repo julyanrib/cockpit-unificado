@@ -68672,14 +68672,28 @@ GV2.tnMapa = {
     const x = cv.getContext && cv.getContext('2d');
     if (!x) return;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    /* A PROJEÇÃO RÁPIDA (medido em 02/12/26: a do Google custava ~0,03 ms por ponto, 20 ms por quadro com 700 pontos).
+       Dois cantos do mapa passam pela projeção do Google; o resto é a mesma conta de Mercator, linear entre eles. */
+    let pj = g.proj;
+    const bd = g.mapa && g.mapa.getBounds ? g.mapa.getBounds() : null;
+    if (bd) {
+      const ne = bd.getNorthEast(), sw = bd.getSouthWest(), A = g.proj(ne.lat(), ne.lng()), B = g.proj(sw.lat(), sw.lng());
+      const my = function (la) { const s = Math.sin(la * Math.PI / 180); return Math.log((1 + s) / (1 - s)) / 2; };
+      const dLo = ne.lng() - sw.lng(), dY = my(ne.lat()) - my(sw.lat());
+      if (A && B && dLo > 0 && dY !== 0) {
+        const ax = (A.x - B.x) / dLo, ay = (A.y - B.y) / dY, lo0 = sw.lng(), y0 = my(sw.lat());
+        pj = function (la, lo) { return { x: B.x + (lo - lo0) * ax, y: B.y + (my(la) - y0) * ay }; };
+      }
+    }
+    const qs = pts.map(function (p) { return pj(p.lat, p.lng); });
     const cor = GV2.TS.COR;
     ['vis', 'porta', 'cli'].forEach(function (tipo) {
       x.fillStyle = cor[tipo]; x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.5;
       x.beginPath();
       let n = 0;
-      pts.forEach(function (p) {
+      pts.forEach(function (p, i) {
         if (p.t !== tipo) return;
-        const q = g.proj(p.lat, p.lng);
+        const q = qs[i];
         if (!q || q.x < -40 || q.y < -40 || q.x > W + 40 || q.y > H + 40) return;
         x.moveTo(q.x + p.r, q.y); x.arc(q.x, q.y, p.r, 0, 6.2832); n++;
       });
@@ -68693,9 +68707,9 @@ GV2.tnMapa = {
        do bairro em foco) não é repetido. */
     const vistos = [], ja = {};
     ((GV2.tn.mapa && GV2.tn.mapa.pts) || []).forEach(function (q) { if (q.rotCls === 'is-nosso') ja[Number(q.lat).toFixed(4) + '|' + Number(q.lng).toFixed(4)] = true; });
-    pts.forEach(function (p) {
+    pts.forEach(function (p, i) {
       if (p.t !== 'cli' || !p.nome) return;
-      const q = g.proj(p.lat, p.lng);
+      const q = qs[i];
       if (q && q.x > 0 && q.y > 0 && q.x < W && q.y < H) vistos.push({ x: q.x, y: q.y, nome: p.nome, ja: !!ja[Number(p.lat).toFixed(4) + '|' + Number(p.lng).toFixed(4)] });
     });
     el._nuvemCli = vistos;
