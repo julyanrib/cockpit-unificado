@@ -1287,8 +1287,13 @@ tabelas.gv2_falta_etapa = [
       !erros.length && telas.length === 4 && telas.every(function (t) { return !/data-gv2="(cobrar|ligar|v5lote|rxg:|ficha:)/.test(t) && !/não abriu/.test(t) && /data-gv2="ap:sair"/.test(t); })
       && /meta do time/.test(telas[0]) && /Funil do time no mês/.test(telas[2]) && /negócios? para planejar/.test(telas[3]) && !/R\$/.test(telas[0] + telas[2] + telas[3]) && !/\/mês/.test(telas[1]),
       erros.join(' | '));
-    GV2.estado.aba = 'propostas'; GV2.estado.prop = 'acomp';
-    let hp = ''; try { hp = GV2.render.propostas(); } catch (e) { falhas.push('propostas v8: ' + e.message); }
+    /* 02/12/26: "Acompanhar o time" saiu da tela; a função fica no arquivo e segue provada aqui */
+    GV2.estado.aba = 'propostas';
+    let hp = ''; try { hp = GV2.render.propAcomp(); } catch (e) { falhas.push('propostas v8: ' + e.message); }
+    { const hv = GV2.render.propostas();
+      checar('Propostas do gestor (02/12/26): abre direto no Vender, sem o seletor "Acompanhar o time"', /data-gv2-vender/.test(hv) && !/Acompanhar o time/.test(hv) && !/data-gv2="prop:/.test(hv), hv.slice(0, 200)); }
+    { const ir0 = GV2.ir.toString();
+      checar('Playbook do gestor (02/12/26): o menu abre o playbook em si, não a tela "quem estudou o quê"', ir0.indexOf("if (aba === 'playbook') return GV2.visitar('playbook');") > 0, ir0.slice(0, 300)); }
     checar('v8 Propostas: "Venceu ontem · ligar hoje" separado de "Esquecidas" (ou o aviso de que não leu)', /Venceu ontem · ligar hoje/.test(hp) && /Esquecidas/.test(hp) || /Lendo as propostas|Não consegui ler as propostas/.test(hp));
     GV2.estado.aba = ab0;
   }
