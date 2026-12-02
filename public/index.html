@@ -6444,6 +6444,7 @@ button.gv2-ex-l{cursor:pointer;} button.gv2-ex-l:hover{background:var(--gv2-hov)
 .gv2-ex-ver{display:flex;flex-wrap:wrap;gap:8px;}
 @media (max-width:640px){.gv2-ex-pe{flex-direction:column;align-items:flex-start;}}
 .gv2-acc-orfa{grid-column:1 / -1;display:flex;flex-direction:column;}
+.gv2-acc-orfa-ver{margin-left:auto;flex:none;}
 .gv2-acc-orfa-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:10px 18px;border-top:1px solid var(--gv2-line);}
 .gv2-acc-orfa-lin small{white-space:normal;}
 .gv2-prova-zero{color:var(--gv2-dim);opacity:.55;}
@@ -33546,7 +33547,7 @@ GV2.render.propAcomp = function () {
 };
 
 GV2.acc = { lendo: false, erro: null, contas: null, setores: [], carteiras: {}, aberto: null, para: '', enviando: false, resultado: null,
-  orfaos: null, orfaPara: {}, orfaConf: null, orfaMsg: null,
+  orfaos: null, orfaPara: {}, orfaConf: null, orfaMsg: null, orfaAberta: false,
   form: { tipo: 'executivo', nome: '', email: '', hubspot: '', setor: 'Outbound', senha: '' }, msg: null };
 GV2.accCarregar = async function () {
   const A = GV2.acc;
@@ -33828,8 +33829,9 @@ GV2.render.acessos = function () {
     const orfaosNaOrdem = A.orfaos.slice().sort(function (x, y) { return comCarteira(x) - comCarteira(y) || String(x.nome).localeCompare(String(y.nome)); });
     const tot = A.orfaos.reduce(function (s, o) { return s + Math.max(o.lp, o.pinos); }, 0), totNeg = A.orfaos.reduce(function (s, o) { return s + o.neg; }, 0);
     orfa = '<section class="card gv2-acc-orfa"><div class="card-cab"><span class="card-titulo">Carteira de quem saiu</span><span class="card-sub">'
-      + GV2.e(tot + ' para repartir aqui' + (totNeg ? ' · ' + totNeg + ' negócios para trocar de dono no HubSpot' : '')) + '</span></div>'
-      + (totNeg ? '<p class="gv2-acc-orfa-nota">' + GV2.e('Negócio no HubSpot troca de dono lá; o Cockpit acompanha na próxima leitura. Aqui se reparte o que é do app: recém-abertos, contas-alvo e pinos sem negócio.') + '</p>' : '')
+      + GV2.e(tot + ' para repartir aqui' + (totNeg ? ' · ' + totNeg + ' negócios para trocar de dono no HubSpot' : '')) + '</span>'
+      + '<span class="gv2-acc-orfa-ver">' + GV2.html.btn({ texto: A.orfaAberta ? 'Recolher' : 'Abrir', acao: 'acc:orfaver' }) + '</span></div>'
+      + (!A.orfaAberta ? '' : (totNeg ? '<p class="gv2-acc-orfa-nota">' + GV2.e('Negócio no HubSpot troca de dono lá; o Cockpit acompanha na próxima leitura. Aqui se reparte o que é do app: recém-abertos, contas-alvo e pinos sem negócio.') + '</p>' : '')
       + orfaosNaOrdem.map(function (o) {
         const prim = o.nome.split(' ')[0], m = A.orfaMsg && A.orfaMsg.owner === o.owner ? A.orfaMsg : null, armado = A.orfaConf === o.owner;
         const partes = [];
@@ -33843,10 +33845,10 @@ GV2.render.acessos = function () {
             + GV2.html.btn({ texto: A.enviando && armado ? 'Passando…' : armado ? 'Confirmar: passar para ' + (((A.contas || []).find(function (c) { return c.hubspot === A.orfaPara[o.owner]; }) || {}).nome || '').split(' ')[0] : 'Passar', acao: 'acc:orfa:' + o.owner, tipo: armado ? 'prim' : '', off: A.enviando }) + '</div>' : '<span></span>')
           + (m ? '<p class="' + (m.erro ? 't-erro' : 't-ok') + ' gv2-acc-msg">' + GV2.e(m.t) + '</p>' : '')
           + '</div>';
-      }).join('') + '</section>';
+      }).join('')) + '</section>';
   }
-  return cab + '<div class="gv2-corpo is-fixo gv2-acc">' + orfa + form
-    + '<section class="card gv2-acc-lista"><div class="card-cab"><span class="card-titulo">Contas</span><span class="card-sub">quem tem alerta vem primeiro</span></div>' + lista + '</section></div>';
+  return cab + '<div class="gv2-corpo is-fixo gv2-acc">' + form
+    + '<section class="card gv2-acc-lista"><div class="card-cab"><span class="card-titulo">Contas</span><span class="card-sub">quem tem alerta vem primeiro</span></div>' + lista + '</section>' + orfa + '</div>';
 };
 GV2.accClique = function (parte) {
   const A = GV2.acc;
@@ -33854,6 +33856,8 @@ GV2.accClique = function (parte) {
   if (parte[1] === 'tipo') { A.form.tipo = parte[2]; A.msg = null; return GV2.pintar(); }
   if (parte[1] === 'criar') return GV2.accCriar();
   if (parte[1] === 'abrir') { A.aberto = A.aberto === parte[2] ? null : parte[2]; A.para = ''; A.novoSetor = ''; A.novaSenha = ''; A.senhaNova = null; A.msg = null; A.confirmar = null; return GV2.pintar(); }
+  if (parte[1] === 'orfaver') { A.orfaAberta = !A.orfaAberta; A.orfaConf = null; return GV2.pintar(); }
+  if (parte[1] === 'orfair') { A.orfaAberta = true; return GV2.ir('acessos'); }
   if (parte[1] === 'orfa') return GV2.accPassarOrfa(parte.slice(2).join(':'));
   if (parte[1] === 'setor') return GV2.accSetor(parte[2]);
   if (parte[1] === 'senha') return GV2.accSenha(parte[2]);
@@ -39759,8 +39763,8 @@ GV2.v10Grupos = function (g, b, chip) {
 
     const tot = d.orfaos.reduce(function (s, o) { return s + Math.max(o.lp, o.pinos); }, 0);
     g.push({ k: 'orfa', l: 'Carteira de quem saiu', sev: 2, curta: tot + ' sem dono ativo', regra: 'recém-abertos e pinos sem negócio no nome de quem perdeu o acesso · ninguém visita e os colegas não veem o selo de recém-aberto',
-      chips: d.orfaos.map(function (o) { const ini = o.nome.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); return { ini: ini || '?', n: o.nome.split(' ')[0], s: Math.max(o.lp, o.pinos) + ' para repartir', tip: o.nome + ' · ' + o.lp + ' recém-abertos e contas-alvo, ' + o.pinos + ' pinos sem negócio', a: 'menu:acessos' }; }),
-      btn: 'Repartir', acao: 'menu:acessos' });
+      chips: d.orfaos.map(function (o) { const ini = o.nome.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); return { ini: ini || '?', n: o.nome.split(' ')[0], s: Math.max(o.lp, o.pinos) + ' para repartir', tip: o.nome + ' · ' + o.lp + ' recém-abertos e contas-alvo, ' + o.pinos + ' pinos sem negócio', a: 'acc:orfair' }; }),
+      btn: 'Repartir', acao: 'acc:orfair' });
   }
 };
 
