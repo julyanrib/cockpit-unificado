@@ -72311,6 +72311,14 @@ body.tv .td-bolha{display:none;}
   /* no celular o cockpit do gestor tem barra em cima e barra de abas embaixo */
   .gv2-corpo .td-chat.is-aberto.is-pagina{height:calc(100vh - 142px);}
 }
+.td-msg a{color:var(--td-red-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+/* em tela baixa a abertura encolhe para caber sem rolar */
+@media (max-height:800px){
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-radar.is-grande{width:68px;height:68px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre{padding-top:4px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre .td-radar{margin-bottom:8px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre p{font-size:13.5px;}
+}
 </style>
 <script id="td-js">
 /* HUBIA NO COCKPIT (01/12/26; cabine nova em 02/12). A Hubia e a IA do TakeatHub: conhece a wiki,
@@ -72382,7 +72390,13 @@ if (window.requestAnimationFrame) document.addEventListener('pointermove', TD.ol
 TD.md = function (t) {
   /* negrito entre dois asteriscos, italico entre um; asterisco sem par fica fora */
   const italico = function (x) { const q = x.split('*'); if (q.length < 3) return x.split('*').join(''); let o = ''; for (let i = 0; i < q.length; i++) o += i % 2 && i < q.length - 1 ? '<i>' + q[i] + '</i>' : q[i]; return o; };
-  const negrito = function (l) { const p = TD.e(l).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + italico(p[i]) + '</b>' : italico(p[i]); return o; };
+  /* link de verdade (http) vira link que abre em outra aba; link inventado ("(url)") fica so com o texto */
+  const links = function (x) {
+    return x.replace(/\[([^\]]{1,120})\]\(([^)\s]{1,300})\)/g, function (tudo, rotulo, destino) {
+      return /^https?:\/\//.test(destino) ? '<a href="' + destino + '" target="_blank" rel="noopener noreferrer">' + rotulo + '</a>' : rotulo;
+    });
+  };
+  const negrito = function (l) { const p = links(TD.e(l)).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + italico(p[i]) + '</b>' : italico(p[i]); return o; };
   let out = '', lista = false;
   String(t == null ? '' : t).split('\n').forEach(function (bruta) {
     const l = bruta.trim();
