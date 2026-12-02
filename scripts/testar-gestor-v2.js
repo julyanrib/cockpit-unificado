@@ -331,9 +331,12 @@ tabelas.gv2_falta_etapa = [
         GV2.cv = Object.assign({}, cv0, { d: null });
         checar('Pessoas nota 10: sem a leitura do mês anterior, ninguém é julgado por um dia: "mês começando"', GV2.pv2Time().every(function (pp) { return GV2.pgLeitura(pp).curto === 'mês começando'; }) && !/faltam portas e perde na demo/.test(GV2.render.pessoas()));
         GV2.base.agora = ag0; GV2.cv = cv0; GV2.cvFunilDaPessoa = fd0; GV2.cvLer = cl0;
-        const pedem = GV2.pgOrdem().filter(function (x) { const o = GV2.oQuePrecisaDeMim(x.p); return o.k !== 'ok' && !o.feito; });
         const fr = (/class="pg-fr">([^<]*)</.exec(pn) || [])[1] || '';
-        checar('Pessoas nota 10: a frase aponta até três pessoas, na ordem da lista', !pedem.length || fr.indexOf('Comece por ' + GV2.lista(pedem.slice(0, 3).map(function (x) { return GV2.prim(x.p.nome); })) + '.') > 0, fr);
+        /* revisão de 02/12/26: a frase conta o MESMO que as linhas mostram (bolinha vermelha = pede) */
+        const linhasPn = pn.split('<div class="pg-l">').slice(1), pedemPn = linhasPn.filter(function (l) { return /class="pg-l-pr"><i class="pg-dot is-acao"/.test(l); });
+        const nomesPn = pedemPn.slice(0, 3).map(function (l) { return GV2.prim((/<b class="gv2-ellip">([^<]*)</.exec(l) || [])[1] || ''); });
+        checar('Pessoas nota 10: a frase aponta até três pessoas, na ordem da lista, e conta o mesmo que as linhas mostram', linhasPn.length === GV2.pv2Time().length
+          && (pedemPn.length ? fr.indexOf('Comece por ' + GV2.lista(nomesPn) + '.') > 0 : /ninguém pede você agora\.|Nada pede você agora\./.test(fr)), pedemPn.length + ' pedem · ' + fr);
         const umTodos = GV2.pgOrdem().filter(function (x) { return GV2.oQuePrecisaDeMim(x.p).k === '1a1'; }).length / Math.max(1, GV2.pgOrdem().length) >= 0.8;
         checar('Pessoas nota 10: o 1:1 atrasado do time todo vira UM aviso acima da lista, e a coluna deixa de repeti-lo', umTodos ? /class="pg-aviso"><i class="pg-dot is-acao"><\/i><span>1:1 em atraso com o time todo/.test(pn) && !/class="gv2-ellip">(1:1 atrasado|sem 1:1 registrado)/.test(pn) : !/1:1 em atraso com o time todo/.test(pn));
         checar('Pessoas nota 10: oQuePrecisaDeMim(p, true) pula o 1:1 e devolve o que mais a pessoa pede', GV2.pv2Time().every(function (pp) { return GV2.oQuePrecisaDeMim(pp, true).k !== '1a1'; }));
@@ -344,7 +347,7 @@ tabelas.gv2_falta_etapa = [
       const s = GV2.pgS(), o0 = s.ordem;
       s.ordem = 'parado'; const par = GV2.pgOrdem().map(function (x) { return x.sp; });
       s.ordem = 'az'; const az = GV2.pgOrdem().map(function (x) { return x.p.nome; });
-      s.ordem = 'precisa'; const pre = GV2.pgOrdem().map(function (x) { return GV2.pgGrave(x.R); });
+      s.ordem = 'precisa'; const pre = GV2.pgOrdem().map(function (x) { return x.g; });
       s.ordem = o0;
       checar('Pessoas (18/11/26): "Parado" ordena do maior ao menor, "A a Z" pelo nome, e "Quem precisa de mim" pela leitura mais grave primeiro',
         par.every(function (v, i) { return !i || v <= par[i - 1]; }) && az.every(function (v, i) { return !i || v.localeCompare(az[i - 1]) >= 0; }) && pre.every(function (v, i) { return !i || v >= pre[i - 1]; }), par.join() + ' | ' + pre.join());

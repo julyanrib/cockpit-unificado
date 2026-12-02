@@ -31,7 +31,8 @@ const codigo = tpl.slice(ini + '<script id="gv2-js">'.length, fim).replace('GV2.
 checar('o chão é a aba terr: a última atribuição, e a tela antiga (render.tn) não existe mais', codigo.lastIndexOf('GV2.render.terr = ') === codigo.lastIndexOf('GV2.render.terr = GV2.render.tc;') && codigo.indexOf('GV2.render.tn = ') < 0);
 const bloco = codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* tc:js:fim */'));
 checar('o bloco novo só chama as leituras do chão e das referências (nenhuma função que grava)', (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join() === "supa.rpc('territorio_chao',supa.rpc('territorio_referencias',supa.rpc('territorio_referencias_lista',supa.rpc('territorio_chao_lista'" && !/\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(bloco), (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join());
-checar('o bloco novo não lê nenhuma tabela direto', !/supa\.from\(/.test(bloco));
+/* 02/12/26: a única leitura direta é a pergunta "quem já recebeu o aviso desta semana", feita só no clique de enviar */
+checar('o bloco novo só lê uma tabela direto: quem já recebeu o aviso da semana (sugestoes_planos, só owner_id)', (bloco.match(/supa\.from\('([a-z_]+)'\)\.select\('([a-z_, ]+)'\)/g) || []).join() === "supa.from('sugestoes_planos').select('owner_id')" && (bloco.match(/supa\.from\(/g) || []).length === 1);
 
 const R0 = Date;
 global.Date = class extends R0 { constructor(...a) { super(...(a.length ? a : ['2026-11-17T15:00:00Z'])); } static now() { return new R0('2026-11-17T15:00:00Z').getTime(); } };
@@ -97,7 +98,7 @@ const CHAO = { lido_em: '2026-11-17T14:52:00Z', hoje: '2026-11-17', fora: { rj: 
 const abrir = async (cod, opcoes) => {
   const pedidos = [], tabelas = [];
   const resp = (data) => ({ then: (a, b) => Promise.resolve({ data, error: null }).then(a, b) });
-  const consulta = () => { const o = resp([]); ['select', 'eq', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit'].forEach(k => { o[k] = () => o; }); return o; };
+  const consulta = () => { const o = resp([]); ['select', 'eq', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; }); return o; };
   const visProva = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ owner_id: '11', provada: true, client_id: 'c' + (i % 4), visited_at: '2026-11-1' + (i % 5) + 'T1' + (3 + i % 4) + ':20:00Z', dia: '2026-11-1' + (i % 5) }));
   global.supa = {
     rpc: (nome, args) => { pedidos.push(nome); return resp(nome === 'territorio_resumo' ? (opcoes && opcoes.fora ? null : R) : nome === 'visitas_com_prova' ? visProva : nome === 'territorio_chao' ? (opcoes && opcoes.semChao ? null : CHAO) : nome === 'territorio_referencias' ? (opcoes && opcoes.ref ? { lido_em: '2026-11-17T14:52:00Z', bairros: [['vv|vitoria|centro', 30, 40]] } : null) : nome === 'territorio_referencias_lista' ? { itens: [{ nome: 'RB CANGUSSU LTDA', endereco: 'R RIO BRANCO, 208', fonte: 'Casa dos Dados', nota: null, tel: null, dono: '31', m: 40, ref: 'Yalla Café' }, { nome: 'Bar <b>do</b> Teste', endereco: null, fonte: 'Google Places', nota: 4.6, tel: '27999', dono: null, m: 120, ref: 'Padaria Sol' }] } : nome === 'territorio_chao_lista' ? { itens: [{ nome: 'Churrasquinho do Isac', queda: true, motivo: 'sem comanda há 12 dias', ultima: '2026-11-05', plano: 'Inovação' }], total: 1 } : nome === 'territorio_lista' ? { itens: [{ id: 1, nome: 'RESTAURANTE NOVO', bairro: 'Recreio', status: 'atribuido', chegou_ha_d: 12, vence_em_d: 9 }], total: 1 } : null); },
@@ -251,6 +252,19 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
     const n1 = idos.length; h2 = G.render.terr();
     clicar(G, 'tc:semana'); clicar(G, 'tc:semana:ok'); await A.espera();
     checar('depois de avisado vira "Time avisado" e não avisa duas vezes', /Time avisado/.test(h2) && !/data-gv2="tc:semana"/.test(h2) && idos.length === n1);
+    /* revisão de 02/12/26: depois de recarregar (memória limpa), o banco diz quem já recebeu e ninguém é avisado de novo */
+    const from0 = global.supa.from, toasts = []; G.toast = (t) => toasts.push(String(t));
+    Object.keys(G.estado.cobrados).forEach(k => { if (/^tc:sem:/.test(k)) delete G.estado.cobrados[k]; });
+    checar('com a memória limpa o botão volta (é o que acontecia depois do F5)', /data-gv2="tc:semana">Avisar o time</.test(G.render.terr()));
+    global.supa.from = (t) => t === 'sugestoes_planos' ? (() => { const o = { then: (a, b) => Promise.resolve({ data: sem.map(x => ({ owner_id: x.id })), error: null }).then(a, b) }; ['select', 'gte', 'ilike', 'limit'].forEach(k => { o[k] = () => o; }); return o; })() : from0(t);
+    const n2 = idos.length; clicar(G, 'tc:semana'); clicar(G, 'tc:semana:ok'); await A.espera(); await A.espera();
+    checar('antes de enviar a tela pergunta ao banco: quem já recebeu nesta semana não recebe de novo', idos.length === n2 && /Time avisado nesta semana/.test(G.render.terr()) && toasts.some(t => /já tinha sido avisado/.test(t)), idos.length + ' · ' + toasts.join(' | '));
+    Object.keys(G.estado.cobrados).forEach(k => { if (/^tc:sem:/.test(k)) delete G.estado.cobrados[k]; });
+    global.supa.from = (t) => t === 'sugestoes_planos' ? (() => { const o = { then: (a, b) => Promise.resolve({ data: null, error: { message: 'fora' } }).then(a, b) }; ['select', 'gte', 'ilike', 'limit'].forEach(k => { o[k] = () => o; }); return o; })() : from0(t);
+    toasts.length = 0; clicar(G, 'tc:semana'); clicar(G, 'tc:semana:ok'); await A.espera(); await A.espera();
+    checar('se a pergunta ao banco falha, nada é enviado (melhor não avisar que avisar duas vezes)', idos.length === n2 && toasts.some(t => /Nada foi enviado/.test(t)) && /data-gv2="tc:semana">Avisar o time</.test(G.render.terr()), idos.length + ' · ' + toasts.join(' | '));
+    checar('a chave do aviso é a da semana (segunda-feira), não a do dia', sem.every(x => x.chave === 'tc:sem:' + x.id + ':' + G.segundaDe(G.base.agora.iso)));
+    global.supa.from = from0; G.toast = function () {};
     G.cobrarNoApp = async (p, texto, chave) => { cobrado = { id: p.id, texto, chave }; G.estado.cobrados[chave] = true; return true; };
   }
   clicar(G, 'tn:praca:vv'); g = gav();
@@ -288,7 +302,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
   /* 02/12/26 · perto de quem já é cliente: a ordem, a linha, a ficha e o aviso */
   {
     const h0ref = A.h;
-    checar('sem a leitura das referências a tela segue igual: nenhuma linha diz "perto de cliente" e a ordem é a de sempre', !/perto de cliente/.test(h0ref) && A.GV2.tc.M.semRef === true);
+    checar('sem a leitura das referências a tela segue igual: nenhuma linha diz "perto de cliente" e a ordem é a de sempre', !/\d+ perto de cliente/.test(h0ref) && A.GV2.tc.M.semRef === true);
     const RF = await abrir(codigo, { ref: true }), G2 = RF.GV2, T2 = G2.tc.M, bc = T2.por['vv|vitoria|centro'];
     checar('as contas perto de cliente entram no bairro pela mesma chave (40 a até 500 m, 30 a até 200 m)', bc && bc.r500 === 40 && bc.r200 === 30 && T2.semRef === false);
     checar('cada conta a até 500 m soma um ponto e a até 200 m, dois: o Centro de Vitória sobe do 4º para o 2º lugar de Onde atacar', bc.pts === bc.soma * bc.mult + 70 && G2.tcAtacar(T2, 'vv')[1].k === 'vv|vitoria|centro' && A.GV2.tcAtacar(A.GV2.tc.M, 'vv')[3].k === 'vv|vitoria|centro', G2.tcAtacar(T2, 'vv').map(b => b.k + ':' + b.pts).join(' '));
@@ -300,6 +314,14 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tcComando(p[0], 
     checar('a lista traz a conta, a distância e o cliente de referência, com o nome escapado, e não lê de novo', /<b>RB CANGUSSU LTDA<\/b>/.test(fb) && /a 40 m de Yalla Café/.test(fb) && /Bar &lt;b>do&lt;\/b> Teste/.test(fb) && !/Bar <b>do/.test(fb) && /nota 4,6/.test(fb) && /sem dono/.test(fb) && RF.pedidos.filter(p => p === 'territorio_referencias_lista').length === 1, fb.slice(fb.indexOf('tc-refs'), fb.indexOf('tc-refs') + 500));
     const txs = G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [bc] });
     checar('o aviso da semana leva as duas contas mais perto e o cliente para citar', /Centro · Vitória \(.*; comece por RB CANGUSSU LTDA \(a 40 m de Yalla Café\) e Bar <b>do<\/b> Teste \(a 120 m de Padaria Sol\)\)\. Põe um dia em ele no plano\?$/.test(txs), txs);
+    G2.tc.refL['vv|vitoria|centro'].itens = [{ nome: null, m: 10, ref: 'X' }, { nome: 'De Outro', m: 20, ref: 'Y', dono: '99' }, { nome: 'Minha Conta', m: 30, ref: 'Z', dono: '31' }];
+    checar('o aviso pula conta sem nome e conta que está com outra pessoa', /comece por Minha Conta \(a 30 m de Z\)\)/.test(G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [bc] })) && !/null|De Outro/.test(G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [bc] })), G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [bc] }));
+    G2.tc.refL['vv|vitoria|centro'] = { itens: null, lendo: false, erro: 'timeout' };
+    const antesRe = RF.pedidos.filter(p => p === 'territorio_referencias_lista').length; G2.estado.rxGav = { t: 'tn6', k: 'vv|vitoria|centro', a: 'b' };
+    const fbe = G2.tnGavBairro(G2.tn.M, 'vv|vitoria|centro').corpo; clicar(G2, 'tc:refde:vv|vitoria|centro'); await RF.espera();
+    checar('lista que falhou mostra a fonte fora com Tentar de novo, e o clique lê de novo (o erro não fica guardado)', /Fonte fora · territorio_referencias \(timeout\)/.test(fbe) && /data-gv2="tc:refde:vv\|vitoria\|centro"/.test(fbe) && RF.pedidos.filter(p => p === 'territorio_referencias_lista').length === antesRe + 1 && !G2.tc.refL['vv|vitoria|centro'].erro);
+    G2.estado.rxGav = null;
+    checar('sem as referências a tela diz que a ordem está sem elas e oferece tentar de novo', /contas perto de cliente fora do ar \(territorio_referencias\)/.test(h0ref) && /data-gv2="tc:ler"/.test(h0ref));
     checar('bairro sem a lista lida vai no aviso sem as contas (não inventa)', !/comece por/.test(G2.tcSemanaTexto({ id: '31', nome: 'Rodrigo Caetano', bairros: [T2.por['vv|vitoria|jardim camburi']] })));
     G2.estado.rxGav = null;
   }
