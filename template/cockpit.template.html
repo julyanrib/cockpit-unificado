@@ -67431,7 +67431,8 @@ GV2.MH.montar = function (ev, vis, etapas, id, mesAtual) {
     if (!portas && !demos && !cli && !ups.length) continue;
     const E = etapas && etapas[m] && etapas[m][eu] ? etapas[m][eu] : null;
     linhas.push({
-      mes: m, portas: portas, decisor: E ? Number(E[0]) || 0 : null, demos: demos, negociacao: E ? Number(E[1]) || 0 : null, clientes: cli,
+      /* mês com demo ou venda e NENHUMA porta é mês de antes da medição de portas: não medido, não zero */
+      mes: m, portas: !portas && (demos || cli) ? null : portas, decisor: E ? Number(E[0]) || 0 : null, demos: demos, negociacao: E ? Number(E[1]) || 0 : null, clientes: cli,
       mrr: vendas.reduce(function (a, v) { return a + v.valor; }, 0) + ups.reduce(function (a, v) { return a + v.valor; }, 0), upsells: ups.length,
       variavel: typeof comissaoTotalDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? comissaoTotalDe(cli) : null,
       porCliente: typeof comissaoFaixaDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? Number(comissaoFaixaDe(cli).porCliente) || 0 : null,
@@ -67481,13 +67482,13 @@ GV2.MH.html = function (id, modo) {
   const nd = function (v) { return v == null ? '<span class="mh-nd" title="não medido neste mês">—</span>' : String(v); };
   if (modo === 'dinheiro') {
     return '<div class="mh-lista">' + S.d.map(function (x) {
-      return '<div class="mh-ln"><span><b>' + e(GV2.cvMesNomeM(x.mes)) + '</b><small>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente && x.clientes ? ' a ' + rs(x.porCliente) : '') + ' · ' + GV2.pl(x.demos, 'demo', 'demos') + ' · ' + GV2.pl(x.portas, 'porta', 'portas')) + '</small></span>'
+      return '<div class="mh-ln"><span><b>' + e(GV2.cvMesNomeM(x.mes)) + '</b><small>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente && x.clientes ? ' a ' + rs(x.porCliente) : '') + ' · ' + GV2.pl(x.demos, 'demo', 'demos') + (x.portas == null ? '' : ' · ' + GV2.pl(x.portas, 'porta', 'portas'))) + '</small></span>'
         + '<b class="num">' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></div>';
     }).join('') + '</div>' + nota;
   }
   return '<div class="mh-rolo"><table class="mh-tab"><thead><tr><th>Mês</th><th>Portas</th><th>Decisor</th><th>Demos</th><th>Negociação</th><th>Clientes</th><th>MRR</th><th>Variável</th></tr></thead><tbody>'
     + S.d.map(function (x) {
-      return '<tr><th scope="row">' + e(GV2.cvMesNomeM(x.mes)) + '</th><td class="num">' + x.portas + '</td><td class="num">' + nd(x.decisor) + '</td><td class="num">' + x.demos + '</td><td class="num">' + nd(x.negociacao)
+      return '<tr><th scope="row">' + e(GV2.cvMesNomeM(x.mes)) + '</th><td class="num">' + nd(x.portas) + '</td><td class="num">' + nd(x.decisor) + '</td><td class="num">' + x.demos + '</td><td class="num">' + nd(x.negociacao)
         + '</td><td class="num"><b>' + x.clientes + '</b>' + (x.upsells ? '<small> +' + x.upsells + ' upsell</small>' : '') + '</td><td class="num">' + e(x.mrr ? rs(x.mrr) : '—') + '</td><td class="num"><b>' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>' + nota;
 };

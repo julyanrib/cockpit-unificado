@@ -53,7 +53,7 @@ ok(nov.upsells === 1 && nov.mrr === 10 * 300 + 200 + 150, 'o upsell soma no MRR 
 ok(nov.portas === 30 && nov.demos === 4, 'portas e demos são só as do dono');
 ok(nov.decisor === 12 && nov.negociacao === 6, 'decisor e negociação vêm de etapas_por_mes, na linha do dono');
 ok(nov.variavel === 11 * 500 && nov.porCliente === 500, 'variável de novembro: 11 clientes na faixa de R$ 500 = R$ 5.500');
-ok(out.clientes === 1 && out.variavel === 250 && out.decisor === null && out.negociacao === null, 'outubro: 1 cliente a R$ 250, e etapa sem medição fica null');
+ok(out.clientes === 1 && out.variavel === 250 && out.decisor === null && out.negociacao === null && out.portas === null, 'outubro: 1 cliente a R$ 250; etapa sem medição e mês sem nenhuma porta ficam como não medido');
 ok(GV2.MH.montar(ev, vis, etapas, '3', '2026-12').length === 0, 'dono sem evento: nenhuma linha');
 
 GV2.MH.st['1'] = { d: L, erro: null };
