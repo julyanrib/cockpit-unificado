@@ -6444,6 +6444,15 @@ button.gv2-ex-l{cursor:pointer;} button.gv2-ex-l:hover{background:var(--gv2-hov)
 .gv2-acc-orfa{grid-column:1 / -1;display:flex;flex-direction:column;}
 .gv2-acc-orfa-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:10px 18px;border-top:1px solid var(--gv2-line);}
 .gv2-acc-orfa-lin small{white-space:normal;}
+.gv2-prova-zero{color:var(--gv2-dim);opacity:.55;}
+.gv2-prova-pe{padding:12px 16px 14px;line-height:1.55;max-height:38%;overflow:auto;}
+.gv2-prova-pe p{margin:8px 0 0;}
+.gv2-prova-conf{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--gv2-sub);}
+.gv2-prova-conf ul{margin:4px 0 0;padding-left:18px;}
+.gv2-acc-orfa-lin.is-vazia{padding-top:7px;padding-bottom:7px;}
+.gv2-acc-orfa-lin.is-vazia .gv2-acc-quem b{font-weight:500;color:var(--gv2-mute);}
+.gv2-acc-orfa-nota{margin:0;padding:0 18px 10px;font:500 12px/1.45 var(--gv2-font);color:var(--gv2-dim);}
+.gv2-acc-selos{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px;}
 .gv2-acc-orfa-lin .gv2-acc-msg{grid-column:1 / -1;}
 .gv2-acc-orfa-acao{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
 @media (max-width:900px){.gv2-acc-orfa-lin{grid-template-columns:minmax(0,1fr);}.gv2-acc-orfa-acao{justify-content:flex-start;}}
@@ -33806,16 +33815,20 @@ GV2.render.acessos = function () {
     const dest = A.contas.filter(function (c) { return !c.desativado && c.role === 'user' && c.hubspot && (!GV2.base || doTimeRua[String(c.hubspot)]); })
       .map(function (c) { return Object.assign({}, c, { nome: doTimeRua[String(c.hubspot)] || c.nome }); })
       .sort(function (x, y) { return x.nome.localeCompare(y.nome); });
+    const comCarteira = function (o) { return o.lp + o.pinos > 0 ? 0 : 1; };
+    const orfaosNaOrdem = A.orfaos.slice().sort(function (x, y) { return comCarteira(x) - comCarteira(y) || String(x.nome).localeCompare(String(y.nome)); });
     const tot = A.orfaos.reduce(function (s, o) { return s + Math.max(o.lp, o.pinos); }, 0), totNeg = A.orfaos.reduce(function (s, o) { return s + o.neg; }, 0);
     orfa = '<section class="card gv2-acc-orfa"><div class="card-cab"><span class="card-titulo">Carteira de quem saiu</span><span class="card-sub">'
       + GV2.e(tot + ' para repartir aqui' + (totNeg ? ' · ' + totNeg + ' negócios para trocar de dono no HubSpot' : '')) + '</span></div>'
-      + A.orfaos.map(function (o) {
+      + (totNeg ? '<p class="gv2-acc-orfa-nota">' + GV2.e('Negócio no HubSpot troca de dono lá; o Cockpit acompanha na próxima leitura. Aqui se reparte o que é do app: recém-abertos, contas-alvo e pinos sem negócio.') + '</p>' : '')
+      + orfaosNaOrdem.map(function (o) {
         const prim = o.nome.split(' ')[0], m = A.orfaMsg && A.orfaMsg.owner === o.owner ? A.orfaMsg : null, armado = A.orfaConf === o.owner;
         const partes = [];
         if (o.lp) partes.push(GV2.pl(o.lp, 'recém-aberto ou conta-alvo', 'recém-abertos e contas-alvo'));
         if (o.pinos) partes.push(GV2.pl(o.pinos, 'pino sem negócio', 'pinos sem negócio'));
-        return '<div class="gv2-acc-orfa-lin"><div class="gv2-acc-quem"><b>' + GV2.e(o.nome) + '</b><span>' + GV2.e(partes.join(' · ') || 'nada para repartir aqui') + '</span>'
-          + (o.neg ? '<small class="t-mute">' + GV2.e(GV2.pl(o.neg, 'negócio', 'negócios') + ' ainda no nome de ' + prim + ' no HubSpot: o dono se troca lá, e o cockpit acompanha na próxima leitura.') + '</small>' : '') + '</div>'
+        return '<div class="gv2-acc-orfa-lin' + (o.lp + o.pinos ? '' : ' is-vazia') + '"><div class="gv2-acc-quem"><b>' + GV2.e(o.nome) + '</b><p class="gv2-acc-selos">'
+          + (partes.length ? partes.map(function (t) { return '<i class="gv2-v5-tg is-av">' + GV2.e(t) + '</i>'; }).join('') : '<i class="gv2-v5-tg">nada para repartir aqui</i>')
+          + (o.neg ? '<i class="gv2-v5-tg" title="' + GV2.e('ainda no nome de ' + prim + ' no HubSpot') + '">' + GV2.e(GV2.pl(o.neg, 'negócio no HubSpot', 'negócios no HubSpot')) + '</i>' : '') + '</p></div>'
           + (o.lp + o.pinos ? '<div class="gv2-acc-orfa-acao"><select class="gv2-v6-in" data-gv2-acc="orfa:' + GV2.e(o.owner) + '"><option value="">Quem fica com a carteira?</option>'
             + dest.map(function (d) { return '<option value="' + GV2.e(d.hubspot) + '"' + (A.orfaPara[o.owner] === d.hubspot ? ' selected' : '') + '>' + GV2.e(d.nome) + '</option>'; }).join('') + '</select>'
             + GV2.html.btn({ texto: A.enviando && armado ? 'Passando…' : armado ? 'Confirmar: passar para ' + (((A.contas || []).find(function (c) { return c.hubspot === A.orfaPara[o.owner]; }) || {}).nome || '').split(' ')[0] : 'Passar', acao: 'acc:orfa:' + o.owner, tipo: armado ? 'prim' : '', off: A.enviando }) + '</div>' : '<span></span>')
@@ -33875,7 +33888,7 @@ GV2.render.prova = function () {
   const b = GV2.base, K = GV2.kpisHoje(b);
   const cab = ['Executivo', 'Plano hoje', 'Paradas hoje', 'Visitas hoje', 'Meta dia', 'Quentes', 'Quentes sem passo', 'Sem próx. passo', 'Travados', 'Fech. / meta mês'];
   const lin = function (nome, c, forte) {
-    return { celulas: ['<span class="' + (forte ? 'cel-forte' : '') + '">' + GV2.e(nome) + '</span>'].concat(c.map(function (x) { return '<span class="num' + (forte ? ' cel-forte' : '') + '">' + GV2.e(x) + '</span>'; })) };
+    return { celulas: ['<span class="' + (forte ? 'cel-forte' : '') + '">' + GV2.e(nome) + '</span>'].concat(c.map(function (x) { return x === 'rampagem' ? '<i class="gv2-v5-tg">rampagem</i>' : '<span class="num' + (forte ? ' cel-forte' : '') + (!forte && (x === '0' || x === '—') ? ' gv2-prova-zero' : '') + '">' + GV2.e(x) + '</span>'; })) };
   };
 
   const linhas = b.pessoas.map(function (p) {
@@ -33889,13 +33902,13 @@ GV2.render.prova = function () {
   }
   const erros = GV2.testes.ultimo || [];
   const conf = GV2.conferencia();
-  const confHTML = !conf ? '' : '<br><b class="' + (conf.itens.length ? 't-erro' : 't-ok') + '">Conferência automática: ' + GV2.e(conf.itens.length ? GV2.pl(conf.itens.length, 'divergência', 'divergências') + ' às ' + conf.hh : 'números conferidos com o HubSpot e o banco às ' + conf.hh) + '</b>'
-    + conf.itens.map(function (i) { return '<br>• ' + GV2.e(i.texto); }).join('');
+  const confHTML = !conf ? '' : '<div class="gv2-prova-conf"><b class="' + (conf.itens.length ? 't-erro' : 't-ok') + '">Conferência automática: ' + GV2.e(conf.itens.length ? GV2.pl(conf.itens.length, 'divergência', 'divergências') + ' às ' + conf.hh : 'números conferidos com o HubSpot e o banco às ' + conf.hh) + '</b>'
+    + (conf.itens.length ? '<ul>' + conf.itens.map(function (i) { return '<li>' + GV2.e(i.texto) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   return GV2.cabHTML('Prova dos números', 'a base que alimenta todas as abas', '')
     + '<div class="gv2-corpo is-fixo"><section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;"><div class="card-cab"><span class="card-titulo">Cada número do topo é a soma destas linhas</span><span class="card-sub">a mesma base da Hoje, do Funil e das Pessoas · nada digitado à mão</span></div>'
     + GV2.html.tabela({ colunas: 'minmax(150px,1.4fr) repeat(9,minmax(0,1fr))', cabecalho: cab, linhas: linhas })
-    + '<div class="gv2-sem-pe" style="display:block;">' + (erros.length ? '<b class="t-erro">Não bate: ' + GV2.e(erros.join(' · ')) + '</b><br>' : '<b class="t-ok">Os totais batem com os KPIs da Hoje e com os filtros do Funil.</b><br>')
-    + GV2.e(b.regras) + confHTML + '</div></section></div>';
+    + '<div class="gv2-sem-pe gv2-prova-pe" style="display:block;">' + (erros.length ? '<b class="t-erro">Não bate: ' + GV2.e(erros.join(' · ')) + '</b>' : '<b class="t-ok">Os totais batem com os KPIs da Hoje e com os filtros do Funil.</b>')
+    + confHTML + '<p>' + GV2.e(b.regras) + '</p></div></section></div>';
 };
 
 GV2.ETAPAS = ['Prospecção', 'Visita', 'Conversa com decisor', 'Demo/Proposta', 'Negociação', 'Ag. Pagamento'];
