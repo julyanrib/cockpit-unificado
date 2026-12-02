@@ -54673,7 +54673,16 @@ GV2.tsPortas = function (b, id) {
   const L = (GV2.tc.refL || {})[b.k];
   if (!L || (L.lendo && !L.itens)) return { lendo: true };
   if (L.erro) return { fora: true };
-  return { itens: (L.itens || []).filter(function (i) { return i && i.nome && i.ref && (!i.dono || String(i.dono) === String(id)); }) };
+  const todas = (L.itens || []).filter(function (i) { return i && i.nome && i.ref; });
+  const minhas = todas.filter(function (i) { return !i.dono || String(i.dono) === String(id); });
+
+  const nomes = {};
+  todas.forEach(function (i) { if (!i.dono || String(i.dono) === String(id)) return; const p = GV2.base && GV2.base.porId ? GV2.base.porId[String(i.dono)] : null; nomes[p ? GV2.t4Nome(p.nome) : 'outra pessoa'] = true; });
+  return { itens: minhas, outros: todas.length - minhas.length, deQuem: Object.keys(nomes) };
+};
+GV2.tsSemPorta = function (P) {
+  if (P.outros) return (P.outros === 1 ? 'A porta daqui está com ' : 'As ' + P.outros + ' portas daqui estão com ') + GV2.lista(P.deQuem) + '.';
+  return 'Nenhuma porta ao lado de cliente nosso aqui.';
 };
 GV2.tsPortasLer = function (ks) {
   const R = GV2.tc.refL = GV2.tc.refL || {};
@@ -54899,7 +54908,7 @@ GV2.render.tsCartoes = function (M, T, ps, A) {
         let portas;
         if (P.fora) portas = '<p class="ts-cx">Portas: fonte fora.</p>';
         else if (P.lendo) portas = '<p class="ts-cx is-lendo">Lendo as portas…</p>';
-        else if (!P.itens.length) portas = '<p class="ts-cx">Nenhuma porta ao lado de cliente nosso aqui.</p>';
+        else if (!P.itens.length) portas = '<p class="ts-cx">' + e(GV2.tsSemPorta(P)) + '</p>';
         else portas = P.itens.slice(0, GV2.TS.PORTAS).map(function (x, i) { return '<div class="ts-po"><i class="ts-num">' + (i + 1) + '</i><span><b>' + e(x.nome) + '</b><small>' + e(GV2.tsRef(x)) + '</small></span></div>'; }).join('');
         return '<div class="ts-b' + (s.tsFoco === b.k ? ' is-on' : '') + '" data-tc-b="' + e(b.k) + '"><button type="button" class="ts-b-f" data-gv2="ts:foco:' + e(b.k) + '" aria-label="' + e((ponto ? 'ver no mapa as portas de ' : 'abrir a ficha de ') + b.nome) + '"></button>'
           + '<div class="ts-b-t"><b>' + e(b.nome) + '</b>' + GV2.tsPedirHTML(M, b, p, av) + '</div><p class="ts-b-m">' + e(GV2.tsMotivo(b, T)) + '</p>'
@@ -54940,7 +54949,7 @@ GV2.tsMapaDados = function (M, T, ps) {
       vistos[ch] = true;
       out.pts.push({ k: 'cli:' + i, cmd: 'tn:b:' + fb.k, lat: Number(x.rla), lng: Number(x.rlo), z: 12, h: '<i class="ts-cli"></i>', rot: '', prio: 0, tip: x.ref + ' · cliente nosso' });
     });
-    out.lendo = !!P.lendo; out.fora = !!P.fora; out.nPortas = (P.itens || []).length;
+    out.lendo = !!P.lendo; out.fora = !!P.fora; out.nPortas = (P.itens || []).length; out.semPorta = P.itens ? GV2.tsSemPorta(P) : '';
     if (!out.pts.length) { out.semPino = !P.lendo && !P.fora && (P.itens || []).length > 0; out.pts.push({ k: fb.k, cmd: 'tn:b:' + fb.k, lat: Number(fb.lat), lng: Number(fb.lng), z: 12, h: '<i class="ts-cli"></i>', rot: fb.nome, prio: 1, tip: fb.nome }); }
     out.v = 'foco|' + fb.k + '|' + out.pts.length;
   } else if (todas) {
@@ -54973,7 +54982,7 @@ GV2.render.tsMapa = function (M, T, ps) {
   let tit, sub, bts = '';
   if (fb) {
     tit = fb.nome + (fb.dono ? ' · ' + GV2.t4Nome(fb.dono) : '');
-    sub = Mp.fora ? 'Portas: fonte fora.' : Mp.lendo ? 'Lendo as portas…' : !Mp.nPortas ? 'Nenhuma porta ao lado de cliente nosso aqui.' : Mp.semPino ? 'As portas deste bairro ainda não têm ponto no mapa. A lista está em "Todas as portas".' : 'O número é a porta. O ponto cheio é o cliente nosso ao lado.';
+    sub = Mp.fora ? 'Portas: fonte fora.' : Mp.lendo ? 'Lendo as portas…' : !Mp.nPortas ? Mp.semPorta : Mp.semPino ? 'As portas deste bairro ainda não têm ponto no mapa. A lista está em "Todas as portas".' : 'O número é a porta. O ponto cheio é o cliente nosso ao lado.';
     bts = '<div class="tc-ov ts-m-bts"><button type="button" class="tn-bt is-36" data-gv2="ts:foco:">Voltar à praça</button><button type="button" class="tn-bt is-36 ts-cheio" data-gv2="tn:b:' + e(fb.k) + '">Todas as portas</button></div>';
   } else if (s.pr === 'todas') { tit = 'As três praças'; sub = 'Clique numa praça para ver a semana de cada um.'; }
   else { tit = 'Para onde cada um vai nesta semana'; sub = Mp.pts.length ? 'Clique num bairro para ver as portas ao lado de cliente nosso.' : 'Nenhum bairro da semana tem ponto no mapa.'; }
