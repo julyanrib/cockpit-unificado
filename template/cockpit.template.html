@@ -12047,6 +12047,25 @@ button.mc-taxa:hover{background:var(--gv2-hov);}
 .mc-faixa.is-erro{background:var(--gv2-erro-soft);color:var(--gv2-erro);}
 .mc-vazio{margin:0;font:500 13px/1.5 var(--gv2-font);color:var(--gv2-mute);}
 .mc-cartoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+/* os meses de trás (GV2.MH): a tabela na Minha conversão e na página da pessoa, a lista no Hoje */
+.mc-meses{margin-top:14px;border:1px solid var(--gv2-line);border-radius:14px;background:var(--gv2-card);padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+.mh-card{margin-top:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+.mh-tit{font:700 14px/1.3 var(--gv2-font);color:var(--gv2-ink);}
+.mh-rolo{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.mh-tab{width:100%;border-collapse:collapse;font:500 13px/1.3 var(--gv2-font);color:var(--gv2-ink);min-width:560px;}
+.mh-tab th,.mh-tab td{padding:9px 8px;border-top:1px solid var(--gv2-line);text-align:right;white-space:nowrap;}
+.mh-tab thead th{border-top:0;font:600 11px/1.2 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-ink-3,var(--gv2-ink));opacity:.7;}
+.mh-tab th:first-child{text-align:left;font-weight:600;}
+.mh-tab td small{font-weight:500;opacity:.7;}
+.mh-nd{opacity:.5;}
+.mh-nota,.mh-vazio{margin:0;font:500 12px/1.45 var(--gv2-font);color:var(--gv2-ink);opacity:.7;}
+.mh-lista{display:flex;flex-direction:column;}
+.mh-ln{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--gv2-line);}
+.mh-ln span{display:flex;flex-direction:column;min-width:0;}
+.mh-ln span b{font:600 13px/1.3 var(--gv2-font);color:var(--gv2-ink);}
+.mh-ln span small{font:500 12px/1.35 var(--gv2-font);color:var(--gv2-ink);opacity:.7;}
+.mh-ln > b{font:700 14px/1 var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;}
+.h5-meses-bt{display:block;width:100%;min-height:40px;margin-top:8px;padding:8px 0;border:0;border-top:1px solid var(--gv2-line);background:transparent;text-align:left;font:600 12px/1.4 var(--gv2-font);color:var(--gv2-ink);cursor:pointer;}
 .mc-cartao{min-height:60px;border:1px solid var(--gv2-line);border-radius:14px;background:var(--gv2-card);padding:12px 16px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;color:var(--gv2-ink);cursor:pointer;}
 .mc-cartao:hover{background:var(--gv2-hov);border-color:var(--gv2-line-btn);}
 .mc-cartao b{font:700 13px/1.3 var(--gv2-font);}
@@ -66738,7 +66757,9 @@ GV2.render.cvPorPessoaDoMes = function (mes, pessoas) {
   return '<section class="card cv-pp"><div class="cv-pp-cab"><b>Por pessoa · ' + e(GV2.cvMesNome(mes)) + '</b><small>Resultado</small><small>Porta › decisor › demo › negociação › cliente</small></div>'
     + ls.map(function (x) {
       const tag = '<span class="cv-tag' + (x.cli ? ' is-ok' : '') + '" title="' + e((Number(x.f.portas) || 0) + ' portas · ' + (x.f.decisor == null ? 'decisor não medido' : x.f.decisor + ' decisor') + ' · ' + (Number(x.f.demo) || 0) + ' demos · ' + (x.f.proposta == null ? 'negociação não medida' : x.f.proposta + ' negociação')) + '">'
-        + e(GV2.pl(x.cli, 'cliente', 'clientes') + (x.mrr ? ' · ' + GV2.rsCheio(x.mrr) : '')) + '</span>';
+        + e(GV2.pl(x.cli, 'cliente', 'clientes') + (x.mrr ? ' · ' + GV2.rsCheio(x.mrr) : '')) + '</span>'
+        /* o variável daquele mês (02/12/26): a tabela de comissão de hoje sobre os clientes do mês */
+        + (typeof comissaoTotalDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? '<span class="cv-tag" title="variável do mês, pela tabela de comissão de hoje">' + e('variável ' + GV2.rsCheio(comissaoTotalDe(x.cli))) + '</span>' : '');
       return '<div class="cv-pl"><button type="button" class="cv-pl-nome" data-gv2="pessoa:' + x.p.id + '"><i>' + e(x.p.iniciais) + '</i><span><b class="gv2-ellip">' + e(x.p.nome) + '</b><small class="gv2-ellip">' + e(GV2.cvPapel(x.p)) + '</small></span></button>'
         + '<div class="cv-pl-leit">' + tag + '</div>' + GV2.cvBarrasHTML(x.p, maior, x.f) + '</div>';
     }).join('') + '</section>';
@@ -67388,6 +67409,89 @@ GV2.cvPbConteudo = function (o) {
    a comparação "porta › cliente" diz "plenos" e a "porta › decisor" do time é não medido aqui.
    Por turma: os eventos de pontos dele (a RLS só devolve os próprios), lidos quando ele pede.
    Comissão, carreira e bônus abrem os mesmos blocos de antes (GV2.DV2), numa gaveta. */
+/* OS MESES DE TRÁS, DE UMA PESSOA (02/12/26, Julyan: "o executivo tem que ver os outros meses dele, tanto na aba
+   conversão quanto na Hoje, ver quanto ganhou... ver retroativo, gestor e executivo"). O executivo só enxergava o
+   mês correndo: virou o mês, sumiu o que ele fez. Aqui, para um dono, os meses fechados: portas, decisor, demos,
+   negociação, clientes, MRR e o variável daquele mês.
+   A FONTE é a do ranking (eventos de pontos, pela data de cada venda), a mesma dos meses fechados do gestor; o
+   variável sai da tabela de comissão de hoje aplicada aos clientes do mês. O fechamento oficial pode mover uma
+   venda de competência: por isso a tela diz "pela data de cada venda". Decisor e negociação só existem desde
+   outubro de 2026 (etapas_por_mes); antes disso ficam como "não medido". O executivo lê só as linhas dele (RLS). */
+GV2.MH = { st: {}, MESES: 6, CACHE_MS: 600000 };
+GV2.MH.montar = function (ev, vis, etapas, id, mesAtual) {
+  const eu = String(id);
+  const D = GV2.cvMontar(ev || [], vis || [], function (o) { return o === eu; });
+  const linhas = [];
+  for (let k = 1; k <= GV2.MH.MESES; k++) {
+    const m = GV2.cvMesAnterior(mesAtual, k), X = D.meses[m];
+    if (!X) continue;
+    const vendas = (X.vendas || []).filter(function (v) { return v.dono === eu; });
+    const ups = (X.upsells || []).filter(function (v) { return v.dono === eu; });
+    const portas = Number(X.vis[eu]) || 0, demos = Number(X.dem[eu]) || 0, cli = vendas.length;
+    if (!portas && !demos && !cli && !ups.length) continue;
+    const E = etapas && etapas[m] && etapas[m][eu] ? etapas[m][eu] : null;
+    linhas.push({
+      mes: m, portas: portas, decisor: E ? Number(E[0]) || 0 : null, demos: demos, negociacao: E ? Number(E[1]) || 0 : null, clientes: cli,
+      mrr: vendas.reduce(function (a, v) { return a + v.valor; }, 0) + ups.reduce(function (a, v) { return a + v.valor; }, 0), upsells: ups.length,
+      variavel: typeof comissaoTotalDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? comissaoTotalDe(cli) : null,
+      porCliente: typeof comissaoFaixaDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? Number(comissaoFaixaDe(cli).porCliente) || 0 : null,
+    });
+  }
+  return linhas;
+};
+GV2.MH.ler = function (id, aoChegar) {
+  const eu = String(id || '');
+  if (!eu) return null;
+  const S = GV2.MH.st[eu] || (GV2.MH.st[eu] = { d: null, lendo: null, erro: null, em: 0 });
+  if (S.lendo) return S.lendo;
+  if (S.d && Date.now() - S.em < GV2.MH.CACHE_MS) return null;
+  if (typeof supa === 'undefined' || !supa) { S.erro = 'sem conexão com o banco'; return null; }
+  const mesAtual = GV2.agoraBR().iso.slice(0, 7);
+  const ini = new Date(GV2.cvMesAnterior(mesAtual, GV2.MH.MESES) + '-01T03:00:00Z').toISOString();
+  const pagina = function (tipos, de) {
+    return supa.from('pontos_eventos').select('owner_id,tipo,ref_em,negocio_id,negocio_nome,valor').eq('owner_id', eu).in('tipo', tipos).gte('ref_em', ini)
+      .order('ref_em', { ascending: true }).order('id', { ascending: true }).range(de, de + 999);
+  };
+  const tudo = async function (tipos) {
+    let out = [];
+    for (let de = 0; de < 5000; de += 1000) {
+      const r = await pagina(tipos, de);
+      if (!r || r.error) throw new Error((r && r.error && r.error.message) || 'erro');
+      out = out.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) break;
+    }
+    return out;
+  };
+  S.lendo = Promise.all([
+    tudo(['demo_realizada', 'contrato', 'estorno']), tudo(['visita_provada']),
+    /* decisor e negociação: se a função não responder, as duas colunas saem como "não medido" */
+    Promise.resolve().then(function () { return supa.rpc('etapas_por_mes', { p_meses: GV2.MH.MESES + 1 }); }).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }),
+  ]).then(function (r) {
+    S.lendo = null; S.erro = null; S.em = Date.now();
+    S.d = GV2.MH.montar(r[0], r[1], r[2], eu, mesAtual);
+  }, function (x) { S.lendo = null; S.erro = (x && x.message) || 'erro'; }).then(function () { if (typeof aoChegar === 'function') { try { aoChegar(); } catch (er) { console.error('[meses]', er); } } });
+  return S.lendo;
+};
+GV2.MH.html = function (id, modo) {
+  const e = GV2.e, S = GV2.MH.st[String(id || '')], rs = GV2.rsCheio;
+  const nota = '<p class="mh-nota">' + e('Pela data de cada venda. O variável usa a tabela de comissão de hoje; o fechamento oficial pode mover uma venda de mês.') + '</p>';
+  if (!S || (!S.d && !S.erro)) return '<p class="mh-vazio">' + e('Lendo os meses anteriores…') + '</p>';
+  if (!S.d) return '<p class="mh-vazio">' + e('Não li os meses anteriores agora (' + S.erro + ').') + '</p>';
+  if (!S.d.length) return '<p class="mh-vazio">' + e('Ainda não há mês fechado com registro.') + '</p>';
+  const nd = function (v) { return v == null ? '<span class="mh-nd" title="não medido neste mês">—</span>' : String(v); };
+  if (modo === 'dinheiro') {
+    return '<div class="mh-lista">' + S.d.map(function (x) {
+      return '<div class="mh-ln"><span><b>' + e(GV2.cvMesNomeM(x.mes)) + '</b><small>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente && x.clientes ? ' a ' + rs(x.porCliente) : '') + ' · ' + GV2.pl(x.demos, 'demo', 'demos') + ' · ' + GV2.pl(x.portas, 'porta', 'portas')) + '</small></span>'
+        + '<b class="num">' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></div>';
+    }).join('') + '</div>' + nota;
+  }
+  return '<div class="mh-rolo"><table class="mh-tab"><thead><tr><th>Mês</th><th>Portas</th><th>Decisor</th><th>Demos</th><th>Negociação</th><th>Clientes</th><th>MRR</th><th>Variável</th></tr></thead><tbody>'
+    + S.d.map(function (x) {
+      return '<tr><th scope="row">' + e(GV2.cvMesNomeM(x.mes)) + '</th><td class="num">' + x.portas + '</td><td class="num">' + nd(x.decisor) + '</td><td class="num">' + x.demos + '</td><td class="num">' + nd(x.negociacao)
+        + '</td><td class="num"><b>' + x.clientes + '</b>' + (x.upsells ? '<small> +' + x.upsells + ' upsell</small>' : '') + '</td><td class="num">' + e(x.mrr ? rs(x.mrr) : '—') + '</td><td class="num"><b>' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></td></tr>';
+    }).join('') + '</tbody></table></div>' + nota;
+};
+
 GV2.MC = (function () {
   const MC = { el: null, estado: { conta: 'mes', turma: null, turmaErro: null, turmaLendo: null }, PLAYBOOK: 40 };
   const e = function (v) { return GV2.e(v); };
@@ -67501,7 +67605,8 @@ GV2.MC = (function () {
     const perde = '<div class="mc-perde"><small class="mc-rot">Onde você perde</small><div class="mc-corrente">' + corrente + '</div>' + (faixa ? '<div class="mc-faixa is-' + faixaK + '">' + e(faixa.trim()) + '</div>' : '') + '</div>';
     const cartao = function (k, t, s2) { return '<button type="button" class="mc-cartao" data-mc="gaveta:' + k + '"><b>' + t + '</b><span>' + e(s2) + '</span></button>'; };
     return '<div class="gv2-tokens mc">' + cab + '<section class="mc-principal"><div class="mc-painel">' + painel + '</div>' + perde + '</section>'
-      + '<div class="mc-cartoes">' + cartao('comissao', 'Comissão', 'quanto vale a sua próxima venda') + cartao('carreira', 'Carreira', 'os critérios para líder de praça') + cartao('bonus', 'Bônus da semana', 'a disputa, a missão e os seus pontos') + '</div></div>';
+      + '<div class="mc-cartoes">' + cartao('comissao', 'Comissão', 'quanto vale a sua próxima venda') + cartao('carreira', 'Carreira', 'os critérios para líder de praça') + cartao('bonus', 'Bônus da semana', 'a disputa, a missão e os seus pontos') + '</div>'
+      + '<section class="mc-meses"><small class="mc-rot">Meses anteriores</small>' + GV2.MH.html(MC.meuId(), 'funil') + '</section></div>';
   };
   /* ── a turma dele ── */
   MC.turmaDoMes = function (mes) {
@@ -67532,6 +67637,7 @@ GV2.MC = (function () {
     const F = MC.fontes(), M = MC.modelo(F, MC.hoje());
     MC.M = M;
     if (MC.estado.conta === 'turma') MC.lerTurma();
+    GV2.MH.ler(MC.meuId(), function () { if (MC.naTela() && !MC.gavetaAberta()) MC.pintar(); });
     MC.el.innerHTML = MC.html(M, MC.leitura(M), F.nome);
     if (GV2.DV2.pintarMenu) GV2.DV2.pintarMenu();
   };
@@ -68617,7 +68723,10 @@ GV2.render.pgPagina = function (p) {
     + '<nav class="pg-abas" role="tablist">' + abas.map(function (a) { return '<button type="button" role="tab" aria-selected="' + (s.aba === a[0]) + '" class="' + (s.aba === a[0] ? 'is-on' : '') + '" data-gv2="pg:aba:' + a[0] + '">' + GV2.e(a[1]) + '</button>'; }).join('') + '</nav></div>';
   const S = function (fn, nome) { return GV2.pv2Seguro(fn, p, nome); };
   let corpo;
-  if (s.aba === 'conv') corpo = GV2.render.pgConv(p);
+  if (s.aba === 'conv') {
+    GV2.MH.ler(p.id, function () { if (GV2.estado && GV2.pintar) GV2.pintar(); });
+    corpo = GV2.render.pgConv(p) + '<section class="card mh-card"><b class="mh-tit">Meses anteriores</b>' + GV2.MH.html(p.id, 'funil') + '</section>';
+  }
   else if (s.aba === 'parado') corpo = GV2.render.pgParado(p);
   else if (s.aba === 'campo') corpo = GV2.render.pgCampo(p);
   else if (s.aba === 'hoje') corpo = '<div class="pg-g2 is-hoje"><div class="pv2-col">' + S(GV2.pv2Agora, 'Agora') + '</div><div class="pv2-col">' + S(GV2.pv2Ritmo, 'Ritmo') + (GV2.render.v6Rua7 ? S(function (q) { return GV2.render.v6Rua7(q); }, 'A Rua em 7 dias') : '') + '</div></div>';
@@ -69710,7 +69819,7 @@ H5.semana = function (P) {
 /* ── o modelo da tela: junta o que já está carregado ── */
 H5.modelo = function () {
   const rep = HJ4.st.rep, a = GV2.agoraBR(), hoje = a.iso, me = String(rep.ownerId);
-  const V = { hoje: hoje, min: a.min, nome: rep.name ? String(rep.name).replace(/\s*\/\s*DESATIVADO.*$/i, '') : '' };
+  const V = { hoje: hoje, min: a.min, me: me, nome: rep.name ? String(rep.name).replace(/\s*\/\s*DESATIVADO.*$/i, '') : '' };
   /* a hora da base do HubSpot (a carga do Cockpit): hoje, só a hora; de outro dia, o dia junto */
   const hub = typeof DATA !== 'undefined' && DATA && DATA.hubspotUpdatedAtISO ? String(DATA.hubspotUpdatedAtISO) : '';
   const hubH = hub ? GV2.horaDe(hub).replace(':', 'h') : '';
@@ -69824,7 +69933,15 @@ H5.dinheiroHTML = function (V) {
   else if (V.placar === 'fora') bonus = H5.fora('placar_da_semana', 'placar');
   return H5.cab('Meu dinheiro', 'só o variável', H5.bt('Comissão', 'comissao'))
     + '<button type="button" class="h5-rs" data-h5="comissao"><b class="num">' + e(H5.rs(x.total)) + '</b><span>' + e('em ' + HJ4.MESES[Number(V.hoje.slice(5, 7)) - 1] + ', até aqui') + '</span></button>'
-    + escada + '<p class="h5-leg">' + e(leg) + '</p><div class="h5-lns">' + linhas + '</div>' + bonus;
+    + escada + '<p class="h5-leg">' + e(leg) + '</p><div class="h5-lns">' + linhas + '</div>' + bonus + H5.mesesHTML(V);
+};
+/* QUANTO GANHEI NOS OUTROS MESES (02/12/26): fechado, abre com um toque; a leitura só sai quando ele abre */
+H5.mesesHTML = function (V) {
+  const aberto = !!H5.st.meses;
+  const bt = '<button type="button" class="h5-meses-bt" data-h5="meses" aria-expanded="' + aberto + '">' + H5.e(aberto ? 'Meses anteriores ▴' : 'Meses anteriores ▾') + '</button>';
+  if (!aberto) return bt;
+  GV2.MH.ler(V.me, function () { if (H5.st.meses) H5.pintar(); });
+  return bt + GV2.MH.html(V.me, 'dinheiro');
 };
 H5.metaHTML = function (V) {
   const e = H5.e, m = V.mes, J = V.J;
@@ -70026,6 +70143,7 @@ H5.clique = function (a) {
   if (verbo === 'parada') { H5.medir('dia.parada'); return GV2.PLV3.acao('ficha', arg); }
   if (verbo === 'visitas' || verbo === 'demos') { H5.medir('dia.' + verbo); return H5.gavDoDia(verbo); }
   if (verbo === 'comissao') { H5.medir('comissao'); return GV2.MC.gaveta('comissao'); }
+  if (verbo === 'meses') { H5.st.meses = !H5.st.meses; H5.medir('meses'); return H5.pintar(); }
   if (verbo === 'bonus') { H5.medir('bonus'); return GV2.MC.gaveta('bonus'); }
   if (verbo === 'funil') { H5.medir('cobrar.funil'); return irParaMeuFunilVisao(arg === 'sem_passo' ? 'sem_passo' : 'todos'); }
   if (verbo === 'etapa') { H5.medir('cobrar.etapa'); if (typeof stageOverlay !== 'undefined' && stageOverlay) stageOverlay.classList.remove('show'); return HJ4.colunaDoFunil(arg); }
