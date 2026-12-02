@@ -56075,6 +56075,7 @@ TE.primeiroNome = function () { return String(TE.eu().nome || '').split(' ')[0] 
 TE.hojeISO = function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 TE.previa = function () { try { return localStorage.getItem('te.previa') === '1'; } catch (e) { return false; } };
 
+TE.participa = function () { return TE.eu().role === 'rep'; };
 TE.valeParaNovato = function () {
   const u = TE.eu();
   if (u.role !== 'rep') return false;
@@ -56477,7 +56478,7 @@ TE.turmaHTML = function () {
 
 TE.html = function () {
   const E = TE.estado;
-  const teste = E.modo === 'teste' ? '<div class="te-teste"><span><b>Modo de teste.</b> Daqui para baixo você vê a trilha como o novato vai ver a partir de janeiro, com tudo aberto: nenhuma etapa trancada, e os filmes não seguram o Continuar. O seu progresso fica só neste navegador e não conta para ninguém.</span>'
+  const teste = E.modo === 'teste' ? '<div class="te-teste"><span><b>Modo de teste.</b> Daqui para baixo você vê a trilha como o executivo vê, mas com tudo aberto: nenhuma etapa trancada, e os filmes não seguram o Continuar. Para o executivo, cada etapa abre quando a anterior termina. O seu progresso fica só neste navegador e não conta para ninguém.</span>'
     + '<button type="button" class="te-link" data-te="formatura">Ver a formatura</button>'
     + '<button type="button" class="te-link" data-te="reiniciar">Recomeçar do zero</button></div>' : '';
   return (E.modo === 'teste' && E.tela === 'mapa' && TE.comTurma ? TE.turmaHTML() : '') + teste + (E.tela === 'mapa' ? TE.mapaHTML() : E.tela === 'formatura' ? TE.formaturaHTML() : TE.etapaHTML());
@@ -56549,7 +56550,7 @@ TE.clique = function (ev) {
   if (!el || el.disabled) return;
   const E = TE.estado, a = el.getAttribute('data-te').split(':'), et = E.etapa ? TE.etapas[E.etapa] : null;
 
-  if (a[0] === 'ir') { TE.vaiParaTrilha(a[1] || null); return; }
+  if (a[0] === 'ir') { TE.vaiParaTrilha(a[1] || null); if (TE.participa() && TE.estado.modo !== 'teste') TE.carregar(); return; }
   if (!el.closest('.te-raiz')) return;
   const p = et && et.passos ? et.passos[E.passo] : null;
   if (a[0] === 'abrir') TE.abrir(a[1]);
@@ -56630,22 +56631,31 @@ TE.sessao = function () {
   if (TE.sessaoFeita || u.role !== 'rep') return;
   TE.sessaoFeita = true;
   TE.lerRampa().then(function () {
-    if (!TE.valeParaNovato()) return null;
-    TE.estado.modo = 'novato';
-    return TE.lerDoBanco();
-  }).then(function (r) {
-    if (r === null) return;
+    if (!TE.participa()) return null;
+
+    if (!TE.valeParaNovato()) { if (!u.aComecar) TE.noMenu(); return null; }
+    return TE.carregar().then(function (formou) {
+      if (u.aComecar) return;
+      TE.noMenu();
+      TE.faixaDoHoje();
+      if (formou) { if (typeof activateTab === 'function') activateTab('viewOnboarding'); }
+      else if (!TE.faseFeita(TE.fases[0], TE.ler())) TE.vaiParaTrilha(null);
+    });
+  });
+};
+
+TE.carregar = function () {
+  if (TE.carregando) return TE.carregando;
+  TE.estado.modo = 'novato';
+  TE.carregando = Promise.resolve().then(function () { return TE.lerDoBanco(); }).then(function () {
     TE.conferirMarcos();
     const formou = TE.vaiFormar();
     TE.novatoNaTela();
     TE.pintar();
     TE.lerPlacar();
-    if (u.aComecar) return;
-    TE.noMenu();
-    TE.faixaDoHoje();
-    if (formou) { if (typeof activateTab === 'function') activateTab('viewOnboarding'); }
-    else if (!TE.faseFeita(TE.fases[0], TE.ler())) TE.vaiParaTrilha(null);
+    return formou;
   });
+  return TE.carregando;
 };
 
 if (typeof GV2 !== 'undefined' && GV2.ABAS && GV2.render) {
@@ -56654,7 +56664,7 @@ if (typeof GV2 !== 'undefined' && GV2.ABAS && GV2.render) {
     TE.estado.modo = 'teste';
     TE.comTurma = true;
     if (!TE.turma) TE.lerTurma();
-    return GV2.cabHTML('Trilha de entrada', 'a turma de janeiro e a trilha em modo de teste', '')
+    return GV2.cabHTML('Trilha de entrada', 'quem está na trilha e a trilha com tudo aberto', '')
       + '<div class="gv2-corpo"><div class="te te-raiz">' + TE.html() + '</div></div>';
   };
 
