@@ -5358,8 +5358,29 @@
   .pc9-acoes .prc-barra-conta #prcTrocarConta{order:1;margin-left:auto;}
   .pc9-acoes .prc-barra-conta > span{order:2;}
   .pc9-acoes .prc-barra-conta > small{order:3;flex:1 1 150px;}
-  .pc9-acoes #prcCliente{flex:2 1 200px;width:auto !important;min-width:0;}
-  .pc9-acoes #prcTelefone{flex:1 1 140px;width:auto !important;min-width:0;}
+  /* proposta avulsa: para quem vai. Campo vazio pede o dado em verde-claro; preenchido, volta ao neutro */
+  .pc9-acoes .prc-barra-conta > .prc-envio-tit{order:0;flex:1 1 100%;font:800 14px var(--font-body);color:var(--ink);}
+  .pc9-acoes .prc-barra-conta > .prc-campo{order:1;}
+  .prc-campo{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .prc-campo.is-nome{flex:2 1 230px;}
+  .prc-campo.is-fone{flex:1 1 180px;}
+  .prc-campo-rot{font:700 11.5px var(--font-body);color:var(--muted);}
+  .prc-campo-cx{position:relative;display:flex;align-items:center;}
+  .prc-campo-cx > svg{position:absolute;left:14px;width:19px;height:19px;color:var(--green);pointer-events:none;}
+  .prc-campo-in{width:100%;box-sizing:border-box;height:50px;padding:0 14px 0 42px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);font:700 14px var(--font-body);color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s,background .15s;}
+  #prcTelefone.prc-campo-in{font-variant-numeric:tabular-nums;}
+  .prc-campo-in::placeholder{color:var(--muted2);font-weight:500;}
+  .prc-campo-in:placeholder-shown{border-color:var(--green);background:var(--green-soft);}
+  .prc-campo-in:focus{border-color:var(--green);background:var(--panel);box-shadow:0 0 0 4px rgba(30,158,123,.2);}
+  .prc-campo-dica{font:500 11px var(--font-body);color:var(--muted2);}
+  /* o botão de enviar: o maior alvo do bloco */
+  .prc-zap{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border:0;border-radius:14px;background:#1E9E7B;font:800 15px var(--font-body);color:#FFFDF8;cursor:pointer;box-shadow:0 6px 18px rgba(30,158,123,.3);transition:transform .12s,box-shadow .12s,background .12s;}
+  .prc-zap > svg{width:22px;height:22px;flex:none;}
+  .prc-zap:hover{background:#188A6B;box-shadow:0 8px 22px rgba(30,158,123,.38);}
+  .prc-zap:active{transform:translateY(1px);box-shadow:0 3px 10px rgba(30,158,123,.3);}
+  .prc-zap:focus-visible{outline:3px solid rgba(30,158,123,.45);outline-offset:2px;}
+  .prc-zap-nota{font:500 11.5px/1.45 var(--font-body);color:var(--muted);}
+  .prc-zap-nota b{color:var(--ink);}
   .pc9-acoes-sec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .pc9-acoes-sec > a{grid-column:1 / -1;}
   .pc9-passo{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line-soft);}
@@ -22081,7 +22102,11 @@ function prcContasCandidatas() {
 
 /* 2 · PLANO — os quatro, com o número de funcionalidades de cada um. */
 
-/* Barra da conta: quem é, em que etapa está, qual a dor registrada e o que usa hoje. */
+/* o balão com o fone: no campo do número e no botão de enviar (02/12/26) */
+const PRC_ICO_ZAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.200a8.800 8.800 0 0 0-7.600 13.200L3.200 20.800l4.500-1.200A8.800 8.800 0 1 0 12 3.200Z"/><path d="M9.300 8.300c-.500 1.200.300 3 1.700 4.400s3.200 2.200 4.400 1.700l.300-1.500-1.700-.800-.700.700c-.800-.400-1.500-1.100-1.900-1.900l.700-.700-.800-1.700Z" fill="currentColor" stroke="none"/></svg>';
+/* Barra da conta: quem é, em que etapa está, qual a dor registrada e o que usa hoje.
+   02/12/26 (Julyan: "mais chamativo onde colocar nome e número"): na proposta avulsa os dois campos
+   ganham rótulo, ícone e 50 px; vazio fica verde-claro pedindo o dado, preenchido volta ao neutro. */
 function prcBarraContaHTML() {
   const conta = precificacaoEstado.conta;
   const etiquetaEtapa = conta && conta.etapa && typeof STAGE_LABELS !== 'undefined' ? STAGE_LABELS[conta.etapa] : '';
@@ -22101,11 +22126,10 @@ function prcBarraContaHTML() {
   }
   /* SEM NEGÓCIO: os dois campos. Os três chips "do funil" saíram em 30/11/26: eram os três primeiros
      nomes em ordem alfabética, não os negócios de quem estava vendendo. A busca continua no campo. */
-  return casca(rot
-    + `<input id="prcCliente" value="${esc(precificacaoEstado.cliente)}" placeholder="restaurante — buscar no funil ou digitar" autocomplete="organization" list="prcContasLista"
-      style="width:250px;box-sizing:border-box;height:38px;border:1.5px solid var(--line);border-radius:999px;padding:0 15px;font:700 12px 'Poppins',sans-serif;color:var(--ink);background:var(--panel);outline:none;">`
-    + `<input id="prcTelefone" value="${esc(precificacaoEstado.whatsapp)}" placeholder="(27) 99999-9999" inputmode="tel" autocomplete="tel"
-      style="width:150px;box-sizing:border-box;height:38px;border:1.5px solid var(--line);border-radius:999px;padding:0 15px;font:700 12px 'Poppins',sans-serif;color:var(--ink);background:var(--panel);outline:none;font-variant-numeric:tabular-nums;">`
+  const icoLoja = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.2 4h13.6L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-4.500h4V20"/></svg>';
+  return casca(`<span class="prc-envio-tit">Para quem vai a proposta</span>`
+    + `<label class="prc-campo is-nome"><span class="prc-campo-rot">Restaurante</span><span class="prc-campo-cx">${icoLoja}<input id="prcCliente" class="prc-campo-in" value="${esc(precificacaoEstado.cliente)}" placeholder="Nome do restaurante" autocomplete="organization" list="prcContasLista"></span><small class="prc-campo-dica">digite ou escolha um negócio do funil</small></label>`
+    + `<label class="prc-campo is-fone"><span class="prc-campo-rot">WhatsApp do dono</span><span class="prc-campo-cx">${PRC_ICO_ZAP}<input id="prcTelefone" class="prc-campo-in" value="${esc(precificacaoEstado.whatsapp)}" placeholder="(27) 99999-9999" inputmode="tel" autocomplete="tel"></span><small class="prc-campo-dica">com DDD</small></label>`
     + `<datalist id="prcContasLista">${prcContasCandidatas().map(l => `<option value="${esc(l.name)}"></option>`).join('')}</datalist>`);
 }
 /* ══ SÓ VOCÊ VÊ — A CAIXA ÂMBAR NO PÉ DA COLUNA ═════════════════════════════════════
@@ -23308,12 +23332,11 @@ function prcBlocoPassoHTML() {
   const chip = (rot, ligado, attr) => `<button type="button" ${attr} aria-pressed="${ligado}" class="prc5-toque"
     style="display:inline-flex;align-items:center;height:32px;padding:0 14px;border:1.5px solid ${ligado ? 'var(--ink)' : 'var(--line)'};border-radius:999px;background:${ligado ? 'var(--dark)' : 'var(--panel)'};font:800 10.5px 'Poppins',sans-serif;color:${ligado ? '#FDFEFF' : 'var(--muted)'};cursor:pointer;white-space:nowrap;">${esc(rot)}${ligado ? ' ✓' : ''}</button>`;
   const sec = 'flex:1 1 0;min-width:0;min-height:42px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font:700 12px \'Poppins\',sans-serif;color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  return `<button type="button" id="prcWhatsapp" title="Gera a imagem, copia e abre a conversa do cliente"
-      style="width:100%;display:flex;align-items:center;justify-content:center;min-height:48px;border:0;border-radius:12px;background:#1E9E7B;font:800 14px 'Poppins',sans-serif;color:#FFFDF8;cursor:pointer;">Enviar no WhatsApp</button>
+  return `<button type="button" id="prcWhatsapp" class="prc-zap" title="Gera a imagem, copia e abre a conversa do cliente">${PRC_ICO_ZAP}<span>Enviar no WhatsApp</span></button>
   <!-- O AVISO FICA NA TELA, e não só num toast que passa (defeito real de 15/08/26: "continua
        indo o texto para o whatsapp do cliente"). O link do WhatsApp não anexa arquivo, então a
        imagem só chega se ele colar com Ctrl+V ANTES de enviar. A frase mora aqui, fixa, colada no botão. -->
-  <span style="font:500 11.5px/1.45 'Poppins',sans-serif;color:var(--muted);">A imagem é copiada ao clicar: na conversa, cole com <b style="color:var(--ink);">Ctrl+V</b> antes de enviar. No celular ela vai pelo compartilhar.</span>
+  <span class="prc-zap-nota">A imagem é copiada ao clicar: na conversa, cole com <b>Ctrl+V</b> antes de enviar. No celular ela vai pelo compartilhar.</span>
   <div class="pc9-acoes-sec">
     <button type="button" id="prcBaixar" class="prc5-toque" style="${sec}">Baixar PNG</button>
     <button type="button" id="prcCopiar" class="prc5-toque" style="${sec}">Copiar texto</button>
