@@ -49015,7 +49015,7 @@ GV2.montar = async function (so, leituraPronta) {
        cujo lugar não está no plano do dia. Vira um ponto escuro, sem entrar na linha tracejada do plano. Um por
        lugar; se a função antiga responder (sem a marca), não aparece nenhum. */
     const foraVistos = {};
-    const foraPts = checks.filter(function (c) { if (!c.fora || !c.provada || c.lat == null || c.lng == null) return false; const k = c.lat + '|' + c.lng; if (foraVistos[k]) return false; foraVistos[k] = 1; return true; })
+    const foraPts = checks.filter(function (c) { if (!c.fora || !c.provada || c.lat == null || c.lng == null) return false; const k = String(c.nome || '').trim().toLowerCase() + '|' + Number(c.lat).toFixed(3) + '|' + Number(c.lng).toFixed(3); if (foraVistos[k]) return false; foraVistos[k] = 1; return true; })
       .map(function (c) { return { lat: Number(c.lat), lng: Number(c.lng), nome: c.nome || '', hora: GV2.horaDe(c.em) }; });
     const paradas = (mapa.plano || []).filter(function (x) { return String(x.ownerId) === id && x.lat != null; })
       .map(function (x) { return { lat: Number(x.lat), lng: Number(x.lng), feita: !!x.feita, nome: x.nome, hora: x.hora }; })
@@ -51362,7 +51362,7 @@ GV2.rotaLerOnde = async function (seg) {
       if (r.error) throw new Error(r.error.message);
       (r.data || []).forEach(function (cl) { onde[cl.id] = { nome: String(cl.empresa || '').trim() || String(cl.nome || '').trim() || null, lat: cl.latitude != null ? Number(cl.latitude) : null, lng: cl.longitude != null ? Number(cl.longitude) : null }; });
     }
-  } catch (e) { console.error('[rota] lugar das visitas fora do plano', e); return; }
+  } catch (e) { console.error('[rota] lugar das visitas fora do plano', e); }
   /* A FOLHA DO CLIENTE ATIVO (02/12/26): a visita a cliente não tem ficha de rua, tem a folha de relacionamento
      (indicou, não indicou, não pediu). Sem ela na tela, toda visita a cliente aparecia como "sem como foi". */
   let rel = null;
@@ -53682,7 +53682,7 @@ GV2.v5DiaConta = function (p, iso, c) {
     if (o.grupo !== 0 || !o.feita) return;
     const r = !o.ficha && c.rel && o.visita ? c.rel[o.visita] : null;
     if (r) o.rel = 'Relacionamento · ' + (RELTXT[r.resposta] || r.resposta) + (r.resposta === 'indicou' && String(r.indicado_nome || '').trim() ? ': ' + String(r.indicado_nome).trim() : '');
-    o.semFicha = !o.ficha && !r;
+    o.semFicha = !o.ficha && !r && !!c.rel; /* sem a folha lida, não se cobra ninguém por engano (auditoria 02/12/26) */
   });
   const semFicha = ordem.filter(function (o) { return o.semFicha; });
   return {
@@ -67859,7 +67859,7 @@ GV2.MH.ler = function (id, aoChegar) {
   if (!eu) return null;
   const S = GV2.MH.st[eu] || (GV2.MH.st[eu] = { d: null, lendo: null, erro: null, em: 0 });
   if (S.lendo) return S.lendo;
-  if (S.d && Date.now() - S.em < GV2.MH.CACHE_MS) return null;
+  if ((S.d || S.erro) && Date.now() - S.em < (S.d ? GV2.MH.CACHE_MS : 60000)) return null;
   if (typeof supa === 'undefined' || !supa) { S.erro = 'sem conexão com o banco'; return null; }
   const mesAtual = GV2.agoraBR().iso.slice(0, 7);
   const ini = new Date(GV2.cvMesAnterior(mesAtual, GV2.MH.MESES) + '-01T03:00:00Z').toISOString();
@@ -67882,11 +67882,11 @@ GV2.MH.ler = function (id, aoChegar) {
     /* decisor e negociação: se a função não responder, as duas colunas saem como "não medido" */
     Promise.resolve().then(function () { return supa.rpc('etapas_por_mes', { p_meses: GV2.MH.MESES + 1 }); }).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }),
     /* o bônus: uma linha por semana fechada (no máximo 27 em 6 meses); se não responder, o total não aparece */
-    Promise.resolve().then(function () { return supa.from('bonus_semanal').select('semana,owner_id,pontos,detalhe').gte('semana', ini.slice(0, 10)).order('semana', { ascending: true }); }).then(function (r) { return r && !r.error ? r.data || [] : null; }, function () { return null; }),
+    Promise.resolve().then(function () { return supa.from('bonus_semanal').select('semana,owner_id,pontos,detalhe').gte('semana', GV2.somaDias(ini.slice(0, 10), -3)).order('semana', { ascending: true }); }).then(function (r) { return r && !r.error ? r.data || [] : null; }, function () { return null; }),
   ]).then(function (r) {
     S.lendo = null; S.erro = null; S.em = Date.now();
     S.d = GV2.MH.montar(r[0], r[1], r[2], eu, mesAtual, r[3]);
-  }, function (x) { S.lendo = null; S.erro = (x && x.message) || 'erro'; }).then(function () { if (typeof aoChegar === 'function') { try { aoChegar(); } catch (er) { console.error('[meses]', er); } } });
+  }, function (x) { S.lendo = null; S.erro = (x && x.message) || 'erro'; S.em = Date.now(); }).then(function () { if (typeof aoChegar === 'function') { try { aoChegar(); } catch (er) { console.error('[meses]', er); } } });
   return S.lendo;
 };
 GV2.MH.html = function (id, modo) {
@@ -71022,7 +71022,7 @@ H5.vespera = function (me, hoje) {
       const hora = GV2.horaDe(x.hs_timestamp), lugar = String(x.lead_nome).trim();
       const tel = typeof telefoneDaAcao === 'function' ? telefoneDaAcao(null, lugar) : null;
       return { dia: dia, quando: quando, hora: hora, lugar: lugar, tel: tel || null,
-        msg: 'Oi! Confirmando nossa demonstração da Takeat ' + quando + ' às ' + H5.hh(hora) + ' (' + lugar + '). Pode ser?' };
+        msg: 'Oi! Confirmando nossa ' + (/^reuni/i.test(String(x.hs_task_subject || '')) ? 'reunião' : 'demonstração') + ' da Takeat ' + quando + ' às ' + H5.hh(hora) + ' (' + lugar + '). Pode ser?' };
     }).sort(function (a, b) { return String(a.hora).localeCompare(String(b.hora)); });
 };
 H5.vesperaHTML = function (V) {

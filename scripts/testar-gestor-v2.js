@@ -668,6 +668,10 @@ tabelas.gv2_falta_etapa = [
       { owner_id: '1', provada: true, client_id: 'z9', dia: diaV, visited_at: diaV + 'T17:10:00Z', motivo: 'gps', distancia_m: 30 },
       { owner_id: '1', provada: true, client_id: 'z8', dia: diaV, visited_at: diaV + 'T17:15:00Z', motivo: 'gps', distancia_m: 30 }
     ] };
+    /* auditoria 02/12/26: sem a folha de relacionamento lida, ninguém é cobrado por "sem ficha" */
+    const dvSemFolha = GV2.v5Dia(GV2.base.porId['1'], diaV);
+    checar('v5 · folha de relacionamento ainda não lida: nenhuma visita vira "sem ficha"', dvSemFolha.semFicha.length === 0, String(dvSemFolha.semFicha.length));
+    GV2.rota.cache[segV].rel = {};
     const dv = GV2.v5Dia(GV2.base.porId['1'], diaV);
     checar('v5 · x de y: só visita com prova NO plano conta; o mesmo restaurante conta uma vez; a declarada não conta (C6)',
       dv.x === 2 && dv.y === 5 && GV2.v5Xdy(dv) === '2 de 5', dv.x + ' de ' + dv.y);
