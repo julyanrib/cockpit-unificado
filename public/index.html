@@ -9218,6 +9218,7 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 .gv2 .ts-nome:hover{text-decoration:underline;}
 .gv2 .ts-p-n small{font:500 12px/1.4 var(--gv2-font);color:var(--gv2-mute);}
 .gv2 .ts-p-n .ts-marca{font-weight:600;color:var(--gv2-ink);}
+.gv2 .ts-p-n .ts-marca.is-nao{color:var(--gv2-erro);}
 .gv2 .ts-b{position:relative;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;}
 .gv2 .ts-b:hover,.gv2 .ts-b.is-on{background:var(--gv2-chip);}
 .gv2 .ts-b.is-vazio:hover{background:transparent;}
@@ -9308,6 +9309,7 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 .gv2 .tc-ref{align-items:flex-start;}
 .gv2 .tc-ref > span{flex:1;}
 .gv2 .tc-ref b,.gv2 .tc-ref small{white-space:normal;overflow:visible;overflow-wrap:anywhere;}
+:root[data-tema="escuro"] .gv2 .ts-lg.is-vis{background:rgba(203,213,225,.45);}
 :root[data-tema="escuro"] .gv2 .ts-m-card,:root[data-tema="escuro"] .gv2 .ts-m-bts .tn-bt,:root[data-tema="escuro"] .gv2 .ts-m-lista{box-shadow:0 2px 8px rgba(0,0,0,.5);}
 
 @container ts (max-width:1051px){
@@ -52774,7 +52776,7 @@ GV2.tnBt = function (txt, acao, verm, extra) { return '<button type="button" cla
 GV2.tnFeito = function (txt) { return '<span class="tn-feito">' + GV2.e(txt) + '</span>'; };
 GV2.tnBtCobrar = function (chave, txt, verm, cmd) {
   const c = GV2.estado.cobrados && GV2.estado.cobrados[chave];
-  if (c) return GV2.tnFeito(c === '…' ? 'Cobrando…' : 'Cobrado');
+  if (c) return GV2.tnFeito(c === '…' ? 'Cobrando…' : c === 'fila' ? 'Pedido na fila (6 s)' : 'Cobrado');
   return GV2.tnBt(txt, (cmd || 't4cobrar') + ':' + chave, verm);
 };
 
@@ -53057,17 +53059,77 @@ GV2.tnMapa = {
     const x = cv.getContext && cv.getContext('2d');
     if (!x) return;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-    const cor = GV2.TS.COR;
+
+    let pj = g.proj;
+    const bd = g.mapa && g.mapa.getBounds ? g.mapa.getBounds() : null;
+    const reto = !(g.mapa && ((g.mapa.getHeading && g.mapa.getHeading()) || (g.mapa.getTilt && g.mapa.getTilt())));
+    if (bd && reto) {
+      const ne = bd.getNorthEast(), sw = bd.getSouthWest(), A = g.proj(ne.lat(), ne.lng()), B = g.proj(sw.lat(), sw.lng());
+      const my = function (la) { const s = Math.sin(la * Math.PI / 180); return Math.log((1 + s) / (1 - s)) / 2; };
+      const dLo = ne.lng() - sw.lng(), dY = my(ne.lat()) - my(sw.lat());
+      if (A && B && dLo > 0 && dY !== 0) {
+        const ax = (A.x - B.x) / dLo, ay = (A.y - B.y) / dY, lo0 = sw.lng(), y0 = my(sw.lat());
+        pj = function (la, lo) { return { x: B.x + (lo - lo0) * ax, y: B.y + (my(la) - y0) * ay }; };
+      }
+    }
+    const qs = pts.map(function (p) { return pj(p.lat, p.lng); });
+
+    const escuro = document.documentElement.getAttribute('data-tema') === 'escuro';
+    const cor = escuro ? Object.assign({}, GV2.TS.COR, { vis: GV2.TS.COR.visEscuro }) : GV2.TS.COR;
     ['vis', 'porta', 'cli'].forEach(function (tipo) {
       x.fillStyle = cor[tipo]; x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.5;
-      pts.forEach(function (p) {
+      pts.forEach(function (p, i) {
         if (p.t !== tipo) return;
-        const q = g.proj(p.lat, p.lng);
+        const q = qs[i];
         if (!q || q.x < -40 || q.y < -40 || q.x > W + 40 || q.y > H + 40) return;
         x.beginPath(); x.arc(q.x, q.y, p.r, 0, 6.2832); x.fill();
         if (tipo !== 'vis') x.stroke();
       });
     });
+
+    const vistos = [], ja = {};
+    ((GV2.tn.mapa && GV2.tn.mapa.pts) || []).forEach(function (q) { if (q.rotCls === 'is-nosso') ja[Number(q.lat).toFixed(4) + '|' + Number(q.lng).toFixed(4)] = true; });
+    pts.forEach(function (p, i) {
+      if (p.t !== 'cli' || !p.nome) return;
+      const q = qs[i];
+      if (q && q.x > 0 && q.y > 0 && q.x < W && q.y < H) vistos.push({ x: q.x, y: q.y, nome: p.nome, ja: !!ja[Number(p.lat).toFixed(4) + '|' + Number(p.lng).toFixed(4)] });
+    });
+    el._nuvemCli = vistos;
+    const zoom = g.google && g.mapa && g.mapa.getZoom ? g.mapa.getZoom() : 0;
+
+    const foco = GV2.tn.mapa && GV2.tn.mapa.modo === 'foco';
+    if (vistos.length && (foco || zoom >= GV2.TS.ZOOM_NOME || vistos.length <= GV2.TS.NOMES_POUCOS)) {
+      x.font = '600 11px Poppins, system-ui, sans-serif'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      const ocup = [], rc = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0 };
+      const por = function (n) { const r = n.getBoundingClientRect(); if (r.width) ocup.push({ a: r.left - rc.left - 2, b: r.right - rc.left + 2, c: r.top - rc.top - 2, d: r.bottom - rc.top + 2 }); };
+      if (el.parentNode && el.parentNode.querySelectorAll) el.parentNode.querySelectorAll('.tc-ov').forEach(por);
+      if (el.querySelectorAll) el.querySelectorAll('.tn-rot, .tn-pt').forEach(por);
+      const livre = function (r) { return r.a >= 2 && r.b <= W - 2 && r.c >= 2 && r.d <= H - 2 && !ocup.some(function (o) { return r.a < o.b && r.b > o.a && r.c < o.d && r.d > o.c; }); };
+      vistos.forEach(function (v) { ocup.push({ a: v.x - 6, b: v.x + 6, c: v.y - 6, d: v.y + 6 }); });
+      vistos.filter(function (v) { return !v.ja; }).forEach(function (v) {
+        const txt = v.nome.length > 32 ? v.nome.slice(0, 31) + '…' : v.nome, w = x.measureText(txt).width;
+        const lados = [{ a: v.x + 9, c: v.y - 7 }, { a: v.x - 9 - w, c: v.y - 7 }, { a: v.x - w / 2, c: v.y - 22 }, { a: v.x - w / 2, c: v.y + 8 }];
+        for (let i = 0; i < lados.length; i++) {
+          const r = { a: lados[i].a, b: lados[i].a + w, c: lados[i].c, d: lados[i].c + 14 };
+          if (!livre(r)) continue;
+          ocup.push(r);
+          x.strokeStyle = 'rgba(255,255,255,.92)'; x.lineWidth = 3.5; x.strokeText(txt, r.a, r.c + 7);
+          x.fillStyle = '#14532D'; x.fillText(txt, r.a, r.c + 7);
+          break;
+        }
+      });
+    }
+
+    if (!el._nuvemMouse && el.addEventListener) {
+      el._nuvemMouse = true;
+      el.addEventListener('mousemove', function (ev) {
+        const lista = el._nuvemCli || [], rc = el.getBoundingClientRect(), mx = ev.clientX - rc.left, my = ev.clientY - rc.top;
+        let melhor = null, d0 = 81;
+        lista.forEach(function (v) { const d = (v.x - mx) * (v.x - mx) + (v.y - my) * (v.y - my); if (d < d0) { d0 = d; melhor = v; } });
+        const novo = melhor ? melhor.nome + ' · cliente nosso' : '';
+        if (el.title !== novo) el.title = novo;
+      });
+    }
   },
   desenhar: function (el) {
     const g = el._tn, Mp = GV2.tn.mapa;
@@ -54204,14 +54266,15 @@ GV2.tcCaixa = function (rot, n, cls, acao) {
 
 GV2.tcRefLer = function (k) {
   const R = GV2.tc.refL = GV2.tc.refL || {};
-  if (R[k] && !R[k].erro) return R[k].p || Promise.resolve();
-  const L = R[k] = { itens: null, lendo: true, erro: null };
-  const fim = function () { L.lendo = false; L.p = null; if (GV2.estado.rxGav) GV2.pintar(); };
+  if (R[k] && !R[k].erro && !R[k].slim) return R[k].p || Promise.resolve();
+  if (R[k] && R[k].slim && R[k].lendo) return R[k].p || Promise.resolve();
+  const L = R[k] = { itens: (R[k] && R[k].itens) || null, lendo: true, erro: null, slim: !!(R[k] && R[k].slim) };
+  const fim = function () { L.lendo = false; L.p = null; GV2.ts.refN = (GV2.ts.refN || 0) + 1; if (GV2.estado.rxGav) GV2.pintar(); else if (GV2.estado.aba === 'terr' && GV2.pintarCalmo) GV2.pintarCalmo(); };
   if (typeof supa === 'undefined' || !supa || !supa.rpc) { L.erro = 'sem conexão com o banco'; L.lendo = false; return Promise.resolve(); }
   L.p = Promise.resolve().then(function () { return supa.rpc('territorio_referencias_lista', { p_k: k }); }).then(function (r) {
     if (r && r.error) throw r.error;
-    L.itens = (r && r.data && r.data.itens) || []; fim();
-  }).catch(function (e) { L.erro = String((e && (e.message || e.code)) || 'erro'); fim(); });
+    L.itens = (r && r.data && r.data.itens) || []; L.slim = false; fim();
+  }).catch(function (e) { if (L.slim && L.itens) { L.cheiaFalhou = true; fim(); return; } L.erro = String((e && (e.message || e.code)) || 'erro'); fim(); });
   return L.p;
 };
 GV2.tcRefLinha = function (x) {
@@ -54220,12 +54283,13 @@ GV2.tcRefLinha = function (x) {
 GV2.tcRefHTML = function (b) {
   const T = GV2.tc.M;
   if (!T || T.semRef || !b.r500) return '';
-  const s = GV2.tcS(), L = (GV2.tc.refL || {})[b.k];
-  if (!L) { GV2.tcRefLer(b.k); }
+  const s = GV2.tcS();
+  let L = (GV2.tc.refL || {})[b.k];
+  if (!L || (L.slim && !L.lendo && !L.cheiaFalhou)) { GV2.tcRefLer(b.k); L = (GV2.tc.refL || {})[b.k]; }
   const denovo = '<button type="button" class="tn-bt is-p" data-gv2="tc:refde:' + GV2.e(b.k) + '">Tentar de novo</button>';
   const rot = '<small class="cv-fb-rot">' + GV2.e('Contas perto de cliente nosso · ' + b.r500 + (b.r200 ? ' · ' + b.r200 + ' a até 200 m' : '')) + '</small>';
   let corpo;
-  if (!L || L.lendo) corpo = '<p class="tc-cx-leg">lendo as contas…</p>';
+  if (!L || (L.lendo && !(L.itens && L.itens.length))) corpo = '<p class="tc-cx-leg">lendo as contas…</p>';
   else if (L.erro) corpo = '<p class="tc-cx-leg tc-fora">' + GV2.e('— · Fonte fora · territorio_referencias (' + L.erro + ')') + ' ' + denovo + '</p>';
   else {
     const todas = s.tcRefTodas === b.k, ls = todas ? L.itens : L.itens.slice(0, GV2.TC.REFS);
@@ -54235,7 +54299,8 @@ GV2.tcRefHTML = function (b) {
         + '<em>' + GV2.e('a ' + x.m + ' m de ' + x.ref + ', cliente nosso') + '</em></div>';
     }).join('') + '</div>'
       + (L.itens.length > GV2.TC.REFS ? '<button type="button" class="tn-lk" data-gv2="tc:refs:' + GV2.e(b.k) + '">' + GV2.e(todas ? 'ver só as ' + GV2.TC.REFS + ' mais perto' : 'ver as ' + L.itens.length) + '</button>' : '')
-      + '<p class="tc-cx-leg">conta que ainda não virou negócio (Casa dos Dados, Google ou rua), a até 500 m de um cliente ativo, da mais perto para a mais longe</p>';
+      + '<p class="tc-cx-leg">conta que ainda não virou negócio (Casa dos Dados, Google ou rua), a até 500 m de um cliente ativo, da mais perto para a mais longe</p>'
+      + (L.slim && L.cheiaFalhou ? '<p class="tc-cx-leg tc-fora">Lista resumida: o endereço, a nota e o telefone não carregaram. ' + denovo + '</p>' : L.slim && L.lendo ? '<p class="tc-cx-leg">lendo o endereço, a nota e o telefone…</p>' : '');
   }
   return '<section class="cv-fb">' + rot + corpo + '</section>';
 };
@@ -54292,15 +54357,17 @@ GV2.tcComando = function (cmd, parte) {
   };
 })();
 
-GV2.TS = { PORTAS: 2, NOMAPA: 6, DESFAZ: 6000, QUASE: 10, FORA_MIN: 10, FORA_PCT: .4, ACHADOS: { parada: 3, sola: 2, cli: 2, rende: 2 },
-  COR: { cli: '#16A34A', porta: '#EA580C', vis: 'rgba(75,85,99,.26)' },
+GV2.TS = { PORTAS: 2, NOMAPA: 6, DESFAZ: 6000, QUASE: 10, VIS_ATRASO: 1200, ZOOM_NOME: 14, NOMES_POUCOS: 25, FORA_PCT: .4, ACHADOS: { parada: 3, sola: 2, cli: 2, rende: 2 },
+  COR: { cli: '#16A34A', porta: '#EA580C', vis: 'rgba(75,85,99,.26)', visEscuro: 'rgba(203,213,225,.24)' },
   nomes: { todas: 'todas as praças', rj: 'Rio de Janeiro', sp: 'São Paulo', vv: 'Espírito Santo' } };
-GV2.ts = { marcas: { em: 0, lendo: null, erro: null }, pend: null, portasP: null, mapa: null, achados: null };
+GV2.ts = { marcas: { em: 0, lendo: null }, pends: [], portasP: null, mapa: null, achados: null, achMemo: null, nuvMemo: null, visAgenda: null, visLiberado: false };
 GV2.tsS = function () {
   const s = GV2.tcS();
   if (s.tsIni == null) { s.tsIni = true; s.tsFoco = null; s.tsPes = null; s.tsConf = false; s.tsFalhou = []; s.tsIndo = false; }
   return s;
 };
+GV2.tsPorId = function () { return (GV2.base && GV2.base.porId) || {}; };
+GV2.tsFaltam = function (n) { return n === 1 ? 'Avisar quem falta' : 'Avisar as ' + n + ' que faltam'; };
 GV2.tsHoje = function (M) { return (GV2.base && GV2.base.agora && GV2.base.agora.iso) || M.hoje; };
 
 GV2.tsPessoas = function (M, T, pr) {
@@ -54334,7 +54401,7 @@ GV2.tsCarteira = function (p) {
 GV2.tsCarteiraCurta = function (p) {
   return p.sem > GV2.TC.LIMITE ? p.sem + ' semanas de espera: vão vencer' : p.sem >= GV2.TS.QUASE ? p.sem + ' semanas de espera: quase no limite' : 'carteira em dia';
 };
-GV2.tsTemPonto = function (b) { return !!b && b.lat != null && isFinite(b.lat) && Number(b.lat) !== 0; };
+GV2.tsTemPonto = function (b) { return !!b && b.lat != null && b.lng != null && isFinite(b.lat) && isFinite(b.lng) && Number(b.lat) !== 0 && Number(b.lng) !== 0; };
 GV2.tsRef = function (x) { return (Number(x.m) <= 50 ? 'ao lado de ' : 'perto de ') + x.ref; };
 
 GV2.tsPortas = function (b, id) {
@@ -54399,7 +54466,7 @@ GV2.tsMarcasLer = function (M, forcar) {
       GV2.tcSemanaGuardar(sem, id); GV2.tsDiaGuardar(sem, id, GV2.tsDiaBRT(x.created_at));
     });
     C.erro = null;
-  }).catch(function (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); }).then(function () {
+  }).catch(function () {   }).then(function () {
     C.em = Date.now(); C.lendo = null;
     if (GV2.estado.aba === 'terr') GV2.pintarCalmo();
   });
@@ -54416,54 +54483,91 @@ GV2.tsAviso = function (M, ps) {
   const ult = ja.map(function (p) { return dias[p.id] || ''; }).sort().pop() || '';
   return { alvo: alvo, ja: ja, falta: falta, falhou: falhou, dias: dias, ult: ult };
 };
+
+GV2.tsJaRecebeu = async function (sem, id) {
+  const r = await supa.from('sugestoes_planos').select('owner_id').eq('owner_id', String(id)).gte('created_at', sem + 'T03:00:00Z').ilike('texto', '%desta semana:%').limit(1);
+  if (r && r.error) throw r.error;
+  return !!(r && r.data && r.data.length);
+};
 GV2.tsAvisar = async function (soIds) {
   const M = GV2.tn.M, T = GV2.tc.M, s = GV2.tsS();
   if (!M || !T || s.tsIndo) return;
   GV2.estado.cobrados = GV2.estado.cobrados || {};
-  const sem = GV2.tcSemanaMarcas(M), hoje = GV2.tsHoje(M);
+  const sem = GV2.tcSemanaMarcas(M), hoje = GV2.tsHoje(M), pr = s.pr;
+
+  let alvo = GV2.tsPessoas(M, T, pr).filter(function (p) { return p.bairros.length && !GV2.tsAvisado(p); }).map(function (p) { return p.id; });
+  if (soIds && soIds.length) alvo = alvo.filter(function (id) { return soIds.indexOf(id) >= 0; });
   s.tsConf = false; s.tsIndo = true;
   if (GV2.estado.rxGav) GV2.tnFecharGav();
   GV2.pintar();
-  let ja;
-  try { ja = await GV2.tcSemanaJaAvisados(sem); }
-  catch (er) { s.tsIndo = false; GV2.toast('Não consegui conferir quem já recebeu o recado nesta semana. Nada foi enviado; tente de novo.', 'erro'); GV2.pintar(); return; }
-  ja.forEach(function (id) { const ch = 'tc:sem:' + id + ':' + sem; GV2.estado.cobrados[ch] = GV2.estado.cobrados[ch] || 'antes'; GV2.tcSemanaGuardar(sem, id); });
-  let falta = GV2.tsPessoas(M, T, s.pr).filter(function (p) { return p.bairros.length && !GV2.tsAvisado(p); });
-  if (soIds && soIds.length) falta = falta.filter(function (p) { return soIds.indexOf(p.id) >= 0; });
-  if (!falta.length) { s.tsIndo = false; s.tsFalhou = []; GV2.toast('Todo mundo já tinha recebido o recado nesta semana.'); GV2.pintar(); return; }
-
-  try {
-    if (GV2.ts.portasP) await GV2.ts.portasP;
-    await Promise.all([].concat.apply([], falta.map(function (p) { return p.bairros.filter(function (b) { return b.r500; }).map(function (b) { return GV2.tcRefLer(b.k); }); })));
-  } catch (er) {   }
   const fora = [];
-  let ok = 0;
-  for (const p of falta) {
-    const pes = GV2.base && GV2.base.porId ? GV2.base.porId[p.id] : null;
-    let foi = false;
-    if (pes) { try { foi = await GV2.cobrarNoApp(pes, GV2.tcSemanaTexto(p.w), p.chave); } catch (er) { foi = false; } }
-    if (foi) { ok++; GV2.tcSemanaGuardar(sem, p.id); GV2.tsDiaGuardar(sem, p.id, hoje); } else fora.push(p.id);
+  let ok = 0, ja = 0;
+  try {
+    let jaLista;
+    try { jaLista = await GV2.tcSemanaJaAvisados(sem); }
+    catch (er) { GV2.toast('Não consegui conferir quem já recebeu o recado nesta semana. Nada foi enviado; tente de novo.', 'erro'); return; }
+    jaLista.forEach(function (id) { const ch = 'tc:sem:' + id + ':' + sem; GV2.estado.cobrados[ch] = GV2.estado.cobrados[ch] || 'antes'; GV2.tcSemanaGuardar(sem, id); });
+    const falta = GV2.tsPessoas(M, T, pr).filter(function (p) { return alvo.indexOf(p.id) >= 0 && p.bairros.length && !GV2.tsAvisado(p); });
+    if (!falta.length) { s.tsFalhou = []; GV2.toast('Todo mundo já tinha recebido o recado nesta semana.'); return; }
+
+    try {
+      if (GV2.ts.portasP) await GV2.ts.portasP;
+      await Promise.all([].concat.apply([], falta.map(function (p) { return p.bairros.filter(function (b) { const L = (GV2.tc.refL || {})[b.k]; return b.r500 && !(L && L.itens); }).map(function (b) { return GV2.tcRefLer(b.k); }); })));
+    } catch (er) {   }
+    for (const p of falta) {
+      const pes = GV2.tsPorId()[p.id];
+      let foi = false, recebeu = false;
+
+      try { recebeu = await GV2.tsJaRecebeu(sem, p.id); } catch (er) { fora.push(p.id); continue; }
+      if (recebeu) { ja++; GV2.estado.cobrados[p.chave] = GV2.estado.cobrados[p.chave] || 'antes'; GV2.tcSemanaGuardar(sem, p.id); continue; }
+      if (pes) { try { foi = await GV2.cobrarNoApp(pes, GV2.tcSemanaTexto(p.w), p.chave); } catch (er) { foi = false; } }
+      if (foi) { ok++; GV2.tcSemanaGuardar(sem, p.id); GV2.tsDiaGuardar(sem, p.id, hoje); } else fora.push(p.id);
+    }
+    s.tsFalhou = fora;
+    if (ok && !fora.length) GV2.toast(GV2.pl(ok, 'pessoa recebeu o recado no app', 'pessoas receberam o recado no app') + (ja ? '; ' + GV2.pl(ja, 'já tinha recebido', 'já tinham recebido') + ' por outra tela' : ''));
+    else if (!ok && !fora.length && ja) GV2.toast('Todo mundo já tinha recebido o recado nesta semana.');
+  } finally {
+
+    s.tsIndo = false;
+    GV2.pintar();
   }
-  s.tsIndo = false; s.tsFalhou = fora;
-  if (ok && !fora.length) GV2.toast(GV2.pl(ok, 'pessoa recebeu o recado no app', 'pessoas receberam o recado no app'));
-  GV2.pintar();
 };
 
-GV2.tsPedirJa = function () { const P = GV2.ts.pend; if (!P) return; clearTimeout(P.t); GV2.ts.pend = null; GV2.tcCobrar(P.chave); };
+GV2.tsPend = function (k) { return (GV2.ts.pends || []).filter(function (P) { return P.k === k; })[0] || null; };
+GV2.tsPedirSai = function (P) {
+  GV2.ts.pends = (GV2.ts.pends || []).filter(function (x) { return x !== P; });
+  const cb = GV2.estado.cobrados || {};
+  [P.chave, P.chave5].forEach(function (c) { if (cb[c] === 'fila') delete cb[c]; });
+
+  const T = GV2.tc.M, b = T ? T.por[P.k] : null;
+  if (!b || !b.donoId || GV2.t4Nome(b.dono) !== P.nome) { GV2.toast('O pedido para ' + P.nome + ' não saiu: o bairro mudou enquanto esperava. Peça de novo.', 'erro'); GV2.pintar(); return; }
+  Promise.resolve(GV2.tcCobrar(P.chave)).then(function () { if (cb[P.chave] && cb[P.chave] !== '…' && !cb[P.chave5]) cb[P.chave5] = cb[P.chave]; GV2.pintar(); });
+};
 GV2.tsPedir = function (k) {
   const M = GV2.tn.M, T = GV2.tc.M, b = T ? T.por[k] : null;
   if (!M || !b || !b.donoId) return;
-  const chave = 'tc:b:' + k + ':' + M.hoje;
-  if ((GV2.estado.cobrados || {})[chave] || (GV2.ts.pend && GV2.ts.pend.k === k)) return;
-  GV2.tsPedirJa();
-  const P = GV2.ts.pend = { k: k, chave: chave, nome: GV2.t4Nome(b.dono), bairro: b.nome };
-  P.t = setTimeout(function () { if (GV2.ts.pend === P) { GV2.ts.pend = null; GV2.tcCobrar(chave); } }, GV2.TS.DESFAZ);
+  const chave = 'tc:b:' + k + ':' + M.hoje, chave5 = 't5:b:' + k + ':' + M.hoje;
+  GV2.estado.cobrados = GV2.estado.cobrados || {};
+
+  if (GV2.estado.cobrados[chave] || GV2.estado.cobrados[chave5] || GV2.tsPend(k)) return;
+  const P = { k: k, chave: chave, chave5: chave5, nome: GV2.t4Nome(b.dono), bairro: b.nome };
+
+  GV2.estado.cobrados[chave] = 'fila'; GV2.estado.cobrados[chave5] = 'fila';
+  P.t = setTimeout(function () { GV2.tsPedirSai(P); }, GV2.TS.DESFAZ);
+  GV2.ts.pends = (GV2.ts.pends || []).concat([P]);
   GV2.pintar();
 };
-GV2.tsDesfazer = function () { const P = GV2.ts.pend; if (!P) return; clearTimeout(P.t); GV2.ts.pend = null; GV2.toast('Pedido desfeito. Nada foi enviado.'); GV2.pintar(); };
+
+GV2.tsDesfazer = function () {
+  const ps = GV2.ts.pends || [], P = ps[ps.length - 1];
+  if (!P) return;
+  clearTimeout(P.t); GV2.ts.pends = ps.slice(0, -1);
+  [P.chave, P.chave5].forEach(function (c) { if (GV2.estado.cobrados && GV2.estado.cobrados[c] === 'fila') delete GV2.estado.cobrados[c]; });
+  GV2.toast('Pedido desfeito. Nada foi enviado.'); GV2.pintar();
+};
 GV2.tsPedirHTML = function (M, b, p, avisado) {
-  const nome = GV2.t4Nome(b.dono), chave = 'tc:b:' + b.k + ':' + M.hoje, c = (GV2.estado.cobrados || {})[chave];
-  if (GV2.ts.pend && GV2.ts.pend.k === b.k) return '<span class="ts-ped is-ok">' + GV2.e('Pedido enviado para ' + nome) + '</span>';
+  const nome = GV2.t4Nome(b.dono), chave = 'tc:b:' + b.k + ':' + M.hoje, cb = GV2.estado.cobrados || {}, c = cb[chave] || cb['t5:b:' + b.k + ':' + M.hoje];
+  if (GV2.tsPend(b.k) || c === 'fila') return '<span class="ts-ped is-ok">' + GV2.e('Pedido enviado para ' + nome) + '</span>';
   if (c) return '<span class="ts-ped is-ok">' + GV2.e(c === '…' ? 'Enviando…' : 'Pedido enviado para ' + nome) + '</span>';
   if (avisado) return '<span class="ts-ped">já foi no recado</span>';
   return '<button type="button" class="ts-ped is-bt" data-gv2="ts:pedir:' + GV2.e(b.k) + '">' + GV2.e('Pedir para ' + nome + ' ir lá') + '</button>';
@@ -54502,7 +54606,7 @@ GV2.tsBotao = function (M, T, A) {
   if (T.semChao || T.semRef) return '<span class="ts-av is-off">Avisar o time: fonte fora</span>';
   if (A.falhou.length) return '';
   if (!A.falta.length) return '<span class="ts-av is-txt">' + GV2.e('Avisado' + (A.ult ? ' em ' + GV2.ddmm(A.ult) : ' nesta semana')) + ' <button type="button" class="ts-lk" data-gv2="ts:gav:recado">ver o recado</button></span>';
-  return '<button type="button" class="tn-bt is-verm ts-av" data-gv2="ts:avisar">' + GV2.e(A.ja.length ? 'Avisar as ' + A.falta.length + ' que faltam' : 'Avisar o time') + '</button>';
+  return '<button type="button" class="tn-bt is-verm ts-av" data-gv2="ts:avisar">' + GV2.e(A.ja.length ? GV2.tsFaltam(A.falta.length) : 'Avisar o time') + '</button>';
 };
 GV2.render.tsLendo = function () {
   const q = function () { return '<div class="ts-a"><i class="gv2-esq" style="height:12px;width:38%"></i><i class="gv2-esq" style="height:18px;width:92%"></i><i class="gv2-esq" style="height:12px;width:55%"></i></div>'; };
@@ -54526,7 +54630,9 @@ GV2.tsMapaLer = function (forcar) {
     if (!Array.isArray(d.clientes) || !d.itens) throw new Error('resposta vazia');
     C.cli = d.clientes.map(function (a) { return { pk: a[0], lat: Number(a[1]), lng: Number(a[2]), nome: a[3] }; });
     const R = GV2.tc.refL = GV2.tc.refL || {};
-    Object.keys(d.itens).forEach(function (k) { R[k] = { itens: d.itens[k] || [], lendo: false, erro: null }; });
+
+    Object.keys(d.itens).forEach(function (k) { if (!R[k] || R[k].erro || (R[k].slim && !R[k].lendo)) R[k] = { itens: d.itens[k] || [], lendo: false, erro: null, slim: true }; });
+    GV2.ts.refN = (GV2.ts.refN || 0) + 1;
     C.todas = true; C.erro = null;
   }).catch(function (e) { C.erro = String((e && (e.message || e.code)) || 'erro'); C.todas = false; }).then(function () {
     C.em = Date.now(); C.lendo = null;
@@ -54535,23 +54641,42 @@ GV2.tsMapaLer = function (forcar) {
   return C.lendo;
 };
 
+GV2.tsVisPronta = function () {
+  if ((GV2.pv2 && GV2.pv2.vis) || GV2.ts.visLiberado) return true;
+  if (!GV2.ts.visAgenda) GV2.ts.visAgenda = setTimeout(function () { GV2.ts.visLiberado = true; if (GV2.estado.aba === 'terr') GV2.pintarCalmo(); }, GV2.TS.VIS_ATRASO);
+  return false;
+};
+
 GV2.tsAchados = function (M, T, pr, pes) {
+  const V = GV2.pv2 || {}, mapa = GV2.ts.mapa || {};
+  const ch = [T.v, M.v, pr, pes || '', V.vis ? V.vis.length : (GV2.ts.visLiberado ? 'lib' : 'x'), V.visErro || '', mapa.em || 0, GV2.tsRefVer()].join('|');
+  const G = GV2.ts.achMemo = GV2.ts.achMemo || {};
+  if (G.ch === ch) return G.v;
+  G.ch = ch; G.v = GV2.tsAchadosCalc(M, T, pr, pes);
+  return G.v;
+};
+
+GV2.tsRefVer = function () { return GV2.ts.refN || 0; };
+GV2.tsAchadosCalc = function (M, T, pr, pes) {
   const out = [], pl = GV2.pl, N = GV2.tnN, LIM = GV2.TS.ACHADOS;
   const meu = function (b) { return !pes || String(b.donoId) === String(pes); };
   const dono = function (b) { return b.dono ? 'Bairro de ' + GV2.t4Nome(b.dono) : 'Bairro sem dono'; };
   const bs = GV2.tcBairros(T, pr).filter(meu);
 
+  const usados = {};
   const paradas = T.semRef ? [] : bs.filter(function (b) { return b.r500 > 0 && b.vis === 0; }).sort(function (a, b) { return b.r500 - a.r500 || b.cli - a.cli; }).slice(0, LIM.parada);
   paradas.forEach(function (b) {
+    usados[b.k] = true;
     out.push({ tipo: 'parada', tom: 'acao', rot: 'Oportunidade parada', k: b.k, b: b, frase: b.nome + ' tem ' + pl(b.r500, 'porta perto de cliente nosso', 'portas perto de cliente nosso') + ' e ninguém foi lá.',
       apoio: dono(b) + (b.cli ? ' · ' + pl(b.cli, 'cliente nosso', 'clientes nossos') + ' no bairro' : '') });
   });
 
-  const R = GV2.tcRende(M, pr), daPessoa = function (z) { const b = T.por[z.k]; return !pes || (b && (String(b.donoId) === String(pes) || (b.quem || []).some(function (q) { return String(q.id) === String(pes); }))); };
+  const R = GV2.tsVisPronta() ? GV2.tcRende(M, pr) : { lendo: true }, daPessoa = function (z) { const b = T.por[z.k]; return !pes || (!!b && String(b.donoId) === String(pes)); };
   if (R.lendo) out.push({ tipo: 'lendo', tom: '', rot: 'Onde rende', frase: 'Lendo as visitas das últimas 4 semanas…', apoio: '' });
   else if (R.erro) out.push({ tipo: 'fora', tom: 'av', rot: 'Onde rende', frase: 'Fonte fora: as visitas não carregaram.', apoio: 'Os achados de visita e demo ficam de fora até carregar.', acoes: [['Tentar de novo', 'tc:ler']] });
   const rl = R.lista ? R.lista.filter(daPessoa) : [];
-  rl.filter(function (z) { return z.atoa; }).sort(function (a, b) { return b.visitados - a.visitados; }).slice(0, LIM.sola).forEach(function (z) {
+  rl.filter(function (z) { return z.atoa && !usados[z.k]; }).sort(function (a, b) { return b.visitados - a.visitados; }).slice(0, LIM.sola).forEach(function (z) {
+    usados[z.k] = true;
     out.push({ tipo: 'sola', tom: 'av', rot: 'Sola gasta sem retorno', k: z.k, b: T.por[z.k] || null, frase: 'Em ' + z.nome + ' o time visitou ' + pl(z.visitados, 'restaurante', 'restaurantes') + ' e nenhum chegou à demo.',
       apoio: T.por[z.k] ? dono(T.por[z.k]) : '' });
   });
@@ -54564,15 +54689,14 @@ GV2.tsAchados = function (M, T, pr, pes) {
 
       const dentro = (x.z || []).reduce(function (a, z) { const b = T.por[z.k]; return a + (b && String(b.donoId) === id ? (Number(z.n) || 0) : 0); }, 0);
       const meus = T.B[p.pk].filter(function (b) { return String(b.donoId) === id && (b.soma > 0 || b.vis > 0); }).length;
-      if (meus > 0 && vis >= GV2.TS.FORA_MIN && dentro / vis < GV2.TS.FORA_PCT) out.push({ tipo: 'fora-bairro', tom: 'av', rot: 'Anda fora dos bairros que tem', pid: id, ordem: 4,
+      const longe = (x.z || []).filter(function (z) { const b = T.por[z.k]; return !b || String(b.donoId) !== id; })[0];
+      if (meus > 0 && dentro / vis < GV2.TS.FORA_PCT) out.push({ tipo: 'fora-bairro', tom: 'av', rot: 'Anda fora dos bairros que tem', pid: id, ordem: 4,
         frase: 'Das ' + vis + ' visitas de ' + nome + ', ' + (dentro ? 'só ' + dentro + (dentro === 1 ? ' foi' : ' foram') : 'nenhuma foi') + ' em bairro de ' + nome + '.',
-        apoio: x.z && x.z[0] ? 'Onde mais foi: ' + x.z[0].nome + ' (' + pl(Number(x.z[0].n) || 0, 'visita', 'visitas') + ')' : '' });
+        apoio: longe ? 'Onde mais foi fora: ' + longe.nome + ' (' + pl(Number(longe.n) || 0, 'visita', 'visitas') + ')' : '' });
     }
   });
 
-  const jaTem = {};
-  paradas.forEach(function (b) { jaTem[b.k] = true; });
-  if (!T.semChao) bs.filter(function (b) { return b.cli >= 5 && b.vis === 0 && !jaTem[b.k]; }).sort(function (a, b) { return b.cli - a.cli; }).slice(0, LIM.cli).forEach(function (b) {
+  if (!T.semChao) bs.filter(function (b) { return b.cli >= 5 && b.vis === 0 && !usados[b.k]; }).sort(function (a, b) { return b.cli - a.cli; }).slice(0, LIM.cli).forEach(function (b) {
     out.push({ tipo: 'cli', tom: 'av', rot: 'Cliente nosso sem visita por perto', k: b.k, b: b, frase: b.nome + ' tem ' + pl(b.cli, 'cliente nosso', 'clientes nossos') + ' e ninguém foi lá.', apoio: dono(b), ordem: 5 });
   });
   gente.forEach(function (p) {
@@ -54584,7 +54708,7 @@ GV2.tsAchados = function (M, T, pr, pes) {
     const vencem = GV2.TN.PK.reduce(function (a, pk) { return pr !== 'todas' && pr !== pk ? a : a + M.B[pk].lista.reduce(function (x, b) { return x + (b.noResumo ? (Number(b.vencem) || 0) : 0); }, 0); }, 0);
     if (vencem) out.push({ tipo: 'vence', tom: 'av', rot: 'Vai vencer', ordem: 6, frase: N(vencem) + (vencem === 1 ? ' restaurante novo vai vencer' : ' restaurantes novos vão vencer') + ' sem visita nas próximas duas semanas.', apoio: 'Dá para redistribuir a quem anda perto.', acoes: [['Abastecer a semana', 'tn:abastecer']] });
   }
-  rl.filter(function (z) { return z.demo > 0 && z.T && !z.T.pequena; }).slice(0, LIM.rende).forEach(function (z) {
+  rl.filter(function (z) { return z.demo > 0 && z.T && !z.T.pequena && !usados[z.k]; }).slice(0, LIM.rende).forEach(function (z) {
     out.push({ tipo: 'rende', tom: 'ok', rot: 'Onde a visita rende', k: z.k, b: T.por[z.k] || null, ordem: 7, frase: 'Em ' + z.nome + ', ' + z.demo + ' de ' + pl(z.visitados, 'restaurante visitado', 'restaurantes visitados') + (z.demo === 1 ? ' chegou' : ' chegaram') + ' à demo.', apoio: T.por[z.k] ? dono(T.por[z.k]) : '' });
   });
   const peso = { parada: 1, lendo: 2, fora: 2, sola: 2 };
@@ -54601,12 +54725,12 @@ GV2.render.tsAchados = function (M, T, ps, A) {
     if (a.k) acoes += '<button type="button" class="ts-lk" data-gv2="' + (ponto && !empilha ? 'ts:foco:' : 'tn:b:') + e(a.k) + '">' + (ponto && !empilha ? (on ? 'voltar à praça' : 'ver no mapa') : 'abrir a ficha') + '</button>';
     if (a.k && ponto && !empilha) acoes += '<button type="button" class="ts-lk" data-gv2="tn:b:' + e(a.k) + '">ficha do bairro</button>';
     if (b && b.donoId && (a.tipo === 'parada' || a.tipo === 'cli')) { const dn = ps.filter(function (p) { return p.id === String(b.donoId); })[0]; acoes += GV2.tsPedirHTML(M, b, dn || null, !!(dn && GV2.tsAvisado(dn) && dn.bairros.some(function (x) { return x.k === b.k; }))); }
-    if (a.pid) acoes += '<button type="button" class="ts-lk" data-gv2="ts:gav:pessoa:' + e(a.pid) + '">' + e('a carteira de ' + GV2.t4Nome(GV2.base.porId[a.pid] ? GV2.base.porId[a.pid].nome : '')) + '</button>';
+    if (a.pid) acoes += '<button type="button" class="ts-lk" data-gv2="ts:gav:pessoa:' + e(a.pid) + '">' + e('a carteira de ' + GV2.t4Nome(GV2.tsPorId()[a.pid] ? GV2.tsPorId()[a.pid].nome : '')) + '</button>';
     (a.acoes || []).forEach(function (x) { acoes += '<button type="button" class="ts-lk" data-gv2="' + e(x[1]) + '">' + e(x[0]) + '</button>'; });
     return '<article class="ts-a' + (a.tom ? ' is-' + a.tom : '') + (on ? ' is-on' : '') + '"' + (a.k ? ' data-tc-b="' + e(a.k) + '"' : '') + '><small>' + e(a.rot) + '</small><p>' + e(a.frase) + '</p>'
       + (a.apoio ? '<span>' + e(a.apoio) + '</span>' : '') + (acoes ? '<div class="ts-a-ac">' + acoes + '</div>' : '') + '</article>';
   }).join('');
-  const quem = s.tsPes && GV2.base.porId[s.tsPes] ? GV2.t4Nome(GV2.base.porId[s.tsPes].nome) : '';
+  const quem = s.tsPes && GV2.tsPorId()[s.tsPes] ? GV2.t4Nome(GV2.tsPorId()[s.tsPes].nome) : '';
   const vazio = '<p class="ts-vazio">' + e(quem ? 'Nada fora do lugar com ' + quem + ' neste recorte.' : 'Nada fora do lugar neste recorte.') + '</p>';
   const semana = A && A.alvo.length ? '<button type="button" class="tn-bt is-36" data-gv2="ts:gav:semana">' + e(A.falta.length ? 'A semana de cada um e o recado' : 'A semana de cada um (time avisado)') + '</button>' : '';
   const pe = '<div class="ts-ach-pe">' + semana + '<button type="button" class="tn-bt is-36" data-gv2="tn:abastecer">Abastecer a semana</button><button type="button" class="ts-lk" data-gv2="ts:gav:bairros">Todos os bairros</button><button type="button" class="ts-lk" data-gv2="ts:gav:rende">Onde rende</button>'
@@ -54644,7 +54768,7 @@ GV2.render.tsCorpo = function (M, T, ps, A) {
   else if (C.erro) avisos += '<div class="ts-fx is-fora"><p><b>Fonte fora: os pontos dos clientes e das portas não carregaram.</b> ' + GV2.e('O mapa mostra só os bairros; os achados continuam certos. (' + C.erro + ')') + '</p><button type="button" class="tn-bt is-36 ts-cheio" data-gv2="tc:ler">Tentar de novo</button></div>';
   const achados = GV2.t4Seguro(function () { return GV2.render.tsAchados(M, T, ps, A); }, 'os achados');
   const mapa = GV2.t4Seguro(function () { return GV2.render.tsMapa(M, T, ps); }, 'o mapa');
-  const P = GV2.ts.pend;
+  const P = (GV2.ts.pends || [])[(GV2.ts.pends || []).length - 1];
   const desfaz = P ? '<div class="ts-desfaz" role="status"><span>' + GV2.e('Pedido enviado para ' + P.nome + ': ir a ' + P.bairro) + '</span><button type="button" data-gv2="ts:desfazer">Desfazer</button></div>' : '';
   return avisos + '<div class="ts-grade"><div class="ts-esq">' + (s.pr === 'todas' ? '' : GV2.tsChips(ps)) + mapa + '</div>' + achados + '</div>'
     + desfaz + (s.tsConf ? GV2.tsConfHTML(M, T, A) : '');
@@ -54681,13 +54805,13 @@ GV2.render.tsCartoes = function (M, T, ps, A) {
     }
     return '<div class="ts-p">' + nome + cel + '</div>';
   }).join('');
-  return '<div class="ts-lista is-n' + Math.min(5, ps.length) + '">' + linhas + '</div>';
+  return '<div class="ts-lista">' + linhas + '</div>';
 };
 
 GV2.render.tsLinhas = function (M, T, ps, A) {
   const e = GV2.e;
   if (!ps.length) return '<div class="ts-lista"><p class="ts-vazio">Ninguém no time.</p></div>';
-  return '<div class="ts-lista is-linhas">' + ps.map(function (p) {
+  return '<div class="ts-lista">' + ps.map(function (p) {
     const bs = p.bairros.map(function (b) { return '<button type="button" class="ts-ln-b" data-gv2="tn:b:' + e(b.k) + '"><b>' + e(b.nome) + ' <i aria-hidden="true">›</i></b><small>' + e(GV2.tsCurto(b)) + '</small></button>'; }).join('')
       + (p.bairros.length === 1 ? '<span></span>' : '');
     const m = GV2.tsMarca(p, A, true);
@@ -54698,29 +54822,37 @@ GV2.render.tsLinhas = function (M, T, ps, A) {
 };
 
 GV2.tsNuvem = function (T, pr, pes, foco) {
+  const ch = [T.v, pr, pes || '', foco || '', (GV2.ts.mapa || {}).em || 0, GV2.tsRefVer()].join('|'), G = GV2.ts.nuvMemo = GV2.ts.nuvMemo || {};
+  if (G.ch === ch) return G.v;
+  G.ch = ch; G.v = GV2.tsNuvemCalc(T, pr, pes, foco);
+  return G.v;
+};
+GV2.tsNuvemCalc = function (T, pr, pes, foco) {
   const C = GV2.ts.mapa || {}, out = [], ok = GV2.tsTemPonto, R = GV2.tc.refL || {};
   const pks = pr === 'todas' ? GV2.TN.PK : [pr];
   pks.forEach(function (pk) {
     T.B[pk].forEach(function (b) {
-      if (!ok(b)) return;
+      if (ok(b)) {
       const n = pes ? (((b.quem || []).filter(function (q) { return String(q.id) === String(pes); })[0] || {}).n || 0) : b.vis;
       if (n > 0) out.push({ t: 'vis', lat: Number(b.lat), lng: Number(b.lng), r: Math.min(34, Math.round(12 + Math.sqrt(n) * 4)) });
-      if (b.k === foco || !R[b.k] || !R[b.k].itens) return;
-      R[b.k].itens.forEach(function (x) { if (x && x.la != null && x.lo != null) out.push({ t: 'porta', lat: Number(x.la), lng: Number(x.lo), r: 4 }); });
+      }
+      if (T.semRef || b.k === foco || !R[b.k] || !R[b.k].itens) return;
+      R[b.k].itens.forEach(function (x) { if (x && x.la != null && x.lo != null && isFinite(x.la) && isFinite(x.lo) && Number(x.la) !== 0) out.push({ t: 'porta', lat: Number(x.la), lng: Number(x.lo), r: 4 }); });
     });
   });
-  (C.cli || []).forEach(function (c) { if (pks.indexOf(c.pk) >= 0) out.push({ t: 'cli', lat: c.lat, lng: c.lng, r: 5 }); });
+  (C.cli || []).forEach(function (c) { if (pks.indexOf(c.pk) >= 0) out.push({ t: 'cli', lat: c.lat, lng: c.lng, r: 5, nome: c.nome || '' }); });
   return out;
 };
 GV2.tsMapaDados = function (M, T, ps) {
-  const s = GV2.tsS(), ok = GV2.tsTemPonto, todas = s.pr === 'todas', C = GV2.ts.mapa || {};
+  const s = GV2.tsS(), ok = GV2.tsTemPonto, todas = s.pr === 'todas';
   const out = { k: todas ? 'todas' : s.pr, cam: 'ts', heat: [], manchas: [], pts: [], agora: [], linha: null, lendo: false, erro: null, foco: null, rotMax: 40, traco: true, rotClic: true, modo: 'praca', semPino: false };
   const fb = s.tsFoco ? T.por[s.tsFoco] : null;
   out.nuvem = GV2.tsNuvem(T, s.pr, s.tsPes, fb && ok(fb) ? fb.k : null);
-  out.nCli = out.nuvem.filter(function (p) { return p.t === 'cli'; }).length;
   if (fb && ok(fb)) {
     out.modo = 'foco'; out.zoomMax = 17; out.minSpan = .003; out.rotClic = false; out.espalha = true; out.elos = [];
-    const P = GV2.tsPortas(fb, fb.donoId), its = (P.itens || []).slice(0, GV2.TS.NOMAPA), cli = {};
+    const P = GV2.tsPortas(fb, fb.donoId), its = (P.itens || []).slice(0, GV2.TS.NOMAPA), cli = {}, Cm = GV2.ts.mapa || {};
+
+    if (P.lendo && !(GV2.tc.refL || {})[fb.k] && !Cm.lendo) GV2.tcRefLer(fb.k);
     out.lista = its;
 
     its.forEach(function (x) {
@@ -54763,7 +54895,6 @@ GV2.tsMapaDados = function (M, T, ps) {
     out.v = s.pr + '|' + (s.tsPes || '') + '|' + (out.pts.length ? out.pts.map(function (q) { return q.k; }).join(',') : 'praca');
     if (!out.pts.length) out.semAchado = true;
   }
-  out.assin = [out.v, out.modo, out.lendo, out.nuvem.length, T.v].join('|');
   GV2.tn.mapa = out;
   return out;
 };
@@ -54771,7 +54902,7 @@ GV2.render.tsMapa = function (M, T, ps) {
   const s = GV2.tsS(), Mp = GV2.tsMapaDados(M, T, ps), e = GV2.e, C = GV2.ts.mapa || {};
   const fb = Mp.modo === 'foco' ? T.por[s.tsFoco] : null;
   const mapa = '<div class="tn-mapa" data-gv2-tnmapa="' + e(Mp.k) + '" role="group" aria-label="' + e('mapa de ' + GV2.TS.nomes[s.pr]) + '"></div>';
-  const quem = s.tsPes && GV2.base.porId[s.tsPes] ? GV2.t4Nome(GV2.base.porId[s.tsPes].nome) : '';
+  const quem = s.tsPes && GV2.tsPorId()[s.tsPes] ? GV2.t4Nome(GV2.tsPorId()[s.tsPes].nome) : '';
   const leg = '<p class="ts-m-leg"><span><i class="ts-lg is-cli"></i>cliente nosso</span><span><i class="ts-lg is-porta"></i>porta para bater</span><span><i class="ts-lg is-vis"></i>' + e(quem ? 'onde ' + quem + ' andou' : 'onde o time andou') + '</span></p>';
   let tit, sub = '', bts = '', lista = '';
   if (fb) {
@@ -54783,10 +54914,10 @@ GV2.render.tsMapa = function (M, T, ps) {
       + Mp.lista.map(function (x, i) { return '<div class="ts-po"><i class="ts-num">' + (i + 1) + '</i><span><b>' + e(x.nome) + '</b><small>' + e(GV2.tsRef(x)) + '</small></span></div>'; }).join('')
       + (Mp.nPortas > Mp.lista.length ? '<button type="button" class="ts-lk" data-gv2="tn:b:' + e(fb.k) + '">' + e('ver as ' + Mp.nPortas + ' portas') + '</button>' : '') + '</div>';
   } else if (s.pr === 'todas') { tit = 'As três praças'; sub = 'Clique numa praça para ler o campo dela.'; }
-  else { tit = 'O campo em ' + GV2.TS.nomes[s.pr]; sub = C.lendo && !C.cli ? 'Lendo os clientes e as portas…' : Mp.semAchado ? '' : 'Clique num bairro para ver as portas e os clientes de perto.'; }
-  const card = '<div class="tc-ov ts-m-card' + (fb ? ' is-foco' : '') + '"><b>' + e(tit) + '</b>' + (sub ? '<p>' + e(sub) + '</p>' : '') + leg + '</div>';
+  else { tit = 'O campo em ' + GV2.TS.nomes[s.pr]; sub = C.lendo && !C.cli ? 'Lendo os clientes e as portas…' : Mp.semAchado ? '' : 'Clique num bairro, ou aproxime o mapa, para ler o nome de cada cliente.'; }
+  const card = '<div class="tc-ov ts-m-card"><b>' + e(tit) + '</b>' + (sub ? '<p>' + e(sub) + '</p>' : '') + leg + '</div>';
   const zoom = '<div class="tc-ov tc-zoom ts-zoom"><button type="button" data-gv2="tn:zoom:mais" aria-label="aproximar">+</button><button type="button" data-gv2="tn:zoom:menos" aria-label="afastar">−</button></div>';
-  return '<section class="ts-mapa' + (lista ? ' tem-lista' : '') + '" id="tsMapa" aria-label="mapa">' + mapa + card + bts + lista + zoom + '</section>';
+  return '<section class="ts-mapa" id="tsMapa" aria-label="mapa">' + mapa + card + bts + lista + zoom + '</section>';
 };
 
 GV2.tsConfHTML = function (M, T, A) {
@@ -54796,7 +54927,7 @@ GV2.tsConfHTML = function (M, T, A) {
     + '<p>' + e('Cada uma recebe no app os bairros da semana e as duas portas mais próximas de cada um, com o cliente para citar. Vale uma vez por semana.' + (A.ja.length ? ' ' + GV2.pl(A.ja.length, 'pessoa já recebeu e não recebe', 'pessoas já receberam e não recebem') + ' de novo.' : '')) + '</p>'
     + '<div class="ts-conf-p"><b>' + e(p0.nome) + '</b> ' + e(GV2.tcSemanaTexto(p0.w)) + '</div>'
     + (n > 1 ? '<button type="button" class="ts-lk" data-gv2="ts:gav:recado:previa">' + e('ver os ' + n + ' recados') + '</button>' : '')
-    + '<div class="ts-conf-a"><button type="button" class="tn-bt" data-gv2="ts:conf:nao">Cancelar</button><button type="button" class="tn-bt is-verm" data-gv2="ts:avisar:ok">' + e(A.ja.length ? 'Avisar as ' + n + ' que faltam' : 'Avisar o time') + '</button></div></div>';
+    + '<div class="ts-conf-a"><button type="button" class="tn-bt" data-gv2="ts:conf:nao">Cancelar</button><button type="button" class="tn-bt is-verm" data-gv2="ts:avisar:ok">' + e(A.ja.length ? GV2.tsFaltam(n) : 'Avisar o time') + '</button></div></div>';
 };
 
 GV2.tsGav = {
@@ -54862,7 +54993,7 @@ GV2.tsGav = {
     }).join('');
     return { rot: 'O recado da semana', tit: previa ? 'O que cada um vai receber no app' : 'O que cada um recebe no app', sub: 'os bairros da semana e as duas portas mais próximas, com o cliente para citar',
       corpo: (corpo || '<p class="ts-vazio">Ninguém com bairro para receber recado neste recorte.</p>')
-        + (previa ? '<div class="cv-g-pe ts-g-pe"><button type="button" class="tn-bt is-verm" data-gv2="ts:avisar:ok">' + e(A.ja.length ? 'Avisar as ' + A.falta.length + ' que faltam' : 'Avisar ' + GV2.pl(A.falta.length, 'pessoa', 'pessoas')) + '</button></div>' : '') };
+        + (previa ? '<div class="cv-g-pe ts-g-pe"><button type="button" class="tn-bt is-verm" data-gv2="ts:avisar:ok">' + e(A.ja.length ? GV2.tsFaltam(A.falta.length) : 'Avisar ' + GV2.pl(A.falta.length, 'pessoa', 'pessoas')) + '</button></div>' : '') };
   }
 };
 
@@ -54900,9 +55031,21 @@ GV2.tsFala = function (h) {
 })();
 
 GV2.tsComando = function (cmd, parte) {
-  if (cmd === 'tn' && parte[1] === 'pr') { const s = GV2.tsS(); s.tsFoco = null; s.tsPes = null; s.tsConf = false; return false; }
-  if (cmd === 'tc' && parte[1] === 'ler') { if (GV2.ts.mapa) { GV2.ts.mapa.em = 0; GV2.ts.mapa.todas = false; } return false; }
+  if (cmd === 'tn' && parte[1] === 'pr') {
+    const s = GV2.tsS();
 
+    if (s.tsIndo && GV2.estado.aba === 'terr') { GV2.toast('Espere o recado terminar de sair para trocar de praça.', 'aviso'); return true; }
+    s.tsFoco = null; s.tsPes = null; s.tsConf = false; return false;
+  }
+  if (cmd === 'tc' && parte[1] === 'ler') {
+
+    if (GV2.ts.mapa) { GV2.ts.mapa.em = 0; GV2.ts.mapa.todas = false; }
+    if (GV2.pv2 && GV2.pv2.visErro && !GV2.pv2.visLendo) { GV2.pv2.vis = null; GV2.pv2.visErro = null; if (GV2.px) GV2.px.global = null; }
+    GV2.tn.conv = {}; GV2.ts.achMemo = null; GV2.ts.nuvMemo = null;
+    return false;
+  }
+
+  if (cmd === 'tn' && (parte[1] === 'pessoa' || parte[1] === 'pes') && GV2.tsS().tsIndo) { GV2.toast('Espere o recado terminar de sair.', 'aviso'); return true; }
   if (cmd === 'tn' && (parte[1] === 'pessoa' || parte[1] === 'pes')) {
     const s = GV2.tsS(), X = GV2.tn.M ? GV2.tnX(GV2.tn.M, parte.slice(2).join(':')) : null;
     GV2.tnFecharGav(); s.tsFoco = null; s.tsConf = false; s.pes = null; s.tcAuto = false;
@@ -54912,6 +55055,7 @@ GV2.tsComando = function (cmd, parte) {
   }
   if (cmd !== 'ts') return false;
   const s = GV2.tsS(), a = parte[1], resto = parte.slice(2).join(':');
+  if ((a === 'foco' || a === 'nomapa') && s.tsIndo && resto) { const bx = GV2.tc.M ? GV2.tc.M.por[resto] : null; if (bx && bx.pk !== s.pr) { GV2.toast('Espere o recado terminar de sair para trocar de praça.', 'aviso'); return true; } }
   if (a === 'foco') {
     const T = GV2.tc.M, b = T && resto ? T.por[resto] : null;
     if (!resto || !b) { s.tsFoco = null; GV2.pintar(); return true; }
@@ -54963,7 +55107,9 @@ GV2.tsComando = function (cmd, parte) {
       if (s.tsConf) { s.tsConf = false; GV2.pintar(); } else if (s.tsFoco) { s.tsFoco = null; GV2.pintar(); }
     });
 
-    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', function () { GV2.tsPedirJa(); });
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', function (ev) { if ((GV2.ts.pends || []).length) { ev.preventDefault(); ev.returnValue = ''; } });
+
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') (GV2.ts.pends || []).slice().forEach(function (P) { clearTimeout(P.t); GV2.tsPedirSai(P); }); });
   }
 })();
 

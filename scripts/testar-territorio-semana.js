@@ -100,7 +100,7 @@ const REFS = [['vv|vitoria|centro', 30, 40], ['vv|vitoria|jardim camburi', 2, 5]
 const CLIENTES = [['vv', -20.3203, -40.3401, 'Yalla Café'], ['vv', -20.3212, -40.3404, 'Padaria Sol'], ['vv', -20.2576, -40.2694, 'Sabor <i>da</i> Ilha'], ['rj', -22.9, -43.3, 'Cliente do Rio'], ['sp', -23.55, -46.63, 'Cliente de SP']];
 const abrir = async (cod, op) => {
   op = op || {};
-  const pedidos = [], enviados = [], toasts = [], guardado = {};
+  const pedidos = [], enviados = [], toasts = [], guardado = {}, listas = [];
   const resp = (data, erro) => ({ then: (a, b) => Promise.resolve({ data, error: erro || null }).then(a, b) });
   global.localStorage = { getItem: k => (k in guardado ? guardado[k] : null), setItem: (k, v) => { guardado[k] = String(v); } };
   const avisados = op.avisados || [];
@@ -112,14 +112,25 @@ const abrir = async (cod, op) => {
       if (nome === 'territorio_referencias') return resp(op.semRef ? null : { lido_em: '2026-11-17T14:52:00Z', bairros: REFS });
       if (nome === 'territorio_mapa') return op.semMapa ? resp(null, { message: 'função não existe' }) : resp({ lido_em: '2026-11-17T14:52:00Z', clientes: CLIENTES, itens: Object.fromEntries(REFS.map(r => [r[0], PORTAS])) });
       if (nome === 'territorio_referencias_varias') return resp({ itens: Object.fromEntries((args.p_ks || []).map(k => [k, PORTAS])) });
-      if (nome === 'territorio_referencias_lista') return resp({ itens: PORTAS });
+      if (nome === 'territorio_referencias_lista' && op.listaFora) { listas.push(args && args.p_k); return resp(null, { message: 'caiu' }); }
+      if (nome === 'territorio_referencias_lista') { listas.push((args && args.p_k) + ' @ ' + new Error().stack.split(String.fromCharCode(10)).slice(3, 7).map(l => (l.match(/at ([^ ]+)/) || [])[1]).join(' < ')); return resp({ itens: PORTAS }); }
       if (nome === 'visitas_com_prova') return resp([]);
       return resp(null);
     },
     from: (t) => {
       pedidos.push('from:' + t);
-      const o = resp(t === 'sugestoes_planos' ? avisados.map(id => ({ owner_id: id, created_at: '2026-11-16T13:00:00Z' })) : [], t === 'sugestoes_planos' && op.bancoFora ? { message: 'fora' } : null);
-      ['select', 'eq', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; });
+      let filtro = null;
+      const err = t === 'sugestoes_planos' && (op.bancoFora || (op.bancoForaPorPessoa && false)) ? { message: 'fora' } : null;
+      const o = { then: (a, b) => {
+        const linhas = t === 'sugestoes_planos' ? avisados.map(id => ({ owner_id: id, created_at: '2026-11-16T13:00:00Z' })) : [];
+        const data = filtro ? linhas.filter(r => r.owner_id === filtro) : linhas;
+        const e2 = t === 'sugestoes_planos' && filtro && op.bancoForaPorPessoa ? { message: 'fora' } : err;
+        /* outra aba: logo depois da primeira pergunta (sem filtro), ela avisa estas pessoas */
+        if (t === 'sugestoes_planos' && !filtro && op.outraAba && !op.outraAbaFeita) { op.outraAbaFeita = true; setTimeout(() => op.outraAba.forEach(id => avisados.push(String(id))), 0); }
+        return Promise.resolve({ data: e2 ? null : data, error: e2 }).then(a, b);
+      } };
+      ['select', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; });
+      o.eq = (c, v) => { if (c === 'owner_id') filtro = String(v); return o; };
       return o;
     }
   };
@@ -135,7 +146,7 @@ const abrir = async (cod, op) => {
   const pessoas = ex.map(e => ({ id: e.owner_id, nome: e.nome, praca: { rj: 'Rio de Janeiro', sp: 'São Paulo', vv: 'Vila Velha/ES' }[e.praca], iniciais: 'E', negocios: [], hoje: { status: 'sem', paradas_plano: 9, visitas_com_prova: 6, visitas_todas: 6, posicao: null } }));
   GV2.base = { agora: { iso: '2026-11-17', min: 12 * 60, dow: 2 }, pessoas, porId: Object.fromEntries(pessoas.map(p => [p.id, p])), negocios: [], cru: { fichas: [] }, faltas: [] };
   GV2.estado = Object.assign(GV2.estado || {}, { aba: 'terr', cobrados: {} });
-  GV2.TS.DESFAZ = 25;
+  GV2.TS.DESFAZ = 25; GV2.TS.VIS_ATRASO = op.visAtraso != null ? op.visAtraso : 0;
   const espera = async (ms) => { for (let i = 0; i < 8; i++) await new Promise(r => setTimeout(r, ms || 3)); };
   GV2.render.terr(); await espera();
   await (GV2.t4 && GV2.t4.cache.todas && GV2.t4.cache.todas.lendo);
@@ -145,7 +156,7 @@ const abrir = async (cod, op) => {
   GV2.render.terr(); await espera(); await espera();
   GV2.render.terr(); await espera();
   const h = GV2.render.terr();
-  return { GV2, pedidos, enviados, toasts, guardado, h, espera, pinturas: () => pinturas };
+  return { GV2, pedidos, enviados, toasts, guardado, h, espera, listas, pinturas: () => pinturas };
 };
 const conta = (h, re) => (h.match(re) || []).length;
 const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -266,7 +277,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   {
     const J = await abrir(codigo, { avisados: [alvo[0].id] }), GJ = J.GV2;
     clicar(GJ, 'ts:gav:semana'); const gj = GJ.rxGavConteudo();
-    checar('quem o banco diz que já recebeu aparece avisado, com o dia, e o botão vira "Avisar as N que faltam"', alvo.length < 2 ? /Avisado em 16\/11/.test(gj.corpo) : gj.corpo.indexOf('>Avisar as ' + (alvo.length - 1) + ' que faltam<') > 0 && /Recado enviado em 16\/11\./.test(gj.corpo), texto(gj.corpo).slice(0, 200));
+    checar('quem o banco diz que já recebeu aparece avisado, com o dia, e o botão vira "Avisar as N que faltam"', alvo.length < 2 ? /Avisado em 16\/11/.test(gj.corpo) : gj.corpo.indexOf('>' + GJ.tsFaltam(alvo.length - 1) + '<') > 0 && /Recado enviado em 16\/11\./.test(gj.corpo), texto(gj.corpo).slice(0, 200));
     clicar(GJ, 'ts:avisar:ok'); await J.espera(); await J.espera();
     checar('quem já recebeu não recebe de novo', J.enviados.every(x => x.id !== alvo[0].id) && J.enviados.length === alvo.length - 1, JSON.stringify(J.enviados.map(x => x.id)));
   }
@@ -300,13 +311,13 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     const pessoa = (id, nome, vis, z, sem, fila) => ({ pk: 'vv', x: { e: { owner_id: id, nome: nome, sem: sem || 0, fila: fila || 0 }, vis: vis, z: z } });
     G.tnPessoas = () => [pessoa('31', 'Rodrigo Brandão', 40, [{ k: 'vv|vitoria|jardim camburi', nome: 'Jardim Camburi', n: 6 }, { k: 'vv|serra|lagoa de carapebus', nome: 'Lagoa de Carapebus', n: 34 }], 5, 20), pessoa('32', 'Jean Guerra', 2, [], 20, 90)];
     G.tcRende = () => ({ lista: [{ k: 'vv|vitoria|jardim da penha', nome: 'Jardim da Penha', visitados: 14, demo: 0, atoa: true, T: { pct: 0, pequena: false, t: '0 de 14' } }, { k: 'vv|serra|lagoa de carapebus', nome: 'Lagoa de Carapebus', visitados: 9, demo: 3, atoa: false, T: { pct: 33, pequena: false, t: '33% · 3 de 9' } }, { k: 'vv|x|pequeno', nome: 'Pequeno', visitados: 2, demo: 1, atoa: false, T: { pct: null, pequena: true, t: '1 de 2' } }] });
-    const a2 = G.tsAchados(M, T, 'vv', null), f = t => a2.filter(a => a.tipo === t).map(a => a.frase);
+    const a2 = G.tsAchadosCalc(M, T, 'vv', null), f = t => a2.filter(a => a.tipo === t).map(a => a.frase);
     checar('sola gasta sem retorno: 10 ou mais restaurantes visitados e nenhum na demo', f('sola').join() === 'Em Jardim da Penha o time visitou 14 restaurantes e nenhum chegou à demo.', f('sola').join(' | '));
     checar('onde a visita rende: só com amostra de 3 ou mais; a amostra pequena fica de fora', f('rende').join() === 'Em Lagoa de Carapebus, 3 de 9 restaurantes visitados chegaram à demo.', f('rende').join(' | '));
-    checar('anda fora dos bairros que tem: menos de 40% das visitas em bairro da própria pessoa (com 10 visitas ou mais)', f('fora-bairro').join() === 'Das 40 visitas de Rodrigo, só 6 foram em bairro de Rodrigo.' && a2.filter(a => a.tipo === 'fora-bairro')[0].apoio === 'Onde mais foi: Jardim Camburi (6 visitas)', f('fora-bairro').join(' | ') + ' / ' + (a2.filter(a => a.tipo === 'fora-bairro')[0] || {}).apoio);
+    checar('anda fora dos bairros que tem: menos de 40% das visitas em bairro da própria pessoa (com 10 visitas ou mais)', f('fora-bairro').join() === 'Das 40 visitas de Rodrigo, só 6 foram em bairro de Rodrigo.' && a2.filter(a => a.tipo === 'fora-bairro')[0].apoio === 'Onde mais foi fora: Lagoa de Carapebus (34 visitas)', f('fora-bairro').join(' | ') + ' / ' + (a2.filter(a => a.tipo === 'fora-bairro')[0] || {}).apoio);
     checar('quase não foi à rua e carteira estourada', f('pouco').join() === 'Jean fez 2 visitas com prova em 4 semanas.' && f('carteira').join() === 'Jean leva 20 semanas para visitar os 90 restaurantes novos que tem.', f('pouco').join() + ' / ' + f('carteira').join());
     G.tcRende = () => ({ lendo: true });
-    checar('enquanto as visitas carregam, o achado diz que está lendo (nenhum número de visita inventado)', G.tsAchados(M, T, 'vv', null).some(a => a.tipo === 'lendo') && !G.tsAchados(M, T, 'vv', null).some(a => a.tipo === 'sola' || a.tipo === 'rende'));
+    checar('enquanto as visitas carregam, o achado diz que está lendo (nenhum número de visita inventado)', G.tsAchadosCalc(M, T, 'vv', null).some(a => a.tipo === 'lendo') && !G.tsAchadosCalc(M, T, 'vv', null).some(a => a.tipo === 'sola' || a.tipo === 'rende'));
     G.tnPessoas = g0; G.tcRende = r0;
   }
   checar('o motivo é frase e nunca diz "0 visitas"', G.tsMotivo({ cli: 25, r500: 3, base: 0, novos: 0, vis: 0, dono: 'Rodrigo B' }, T) === '25 clientes nossos e ninguém foi lá.' && G.tsMotivo({ cli: 4, r500: 23, base: 0, novos: 0, vis: 1 }, T) === '23 portas perto de cliente nosso e pouca visita.' && G.tsMotivo({ cli: 33, r500: 2, base: 0, novos: 0, vis: 9, dono: 'Marco A' }, T) === '33 clientes nossos; Marco não foi lá.');
@@ -317,12 +328,112 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     checar('pessoa sem nenhum bairro e pessoa sem bairro para sugerir: duas frases diferentes, cada uma com a saída dela', /Jean ainda não tem bairro\./.test(semB) && /data-gv2="tn:abastecer">Dar bairro a Jean</.test(semB) && /Sem bairro para sugerir nesta semana\./.test(semB) && /data-gv2="ts:gav:bairros">Escolher um bairro para Larah</.test(semB));
   }
 
+  /* ── leve: o que não muda não é refeito ── */
+  {
+    const a1 = G.tsAchados(M, T, 'vv', null), a2 = G.tsAchados(M, T, 'vv', null), a3 = G.tsAchados(M, T, 'vv', rod.id);
+    checar('os achados são guardados: a segunda pintura devolve os mesmos, e trocar de pessoa refaz', a1 === a2 && a3 !== a1);
+    const n1 = G.tsNuvem(T, 'vv', null, null), n2 = G.tsNuvem(T, 'vv', null, null), n3 = G.tsNuvem(T, 'vv', rod.id, null);
+    checar('os pontos do mapa também: a mesma lista na segunda pintura, outra com outra pessoa', n1 === n2 && n3 !== n1 && n1.length > 0);
+    /* numa tela nova (cada abertura troca o banco falso: os pedidos contam só desta) */
+    await new Promise(r => setTimeout(r, 150)); /* as telas abertas antes terminam o que estavam lendo */
+    const E = await abrir(codigo), GE = E.GV2, lista = () => E.pedidos.filter(p => p === 'territorio_referencias_lista').length;
+    const R = GE.tc.refL['vv|vitoria|centro'];
+    checar('as portas que vêm na leitura do mapa ficam marcadas como enxutas (a ficha completa a lista quando abre)', R && R.slim === true && Array.isArray(R.itens));
+    clicar(GE, 'ts:avisar:ok'); await E.espera(); await E.espera();
+    checar('o recado não relê as portas que a leitura do mapa já trouxe', E.enviados.length > 0 && lista() === 0, lista() + ' leituras · ' + E.enviados.length + ' recados · ' + E.listas.join(' | '));
+    GE.estado.rxGav = { t: 'tn6', k: 'bairro', a: 'vv|vitoria|centro' }; GE.tnGavBairro(GE.tn.M, 'vv|vitoria|centro'); await E.espera();
+    const R2 = GE.tc.refL['vv|vitoria|centro'];
+    checar('abrir a ficha do bairro lê a lista completa UMA vez, e as portas não somem enquanto lê', lista() === 1 && R2.slim === false && R2.itens.length === PORTAS.length, lista() + ' leituras · slim ' + R2.slim + ' · itens ' + (R2.itens || []).length);
+    GE.tnGavBairro(GE.tn.M, 'vv|vitoria|centro'); await E.espera();
+    checar('abrir a ficha de novo não lê de novo', lista() === 1);
+    GE.estado.rxGav = null;
+    const LV = await abrir(codigo, { visAtraso: 60000 });
+    checar('as visitas de 4 semanas NÃO são lidas na abertura: a tela pinta antes, e o achado diz que está lendo', LV.pedidos.indexOf('visitas_com_prova') < 0 && LV.GV2.tsAchados(LV.GV2.tn.M, LV.GV2.tc.M, 'vv', null).some(a => a.tipo === 'lendo'), LV.pedidos.join(', '));
+    clearTimeout(LV.GV2.ts.visAgenda); LV.GV2.ts.visLiberado = true; LV.GV2.render.terr(); await LV.espera(); LV.GV2.render.terr();
+    checar('passado o atraso, as visitas são lidas uma vez e os achados de visita entram', LV.pedidos.filter(p => p === 'visitas_com_prova').length === 1 && !LV.GV2.tsAchados(LV.GV2.tn.M, LV.GV2.tc.M, 'vv', null).some(a => a.tipo === 'lendo'), LV.pedidos.join(', '));
+  }
+
+  /* ── a revisão independente (02/12/26): cada defeito tem a sua conferência ── */
+  {
+    checar('o plural do botão: "Avisar quem falta" com uma pessoa, "Avisar as N que faltam" com mais', G.tsFaltam(1) === 'Avisar quem falta' && G.tsFaltam(3) === 'Avisar as 3 que faltam');
+    /* o alvo é o da confirmação: trocar de praça no meio do envio não muda quem recebe, e a praça espera o envio */
+    const X = await abrir(codigo), GX = X.GV2, psx = GX.tsPessoas(GX.tn.M, GX.tc.M, 'vv').filter(p => p.bairros.length).map(p => p.id);
+    const env = GX.tsAvisar(); GX.tsS().pr = 'rj'; await env; await X.espera();
+    checar('o recado vai só para quem a confirmação mostrou, mesmo trocando de praça no meio do envio', X.enviados.length === psx.length && X.enviados.every(x => psx.indexOf(x.id) >= 0), JSON.stringify(X.enviados.map(x => x.id)) + ' / ' + JSON.stringify(psx));
+    const Y = await abrir(codigo), GY = Y.GV2; GY.tsS().tsIndo = true;
+    checar('enquanto o recado sai, a troca de praça espera (o clique avisa e não troca)', clicar(GY, 'tn:pr:rj') === true && GY.tsS().pr === 'vv' && Y.toasts.some(x => /terminar de sair/.test(x)));
+    /* outra aba avisa no meio: a pergunta por pessoa, logo antes de cada envio, impede o recado em dobro */
+    const Z = await abrir(codigo, { outraAba: alvo.length >= 2 ? [alvo[1].id] : [] }), GZ = Z.GV2;
+    clicar(GZ, 'ts:avisar:ok'); await Z.espera(); await Z.espera(); await Z.espera();
+    checar('se outra aba avisou alguém enquanto esta enviava, essa pessoa não recebe de novo', alvo.length < 2 || (Z.enviados.every(x => x.id !== alvo[1].id) && Z.enviados.length === alvo.length - 1), JSON.stringify(Z.enviados.map(x => x.id)));
+    const W = await abrir(codigo, { bancoForaPorPessoa: true }), GW = W.GV2;
+    clicar(GW, 'ts:avisar:ok'); await W.espera(); await W.espera();
+    checar('se a pergunta por pessoa falha, aquela pessoa não recebe e fica em "não recebeu" (o botão não trava em Avisando…)', W.enviados.length === 0 && GW.tsS().tsFalhou.length === alvo.length && GW.tsS().tsIndo === false);
+    /* o pedido com Desfazer: cada um com o seu tempo; a ficha vê a fila */
+    const Q = await abrir(codigo), GQ = Q.GV2, bs = [].concat(...GQ.tsPessoas(GQ.tn.M, GQ.tc.M, 'vv').map(p => p.bairros)).filter(b => b.donoId);
+    if (bs.length >= 2) {
+      clicar(GQ, 'ts:pedir:' + bs[0].k); clicar(GQ, 'ts:pedir:' + bs[1].k);
+      checar('um pedido novo não dispara o anterior: os dois ficam na fila, nada sai na hora', Q.enviados.length === 0 && GQ.ts.pends.length === 2);
+      checar('a ficha do bairro vê o pedido na fila e não oferece outro', /Pedido na fila \(6 s\)/.test(GQ.tnBtCobrar('tc:b:' + bs[0].k + ':' + GQ.tn.M.hoje, 'Cobrar X', false, 'tccobrar')));
+      clicar(GQ, 'ts:desfazer'); await Q.espera(12);
+      checar('Desfazer desfaz o último; o primeiro sai no tempo dele, uma vez', Q.enviados.length === 1 && Q.enviados[0].texto.indexOf(bs[0].nome) > 0 && GQ.ts.pends.length === 0, JSON.stringify(Q.enviados.map(x => x.texto.slice(0, 60))));
+    }
+    /* "Tentar de novo" relê as visitas */
+    G.pv2.vis = []; G.pv2.visErro = 'caiu'; clicar(G, 'tc:ler');
+    checar('"Tentar de novo" também relê as visitas (o erro não fica guardado)', G.pv2.vis === null && G.pv2.visErro === null);
+    await A.espera(); G.render.terr(); await A.espera();
+    /* o filtro de pessoa nos achados de visita: só o bairro dela */
+    const r0 = G.tcRende; G.tcRende = () => ({ lista: [{ k: 'vv|vitoria|jardim da penha', nome: 'Jardim da Penha', visitados: 14, demo: 0, atoa: true, T: { pct: 0, pequena: false, t: '0 de 14' } }] });
+    const donoJP = String(T.por['vv|vitoria|jardim da penha'].donoId), outro = ps.filter(p => p.id !== donoJP)[0];
+    checar('com o filtro de pessoa, o achado de visita só entra se o bairro é dela', G.tsAchadosCalc(M, T, 'vv', donoJP).some(a => a.tipo === 'sola') && !G.tsAchadosCalc(M, T, 'vv', outro.id).some(a => a.tipo === 'sola'));
+    G.tcRende = r0;
+    checar('o bairro sem lng (ou lng zero) não tem ponto no mapa', G.tsTemPonto({ lat: -20.3, lng: null }) === false && G.tsTemPonto({ lat: -20.3, lng: 0 }) === false && G.tsTemPonto({ lat: -20.3, lng: -40.3 }) === true);
+  }
+
+  /* ── a segunda revisão independente (02/12/26) ── */
+  {
+    /* a lista completa que falha: estado final, lista resumida com Tentar de novo, e nada de reler a cada pintura */
+    await new Promise(r => setTimeout(r, 150));
+    const LF = await abrir(codigo, { listaFora: true }), GL = LF.GV2, kc = 'vv|vitoria|centro';
+    GL.estado.rxGav = { t: 'tn6', k: 'bairro', a: kc };
+    GL.tnGavBairro(GL.tn.M, kc); await LF.espera(); const f1 = GL.tnGavBairro(GL.tn.M, kc).corpo; GL.tnGavBairro(GL.tn.M, kc); GL.tnGavBairro(GL.tn.M, kc); await LF.espera();
+    checar('se a lista completa falha, a ficha mostra a lista resumida com "Tentar de novo" e não relê sozinha a cada pintura', LF.listas.length === 1 && /Lista resumida: o endereço, a nota e o telefone não carregaram\./.test(f1) && /data-gv2="tc:refde:vv\|vitoria\|centro"/.test(f1) && /RB CANGUSSU LTDA/.test(f1), LF.listas.length + ' leituras');
+    clicar(GL, 'tc:refde:' + kc); await LF.espera();
+    checar('"Tentar de novo" relê a lista uma vez', LF.listas.length === 2);
+    GL.estado.rxGav = null;
+    /* o pedido trava também a chave do "Cobrar" da ficha (t5:), nos dois sentidos */
+    const P2 = await abrir(codigo), GP = P2.GV2, bp = [].concat(...GP.tsPessoas(GP.tn.M, GP.tc.M, 'vv').map(p => p.bairros)).filter(b => b.donoId)[0];
+    GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] = '10:00';
+    clicar(GP, 'ts:pedir:' + bp.k);
+    checar('se o "Cobrar" da ficha já mandou o pedido deste bairro hoje, o "Pedir" da tela não manda outro', GP.ts.pends.length === 0 && /Pedido enviado para/.test(GP.tsPedirHTML(GP.tn.M, bp, null, false)));
+    delete GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje];
+    clicar(GP, 'ts:pedir:' + bp.k);
+    checar('o pedido na fila marca as duas chaves: a ficha não oferece o "Cobrar" dela', GP.estado.cobrados['tc:b:' + bp.k + ':' + GP.tn.M.hoje] === 'fila' && GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] === 'fila');
+    await P2.espera(12);
+    checar('saído o pedido, as duas chaves ficam marcadas como enviadas', P2.enviados.length === 1 && !!GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] && GP.estado.cobrados['t5:b:' + bp.k + ':' + GP.tn.M.hoje] !== 'fila');
+    /* o bairro mudou nos 6 segundos: o pedido não some calado */
+    const P3 = await abrir(codigo), G3 = P3.GV2, b3 = [].concat(...G3.tsPessoas(G3.tn.M, G3.tc.M, 'vv').map(p => p.bairros)).filter(b => b.donoId)[0];
+    clicar(G3, 'ts:pedir:' + b3.k); G3.tc.M.por[b3.k].donoId = null; await P3.espera(12);
+    checar('se o bairro mudou enquanto o pedido esperava, nada sai e a tela diz que não saiu', P3.enviados.length === 0 && P3.toasts.some(x => /não saiu: o bairro mudou/.test(x)) && !G3.estado.cobrados['tc:b:' + b3.k + ':' + G3.tn.M.hoje]);
+    /* "Tentar de novo" não joga fora as visitas que carregaram bem */
+    G.pv2.vis = [{ ok: 1 }]; G.pv2.visErro = null; clicar(G, 'tc:ler');
+    checar('"Tentar de novo" mantém as visitas que carregaram bem (só relê as que falharam)', Array.isArray(G.pv2.vis) && G.pv2.vis.length === 1);
+    await A.espera(); G.render.terr(); await A.espera();
+    /* a praça fica travada também pelo foco num bairro de outra praça */
+    const Y2 = await abrir(codigo), GY2 = Y2.GV2; GY2.tsS().tsIndo = true;
+    clicar(GY2, 'ts:foco:rj|rio de janeiro|barra da tijuca');
+    checar('enquanto o recado sai, o foco num bairro de outra praça também espera', GY2.tsS().pr === 'vv' && !GY2.tsS().tsFoco && Y2.toasts.some(x => /terminar de sair/.test(x)));
+  }
+
   /* ── as fontes fora ── */
   const SR = await abrir(codigo, { semRef: true });
   clicar(SR.GV2, 'ts:gav:semana'); const gsr = SR.GV2.rxGavConteudo();
+  checar('portas fora do ar: o mapa não desenha porta nenhuma', SR.GV2.tsNuvem(SR.GV2.tc.M, 'vv', null, null).filter(p => p.t === 'porta').length === 0);
   checar('portas fora do ar: a faixa diz o que não carregou, nenhuma "oportunidade parada" é inventada, e o recado fica sem clique; nenhum zero', /Fonte fora: as portas perto de cliente nosso não carregaram\./.test(SR.h) && !SR.GV2.tsAchados(SR.GV2.tn.M, SR.GV2.tc.M, 'vv', null).some(a => a.tipo === 'parada') && /Portas: fonte fora\./.test(gsr.corpo) && /Avisar o time: fonte fora/.test(gsr.corpo) && !/data-gv2="ts:avisar"/.test(gsr.corpo) && /data-gv2="tc:ler"/.test(SR.h) && !/\b0 portas?\b/.test(texto(SR.h)));
   const SM = await abrir(codigo, { semMapa: true });
   clicar(SM.GV2, 'ts:gav:semana'); const gsm = SM.GV2.rxGavConteudo();
+  { const GS = SM.GV2, fk = 'vv|vitoria|centro'; delete GS.tc.refL[fk]; const n0 = SM.pedidos.filter(p => p === 'territorio_referencias_lista').length; clicar(GS, 'ts:foco:' + fk); GS.render.terr(); await SM.espera(); GS.render.terr();
+    checar('sem a leitura do mapa, o bairro em foco lê as portas dele (não fica em "Lendo as portas…" para sempre)', SM.pedidos.filter(p => p === 'territorio_referencias_lista').length === n0 + 1 && GS.tn.mapa.pts.some(q => /ts-pino/.test(q.h)), SM.pedidos.join(', ')); clicar(GS, 'ts:foco:'); }
   checar('sem a leitura do mapa: a tela diz que os pontos não carregaram, os achados continuam e as portas da semana vêm pela leitura por bairro', /Fonte fora: os pontos dos clientes e das portas não carregaram\./.test(SM.h) && conta(SM.h, /<article class="ts-a/g) >= 3 && SM.GV2.tn.mapa.nuvem.filter(p => p.t === 'cli').length === 0 && SM.pedidos.filter(p => p === 'territorio_referencias_varias').length >= 1 && conta(gsm.corpo, /class="ts-po"/g) > 0, SM.pedidos.join(', '));
   const FO = await abrir(codigo, { fora: true });
   checar('resumo fora: "Fonte fora" com Tentar de novo, sem achado inventado', /Fonte fora: o campo não carregou\./.test(FO.h) && /data-gv2="tc:ler"/.test(FO.h) && conta(FO.h, /<article class="ts-a/g) === 0);
@@ -337,7 +448,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   checar('as três cores do mapa são as mesmas no desenho e na legenda', G.TS.COR.cli === '#16A34A' && G.TS.COR.porta === '#EA580C' && /\.ts-lg\.is-cli\{background:#16A34A;\}/.test(css) && /\.ts-lg\.is-porta\{background:#EA580C;\}/.test(css) && /\.ts-cli\.is-nosso\{[^}]*background:#16A34A/.test(css) && /\.ts-pino\{[^}]*border:2px solid #EA580C/.test(css));
 
   /* ── a guarda fica vermelha em quatro cópias sabotadas ── */
-  const sab1 = codigo.replace("P.t = setTimeout(function () { if (GV2.ts.pend === P) { GV2.ts.pend = null; GV2.tcCobrar(chave); } }, GV2.TS.DESFAZ);", "GV2.tcCobrar(chave);");
+  const sab1 = codigo.replace("P.t = setTimeout(function () { GV2.tsPedirSai(P); }, GV2.TS.DESFAZ);", "GV2.tsPedirSai(P);");
   checar('a sabotagem 1 foi aplicada', sab1 !== codigo);
   { const S = await abrir(sab1); clicar(S.GV2, 'ts:pedir:' + b0.k); await S.espera(1);
     checar('sabotada (o pedido sai na hora, sem os 6 segundos), a guarda acusa', S.enviados.length === 1); }
@@ -354,6 +465,14 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   { const S = await abrir(sab4);
     checar('sabotada (oportunidade "parada" em bairro que o time visitou), a guarda acusa', S.GV2.tsAchados(S.GV2.tn.M, S.GV2.tc.M, 'vv', null).some(a => a.tipo === 'parada' && a.b.vis > 0)); }
 
+  const sab5 = codigo.replace("const falta = GV2.tsPessoas(M, T, pr).filter(function (p) { return alvo.indexOf(p.id) >= 0 && p.bairros.length && !GV2.tsAvisado(p); });", "const falta = GV2.tsPessoas(M, T, s.pr).filter(function (p) { return p.bairros.length && !GV2.tsAvisado(p); });");
+  checar('a sabotagem 5 foi aplicada', sab5 !== codigo);
+  { const S = await abrir(sab5), GS = S.GV2, alvoS = GS.tsPessoas(GS.tn.M, GS.tc.M, 'vv').filter(p => p.bairros.length).map(p => p.id); const env = GS.tsAvisar(); GS.tsS().pr = 'rj'; await env; await S.espera();
+    checar('sabotada (a lista do recado montada com a praça do momento), a guarda acusa', S.enviados.some(x => alvoS.indexOf(x.id) < 0)); }
+  const sab6 = codigo.replace("try { recebeu = await GV2.tsJaRecebeu(sem, p.id); }", "try { recebeu = false; }");
+  checar('a sabotagem 6 foi aplicada', sab6 !== codigo);
+  if (alvo.length >= 2) { const S = await abrir(sab6, { outraAba: [alvo[1].id] }); clicar(S.GV2, 'ts:avisar:ok'); await S.espera(); await S.espera(); await S.espera();
+    checar('sabotada (sem a pergunta por pessoa antes do envio), a guarda acusa', S.enviados.some(x => x.id === alvo[1].id)); }
   global.Date = R0;
   console.log(falhas.length ? '\nFALHOU (' + falhas.length + '):\n  ✗ ' + falhas.join('\n  ✗ ') : '');
   console.log('\n' + ok + ' conferências passaram' + (falhas.length ? ', ' + falhas.length + ' falharam' : ''));
