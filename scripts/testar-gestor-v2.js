@@ -328,6 +328,24 @@ tabelas.gv2_falta_etapa = [
         const pj = GV2.render.pessoas();
         checar('Pessoas nota 10: com menos de 5 dias úteis fechados o mês é jovem, e a lista diz que a leitura é do mês anterior', GV2.pgJovem() && pj.indexOf('Leitura · ' + GV2.cvMesNome(mesAnt)) > 0 && /class="pg-aviso is-nota"/.test(pj) && pj.indexOf('são de ' + GV2.cvMesNome(mesAnt) + ', fechado') > 0);
         checar('Pessoas nota 10: no mês jovem a leitura sai do funil do mês anterior (200 portas e nenhuma demo = perde na demo para quem tem meta) e as barras levam o número', GV2.pv2Time().filter(function (pp) { return Number(pp.meta_clientes_mes) > 0; }).every(function (pp) { return GV2.pgLeitura(pp).curto === 'perde na demo' && /^Em /.test(GV2.pgLeitura(pp).longo); }) && /data-n="200"/.test(pj) && /data-n="40"/.test(pj));
+        /* 02/12/26: a régua do mês anterior é a meta DAQUELE mês, não a de hoje */
+        {
+          const md0 = GV2.pgMetaDoMes, alvo = GV2.pv2Time().filter(function (pp) { return Number(pp.meta_clientes_mes) > 0; })[0];
+          GV2.cvFunilDaPessoa = function () { return { portas: 200, decisor: 40, demo: 14, proposta: 5, fechado: 3 }; };
+          GV2.pgMetaDoMes = function () { return 8; };
+          const l8 = GV2.pgLeitura(alvo), m8 = GV2.pgR(alvo).R.metaCli;
+          GV2.pgMetaDoMes = function () { return 5; };
+          const l5 = GV2.pgLeitura(alvo);
+          GV2.pgMetaDoMes = function () { return null; };
+          const mHoje = GV2.pgR(alvo).R.metaCli;
+          GV2.pgMetaDoMes = function () { return 0; };
+          const l0 = GV2.pgLeitura(alvo);
+          GV2.pgMetaDoMes = md0;
+          checar('Pessoas nota 10: no mês jovem a régua é a meta daquele mês (14 demos: meta 8 = perde na demo; meta 5 = no ritmo); sem o mês declarado vale a de hoje; sem meta naquele mês não cobra demo',
+            m8 === 8 && l8.curto === 'perde na demo' && l5.curto === 'no ritmo' && mHoje === Number(alvo.meta_clientes_mes) && l0.curto === 'no ritmo', [m8, l8.curto, l5.curto, mHoje, l0.curto].join(' · '));
+          checar('Pessoas nota 10: pgMetaDoMes lê a tabela do build: mês não declarado é null, pessoa fora do mês declarado é 0', (function () { const g = (new Function('return this'))(); const d0 = g.DATA; try { g.DATA = { metasClientesPorMes: { '2026-11': { 'x1': 4 } } }; return GV2.pgMetaDoMes({ id: 'x1' }, '2026-11') === 4 && GV2.pgMetaDoMes({ id: 'zz' }, '2026-11') === 0 && GV2.pgMetaDoMes({ id: 'x1' }, '2026-10') === null; } catch (e) { return 'erro ' + e.message; } finally { g.DATA = d0; } })() === true);
+          GV2.cvFunilDaPessoa = function () { return { portas: 200, decisor: 40, demo: 0, proposta: 0, fechado: 0 }; };
+        }
         GV2.cv = Object.assign({}, cv0, { d: null });
         checar('Pessoas nota 10: sem a leitura do mês anterior, ninguém é julgado por um dia: "mês começando"', GV2.pv2Time().every(function (pp) { return GV2.pgLeitura(pp).curto === 'mês começando'; }) && !/faltam portas e perde na demo/.test(GV2.render.pessoas()));
         GV2.base.agora = ag0; GV2.cv = cv0; GV2.cvFunilDaPessoa = fd0; GV2.cvLer = cl0;

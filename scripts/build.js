@@ -46,6 +46,24 @@ function contarTimeNoField() {
   return { ativos: reps.length - emPreparacao, emPreparacao: emPreparacao };
 }
 
+/* A META DE CLIENTES DE CADA MÊS, POR PESSOA (02/12/26). A tela só recebia a meta do mês correndo (o robô põe
+   no snapshot). No começo do mês a aba Pessoas lê o mês anterior FECHADO, e julgava novembro pela meta de
+   dezembro: quando dezembro entrou proporcional às férias (38 no time), o Sérgio passou de "perde na demo" para
+   "no ritmo" com os mesmos números. data/metas.json já é público neste repositório; daqui sai só
+   { mês: { ownerId: clientes } }. Sem o arquivo, null: a tela cai na meta de hoje, como era. */
+function metasClientesPorMes() {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(root, 'data', 'metas.json'), 'utf8'));
+    const out = {};
+    Object.keys(m.porMes || {}).forEach(function (mes) {
+      const linha = {};
+      Object.keys((m.porMes[mes] && m.porMes[mes].metas) || {}).forEach(function (id) { linha[id] = Number(m.porMes[mes].metas[id].clientes) || 0; });
+      out[mes] = linha;
+    });
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
+}
+
 const DATA_PUBLICO = {
   // Marca de arquitetura: o template usa isso pra saber que precisa hidratar via api/dados.
   shellProtegido: true,
@@ -77,7 +95,8 @@ const DATA_PUBLICO = {
   syncStatus: null,
   usuarios: [],
   /* dois inteiros, para a tela de login — ver contarTimeNoField acima */
-  timeNoField: contarTimeNoField()
+  timeNoField: contarTimeNoField(),
+  metasClientesPorMes: metasClientesPorMes()
 };
 
 const template = fs.readFileSync(path.join(root, 'template', 'cockpit.template.html'), 'utf8');
