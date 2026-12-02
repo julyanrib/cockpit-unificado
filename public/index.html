@@ -34085,6 +34085,8 @@ GV2.ler = async function (donos, agora, emailsProntos) {
     idas: supa.from('gestor_idas_campo').select('*').gte('inicio', GV2.somaDias(seg, -120)).order('inicio', { ascending: true }),
 
     fichasArmas: supa.from('fichas_de_rua').select('deal_id,client_id,owner_id,ocorrido_em,como_foi,sistema,dor,decisor_nome,decisor_papel,horario_dono,motivo_perdido,bairro,cidade,proximo,proximo_em,proximo_tipo,etapa_antes,etapa_depois').gte('ocorrido_em', GV2.somaDias(agora.iso, -70) + 'T03:00:00Z').order('ocorrido_em', { ascending: false }).limit(3000),
+
+    relac7: supa.from('visitas_relacionamento').select('client_id,respondido_em').gte('respondido_em', GV2.somaDias(agora.iso, -8) + 'T03:00:00Z').limit(1000),
     faltaEtapa: supa.from('gv2_falta_etapa').select('negocio_id,exec_id,etapa,faltou,armas,criado_em').gte('criado_em', GV2.somaDias(agora.iso, -70) + 'T03:00:00Z').order('criado_em', { ascending: false }).limit(3000),
     playbook: listaEmails.length ? supa.from('playbook_progresso').select('user_email,guia_slug,tipo,concluido_em').in('user_email', listaEmails) : Promise.resolve({ data: [] }),
 
@@ -37263,10 +37265,13 @@ GV2.disciplinaMontar = function (L, pessoas, agora, clientePorId, faltas) {
   const fichas = (L.fichasArmas && L.fichasArmas.data) || [];
   fichas.forEach(function (f) { fichasDia[String(f.owner_id) + '|' + f.client_id + '|' + GV2.diaDe(f.ocorrido_em)] = true; });
 
+  const relDia = {};
+  ((L.relac7 && L.relac7.data) || []).forEach(function (r) { relDia[r.client_id + '|' + GV2.diaDe(r.respondido_em)] = true; });
+
   let decTime = 0, fichasTime = 0;
   pessoas.forEach(function (p) {
     const minhas = Object.keys(portas).map(function (k) { return portas[k]; }).filter(function (x) { return x.dono === p.id; });
-    const semFicha = minhas.filter(function (x) { return !fichasDia[x.dono + '|' + x.cliente + '|' + x.dia]; })
+    const semFicha = minhas.filter(function (x) { return !fichasDia[x.dono + '|' + x.cliente + '|' + x.dia] && !relDia[x.cliente + '|' + x.dia]; })
       .sort(function (a, b) { return a.dia < b.dia ? 1 : -1; });
     const minhasFichas7 = fichas.filter(function (f) { return String(f.owner_id) === p.id && GV2.diaDe(f.ocorrido_em) >= ini7; });
     const semCheckin = minhasFichas7.filter(function (f) { return !portas[p.id + '|' + f.client_id + '|' + GV2.diaDe(f.ocorrido_em)]; }).length;
@@ -53472,7 +53477,7 @@ GV2.render.pgPagina = function (p) {
 GV2.pgParados = function (p) {
   const d = p.disc || {};
   return [['sp', 'Sem próximo passo', GV2.pv2SemPasso(p), 'acao', 'v8neg:sempasso:' + p.id], ['trav', 'Travados na etapa', (p.travados || []).length, 'acao', 'v8neg:travados:' + p.id],
-    ['ficha', 'Portas sem "como foi"', d.nSemFicha == null ? null : d.nSemFicha, 'av', 'pg:aba:parado'], ['reu', 'Reuniões sem desfecho', d.nReunioes == null ? null : d.nReunioes, 'av', 'pg:aba:parado']];
+    ['ficha', 'Portas sem "como foi" · 7 dias', d.nSemFicha == null ? null : d.nSemFicha, 'av', 'pg:aba:parado'], ['reu', 'Reuniões sem desfecho', d.nReunioes == null ? null : d.nReunioes, 'av', 'pg:aba:parado']];
 };
 GV2.pgParadoHTML = function (p, acaoDaLinha) {
   const L = GV2.pgParados(p), mx = Math.max.apply(null, L.map(function (x) { return x[2] || 0; }).concat([1]));
