@@ -147,8 +147,9 @@ async function main() {
   /* PERDIDO EXIGE MOTIVO — a rota recusa sem `motivo_do_perdido`, e a suite manda o
      motivo em vez de desligar a exigencia. */
   r = await mover(PERDIDO, { propriedades: { motivo_do_perdido: 'Preço' } });
-  checar('e Perdido também — acabou', !!r.enviado.batchUpdate,
-    'tarefa pendente de negócio perdido é a definição de lixo na fila · HTTP ' + r.res.statusCode + ' ' + JSON.stringify(r.res.corpo || {}).slice(0, 90));
+  /* 02/12/26, Julyan: "deixa as tarefas, não conclui nada no Perdido". A etapa grava e as tarefas ficam abertas. */
+  checar('Perdido grava a etapa e NÃO conclui tarefa nenhuma', r.res.statusCode === 200 && !r.enviado.batchUpdate,
+    'HTTP ' + r.res.statusCode + ' ' + JSON.stringify(r.res.corpo || {}).slice(0, 90));
 
   /* ── 3 · RECICLAGEM NÃO ─────────────────────────────────────────────────────────── */
   /* Reciclar é combinar um toque novo, e a tarefa dele É esse próximo passo. Fechar aqui
