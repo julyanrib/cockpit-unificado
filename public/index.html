@@ -57272,6 +57272,14 @@ body.tv .td-bolha{display:none;}
 .td-foto-op{flex:1;min-width:0;min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;border-radius:14px;border:1px solid var(--td-line);background:var(--td-bg);color:var(--td-ink);font-size:14px;font-weight:700;}
 .td-foto-op:hover{border-color:var(--td-red);}
 .td-foto-op svg{flex:none;width:20px;height:20px;color:var(--td-red-ink);}
+.td-foto.is-doc{width:auto;max-width:190px;display:flex;align-items:center;gap:6px;padding:0 36px 0 10px;color:var(--td-ink);}
+.td-foto.is-doc svg{flex:none;width:20px;height:20px;color:var(--td-red-ink);}
+.td-foto.is-doc b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;}
+.td-foto.is-doc .td-foto-x svg{width:11px;height:11px;color:#FFFFFF;}
+.td-msg-docs{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;}
+.td-msg-doc{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.18);}
+.td-msg-doc svg{flex:none;width:16px;height:16px;}
+.td-msg-doc b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;}
 .td-msg-fotos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
 .td-msg-fotos img{display:block;width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.45);}
 .td-chat.is-solta{outline:2px dashed var(--td-red);outline-offset:-6px;}
@@ -57332,6 +57340,8 @@ TD.ic = {
   hex: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5zM12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z"/></svg>',
   copiar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
   mandar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg>',
+  clipe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.600-2.600l8.300-8.300"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg>',
   foto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0120 8.5v8A2.5 2.5 0 0117.500 19h-11A2.5 2.5 0 014 16.500z"/><circle cx="12" cy="12.500" r="3.400"/></svg>',
   galeria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="9" cy="10" r="1.600"/><path d="M4 17l5-4.500 3.500 3 3-2.500 4.500 4"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>',
@@ -57422,14 +57432,36 @@ TD.fotoMenu = false;
 TD.fotoLendo = false;
 TD.fotoPerguntas = ['O que você vê aqui?', 'Leia este cardápio: o que a Takeat resolve?', 'Que sistema é este e como eu comparo?'];
 TD.toque = function () { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
-TD.fotoCampo = function (id, camera) {
+
+TD.docTipos = { pdf: 'application/pdf' };
+TD.docAceita = 'application/pdf,.pdf';
+
+TD.tipoDoArquivo = function (arq) {
+  const t = String((arq && arq.type) || ''), nome = String((arq && arq.name) || '').toLowerCase(), ext = nome.slice(nome.lastIndexOf('.') + 1);
+  if (t.indexOf('image/') === 0) return 'imagem';
+  for (const k in TD.docTipos) { if (TD.docTipos[k] === t) return t; }
+  return TD.docTipos[ext] || '';
+};
+TD.fotoCampo = function (id, modo) {
   let c = document.getElementById(id);
   if (c) return c;
-  c = document.createElement('input'); c.type = 'file'; c.id = id; c.accept = 'image/*'; c.hidden = true;
-  if (camera) c.setAttribute('capture', 'environment'); else c.multiple = true;
+  c = document.createElement('input'); c.type = 'file'; c.id = id; c.hidden = true;
+  c.accept = modo === 'camera' || modo === 'galeria' ? 'image/*' : modo === 'doc' ? TD.docAceita : 'image/*,' + TD.docAceita;
+  if (modo === 'camera') c.setAttribute('capture', 'environment'); else c.multiple = true;
   c.addEventListener('change', function () { const l = Array.prototype.slice.call(c.files || []); c.value = ''; TD.fotoEntra(l); });
   document.body.appendChild(c);
   return c;
+};
+
+TD.docLe = function (arq) {
+  return new Promise(function (ok) {
+    const tipo = TD.tipoDoArquivo(arq);
+    if (!tipo || tipo === 'imagem' || arq.size > 4194304 || arq.size < 1) { ok(null); return; }
+    const r = new FileReader();
+    r.onerror = function () { ok(null); };
+    r.onload = function () { const u = String(r.result || ''), v = u.indexOf(','); ok(v > 0 ? { mimeType: tipo, data: u.slice(v + 1), mini: '', nome: String(arq.name || 'documento').slice(0, 80) } : null); };
+    r.readAsDataURL(arq);
+  });
 };
 TD.fotoReduz = function (arq) {
   return new Promise(function (ok) {
@@ -57457,29 +57489,30 @@ TD.fotoReduz = function (arq) {
   });
 };
 TD.fotoEntra = function (lista) {
-  const todos = lista || [], arqs = todos.filter(function (a) { return a && String(a.type).indexOf('image/') === 0; }), cabem = Math.max(0, 3 - TD.fotos.length);
+  const todos = lista || [], arqs = todos.filter(function (a) { return a && TD.tipoDoArquivo(a); }), cabem = Math.max(0, 3 - TD.fotos.length);
   TD.fotoMenu = false;
   if (!todos.length) { TD.chatPintar(); return; }
-  if (!arqs.length) { TD.hubia.erro = 'A Hubia lê foto e print. Outro tipo de arquivo ainda não.'; TD.chatPintar(); return; }
-  if (!cabem) { TD.hubia.erro = 'São até 3 imagens por pergunta.'; TD.chatPintar(); return; }
+  if (!arqs.length) { TD.hubia.erro = 'A Hubia lê foto, print e PDF. Outro tipo de arquivo ainda não.'; TD.chatPintar(); return; }
+  if (!cabem) { TD.hubia.erro = 'São até 3 anexos por pergunta.'; TD.chatPintar(); return; }
   TD.fotoLendo = true; TD.hubia.erro = ''; TD.chatPintar();
-  Promise.all(arqs.slice(0, cabem).map(TD.fotoReduz)).then(function (prontas) {
-    const boas = prontas.filter(Boolean);
+  Promise.all(arqs.slice(0, cabem).map(function (a) { return TD.tipoDoArquivo(a) === 'imagem' ? TD.fotoReduz(a) : TD.docLe(a); })).then(function (prontas) {
+    const boas = prontas.filter(Boolean), grande = arqs.slice(0, cabem).some(function (a) { return TD.tipoDoArquivo(a) !== 'imagem' && a.size > 4194304; });
     TD.fotoLendo = false;
     TD.fotos = TD.fotos.concat(boas).slice(0, 3);
-    TD.hubia.erro = boas.length < prontas.length ? 'Não consegui abrir uma das imagens. Tente outra foto.' : arqs.length > cabem ? 'São até 3 imagens por pergunta: fiquei com as primeiras.' : '';
+    TD.hubia.erro = grande ? 'PDF acima de 4 MB não vai. Mande um menor ou só as páginas que importam.' : boas.length < prontas.length ? 'Não consegui abrir um dos arquivos. Tente outro.' : arqs.length > cabem ? 'São até 3 anexos por pergunta: fiquei com os primeiros.' : '';
     TD.chatPintar();
   });
 };
+TD.docPerguntas = ['Resuma este documento', 'O que importa aqui para a venda?'];
 
 TD.miniOk = function (m) { return typeof m === 'string' && m.indexOf('data:image/jpeg;base64,') === 0 && m.length < 60000; };
 
 TD.perguntarHubia = function (texto, fotos) {
-  const H = TD.hubia, imgs = fotos || [], q = String(texto == null ? '' : texto).trim() || (imgs.length ? 'O que você vê nesta imagem? Diga o que importa para a venda.' : '');
+  const H = TD.hubia, imgs = fotos || [], q = String(texto == null ? '' : texto).trim() || (imgs.length ? 'Veja o anexo e diga o que importa nele para a venda.' : '');
   if (H.lendo || q.length < 3) return;
   if (typeof supa === 'undefined' || !supa || !supa.functions || !supa.functions.invoke) { H.erro = 'A Hubia não está disponível nesta tela.'; TD.chatPintar(); return; }
   const historico = H.turnos.slice(-8).map(function (t) { return { role: t.role, text: t.text }; });
-  H.turnos.push({ role: 'user', text: q, fotos: imgs.map(function (f) { return f.mini; }) });
+  H.turnos.push({ role: 'user', text: q, fotos: imgs.filter(function (f) { return f.mini; }).map(function (f) { return f.mini; }), docs: imgs.filter(function (f) { return !f.mini; }).map(function (f) { return f.nome; }) });
   H.comFoto = imgs.length > 0;
   H.lendo = true; H.erro = ''; H.desde = Date.now();
   TD.chatPintar();
@@ -57623,7 +57656,7 @@ TD.chatHTML = function () {
   if (!H.turnos.length && !H.lendo) {
     const onde = TD.onde();
     corpo += '<div class="td-abre">' + TD.radar('is-grande') + '<h3>' + TD.e(TD.cumprimento()) + '</h3>'
-      + '<p>Aqui é a Hubia, sua copiloto no Cockpit. Pergunte do jeito que você fala: produto, objeção, o Cockpit ou uma loja. Ou mande uma foto: o cardápio, a tela do sistema que o dono usa, a maquininha.</p></div>'
+      + '<p>Aqui é a Hubia, sua copiloto no Cockpit. Pergunte do jeito que você fala: produto, objeção, o Cockpit ou uma loja. Ou anexe pelo clipe: foto do cardápio, print do sistema que o dono usa ou um PDF.</p></div>'
       + (onde ? '<div class="td-onde"><small>Você está em ' + TD.e(onde[0]) + '</small>' + onde[1].map(function (q, k) { return '<button type="button" class="td-chip is-tela" data-td="tela:' + k + '">' + TD.e(q) + '</button>'; }).join('') + '</div>' : '')
       + '<div class="td-atalhos">' + TD.atalhos.map(function (a, i) {
         return '<button type="button" class="td-atalho" data-td="atalho:' + i + '"><small>' + TD.e(a[0]) + '</small><span>' + TD.e(a[1]) + '</span></button>';
@@ -57634,7 +57667,8 @@ TD.chatHTML = function () {
   H.turnos.forEach(function (t, i) {
     if (t.role === 'user') {
       const minis = (t.fotos || []).filter(TD.miniOk);
-      corpo += '<div class="td-msg is-eu">' + (minis.length ? '<span class="td-msg-fotos">' + minis.map(function (m, k) { return '<img src="' + TD.e(m) + '" alt="Imagem ' + (k + 1) + ' que você enviou">'; }).join('') + '</span>' : '') + '<p>' + TD.e(t.text) + '</p></div>';
+      const docs = (t.docs || []).filter(function (d) { return typeof d === 'string'; });
+      corpo += '<div class="td-msg is-eu">' + (docs.length ? '<span class="td-msg-docs">' + docs.map(function (d) { return '<span class="td-msg-doc">' + TD.ic.doc + '<b>' + TD.e(d) + '</b></span>'; }).join('') + '</span>' : '') + (minis.length ? '<span class="td-msg-fotos">' + minis.map(function (m, k) { return '<img src="' + TD.e(m) + '" alt="Imagem ' + (k + 1) + ' que você enviou">'; }).join('') + '</span>' : '') + '<p>' + TD.e(t.text) + '</p></div>';
       return;
     }
     corpo += TD.msgHTML(t, i, i === ultimaDela && i === H.turnos.length - 1);
@@ -57654,14 +57688,14 @@ TD.chatHTML = function () {
     + '<div class="td-escala" aria-hidden="true"></div>'
     + '<div class="td-chat-corpo" id="tdChatCorpo">' + corpo + '</div>'
     + (V.conta ? '<div class="td-conta"><i aria-hidden="true"></i><span>Enviando em instantes</span><button type="button" class="td-conta-x" data-td="voz-corrigir">Corrigir antes</button></div>' : '')
-    + (TD.fotos.length || TD.fotoLendo ? '<div class="td-fotos">' + TD.fotos.map(function (f, k) { return '<span class="td-foto"><img src="' + TD.e(f.mini) + '" alt="Imagem ' + (k + 1) + ' anexada"><button type="button" class="td-foto-x" data-td="foto-tira:' + k + '" aria-label="Tirar a imagem ' + (k + 1) + '">' + TD.ic.x + '</button></span>'; }).join('')
-      + (TD.fotoLendo ? '<span class="td-foto is-lendo" role="status" aria-label="Preparando a imagem"></span>' : '')
-      + (TD.fotos.length && !H.lendo ? '<span class="td-foto-qs">' + TD.fotoPerguntas.map(function (q, k) { return '<button type="button" class="td-chip" data-td="fotoq:' + k + '">' + TD.e(q) + '</button>'; }).join('') + '</span>' : '') + '</div>' : '')
-    + (TD.fotoMenu && !H.lendo ? '<div class="td-foto-menu"><button type="button" class="td-foto-op" data-td="foto-cam">' + TD.ic.foto + '<span>Tirar foto</span></button><button type="button" class="td-foto-op" data-td="foto-gal">' + TD.ic.galeria + '<span>Da galeria</span></button></div>' : '')
+    + (TD.fotos.length || TD.fotoLendo ? '<div class="td-fotos">' + TD.fotos.map(function (f, k) { return '<span class="td-foto' + (f.mini ? '' : ' is-doc') + '">' + (f.mini ? '<img src="' + TD.e(f.mini) + '" alt="Imagem ' + (k + 1) + ' anexada">' : TD.ic.doc + '<b>' + TD.e(f.nome) + '</b>') + '<button type="button" class="td-foto-x" data-td="foto-tira:' + k + '" aria-label="Tirar o anexo ' + (k + 1) + '">' + TD.ic.x + '</button></span>'; }).join('')
+      + (TD.fotoLendo ? '<span class="td-foto is-lendo" role="status" aria-label="Preparando o anexo"></span>' : '')
+      + (TD.fotos.length && !H.lendo ? '<span class="td-foto-qs">' + (TD.fotos.some(function (f) { return !f.mini; }) ? TD.docPerguntas : TD.fotoPerguntas).map(function (q) { return '<button type="button" class="td-chip" data-td="fotoq:' + TD.e(q) + '">' + TD.e(q) + '</button>'; }).join('') + '</span>' : '') + '</div>' : '')
+    + (TD.fotoMenu && !H.lendo ? '<div class="td-foto-menu"><button type="button" class="td-foto-op" data-td="foto-cam">' + TD.ic.foto + '<span>Câmera</span></button><button type="button" class="td-foto-op" data-td="foto-gal">' + TD.ic.galeria + '<span>Galeria</span></button><button type="button" class="td-foto-op" data-td="foto-doc">' + TD.ic.doc + '<span>PDF</span></button></div>' : '')
     + '<footer class="td-chat-pe">'
-    + '<button type="button" class="td-mic td-clipe' + (TD.fotos.length ? ' is-com' : '') + '" data-td="foto" aria-label="Mandar foto ou print" aria-expanded="' + TD.fotoMenu + '"' + (H.lendo || V.ouvindo ? ' disabled' : '') + '>' + TD.ic.foto + '</button>'
+    + '<button type="button" class="td-mic td-clipe' + (TD.fotos.length ? ' is-com' : '') + '" data-td="foto" aria-label="Anexar foto ou PDF" aria-expanded="' + TD.fotoMenu + '"' + (H.lendo || V.ouvindo ? ' disabled' : '') + '>' + TD.ic.clipe + '</button>'
     + (TD.vozTem() ? '<button type="button" class="td-mic' + (V.ouvindo ? ' is-ouvindo' : '') + '" data-td="voz" aria-label="' + (V.ouvindo ? 'Parar de ouvir' : 'Falar em vez de digitar') + '" aria-pressed="' + V.ouvindo + '"' + (H.lendo ? ' disabled' : '') + '>' + TD.ic.mic + '</button>' : '')
-    + '<input id="tdChatTexto" type="text" autocomplete="off" enterkeyhint="send" maxlength="600" placeholder="' + (V.ouvindo ? 'Pode falar…' : TD.fotos.length ? 'Pergunte sobre a foto' : 'Pergunte à Hubia') + '"' + (H.lendo ? ' disabled' : '') + '>'
+    + '<input id="tdChatTexto" type="text" autocomplete="off" enterkeyhint="send" maxlength="600" placeholder="' + (V.ouvindo ? 'Pode falar…' : TD.fotos.length ? 'Pergunte sobre o anexo' : 'Pergunte à Hubia') + '"' + (H.lendo ? ' disabled' : '') + '>'
     + '<button type="button" class="td-chat-enviar" data-td="chat-enviar" aria-label="Enviar"' + (H.lendo ? ' disabled' : '') + '>' + TD.ic.enviar + '</button></footer>'
     + '<p class="td-chat-nota">A Hubia só informa. Confira antes de prometer ao cliente.</p>';
 };
@@ -57708,7 +57742,7 @@ TD.chatAbrir = function (modo, alvo) {
       TD.arrastar(el, 'td.chat.pos', ev);
     });
     el.addEventListener('paste', function (ev) {
-      const arqs = Array.prototype.slice.call((ev.clipboardData && ev.clipboardData.files) || []).filter(function (a) { return String(a.type).indexOf('image/') === 0; });
+      const arqs = Array.prototype.slice.call((ev.clipboardData && ev.clipboardData.files) || []).filter(function (a) { return !!TD.tipoDoArquivo(a); });
       if (!arqs.length || TD.hubia.lendo) return;
       ev.preventDefault(); TD.fotoEntra(arqs);
     });
@@ -57841,15 +57875,16 @@ document.addEventListener('click', function (ev) {
   if (a === 'chat-fechar') { TD.chatFechar(); return; }
   if (a === 'chat-enviar') { TD.chatEnviar(); return; }
   if (a === 'foto') {
-    if (TD.fotos.length >= 3) { TD.hubia.erro = 'São até 3 imagens por pergunta.'; TD.chatPintar(); return; }
+    if (TD.fotos.length >= 3) { TD.hubia.erro = 'São até 3 anexos por pergunta.'; TD.chatPintar(); return; }
 
-    if (TD.toque()) { TD.fotoMenu = !TD.fotoMenu; TD.chatPintar(); } else TD.fotoCampo('tdFotoArq', false).click();
+    if (TD.toque()) { TD.fotoMenu = !TD.fotoMenu; TD.chatPintar(); } else TD.fotoCampo('tdAnexoTudo', 'tudo').click();
     return;
   }
-  if (a === 'foto-cam') { TD.fotoCampo('tdFotoCam', true).click(); TD.fotoMenu = false; TD.chatPintar(); return; }
-  if (a === 'foto-gal') { TD.fotoCampo('tdFotoArq', false).click(); TD.fotoMenu = false; TD.chatPintar(); return; }
+  if (a === 'foto-doc') { TD.fotoCampo('tdAnexoDoc', 'doc').click(); TD.fotoMenu = false; TD.chatPintar(); return; }
+  if (a === 'foto-cam') { TD.fotoCampo('tdFotoCam', 'camera').click(); TD.fotoMenu = false; TD.chatPintar(); return; }
+  if (a === 'foto-gal') { TD.fotoCampo('tdFotoGal', 'galeria').click(); TD.fotoMenu = false; TD.chatPintar(); return; }
   if (a.indexOf('foto-tira:') === 0) { TD.fotos.splice(Number(a.slice(10)), 1); TD.chatPintar(); return; }
-  if (a.indexOf('fotoq:') === 0) { const fq = TD.fotoPerguntas[Number(a.slice(6))]; if (fq) TD.chatEnviar(fq); return; }
+  if (a.indexOf('fotoq:') === 0) { const fq = a.slice(6); if (fq) TD.chatEnviar(fq); return; }
   if (a === 'voz') { TD.vozCancela(); TD.vozOuvir(); return; }
   if (a === 'voz-corrigir') { TD.vozCancela(); return; }
   if (a === 'chat-ampliar') {
