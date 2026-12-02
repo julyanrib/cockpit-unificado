@@ -651,6 +651,19 @@ tabelas.gv2_falta_etapa = [
     checar('v5 · x de y: só visita com prova NO plano conta; o mesmo restaurante conta uma vez; a declarada não conta (C6)',
       dv.x === 2 && dv.y === 5 && GV2.v5Xdy(dv) === '2 de 5', dv.x + ' de ' + dv.y);
     checar('v5 · a visita com prova fora do plano vai para "Fora do plano"', dv.fora.length === 2, String(dv.fora.length));
+    /* 02/12/26: a visita fora do plano aparece na lista e no mapa da Rua, sem entrar no x de y */
+    checar('v5 · fora do plano: numerada depois das paradas do plano, com a prova, e sem pino enquanto o lugar não foi lido',
+      dv.fora[0].n === 6 && dv.fora[1].n === 7 && dv.fora[0].grupo === 4 && dv.fora[0].fora === true && dv.fora[0].prova === 'GPS 30 m' && dv.fora[0].lat === null, JSON.stringify(dv.fora[0]));
+    checar('v5 · rotaForaIds: só os lugares visitados com prova que não estão no plano do dia', GV2.rotaForaIds(GV2.rota.cache[segV]).sort().join() === 'z8,z9', GV2.rotaForaIds(GV2.rota.cache[segV]).join());
+    GV2.rota.cache[segV].onde = { z9: { nome: 'Bar Z9', lat: -20.1, lng: -40.1 } };
+    const dvo = GV2.v5Dia(GV2.base.porId['1'], diaV);
+    checar('v5 · com o lugar lido a visita fora do plano ganha pino, e o x de y não muda', dvo.fora[0].lat === -20.1 && dvo.fora[1].lat === null && dvo.x === 2 && dvo.y === 5, JSON.stringify([dvo.fora[0].lat, dvo.x, dvo.y]));
+    GV2.estado.aba = 'rua'; GV2.estado.rua = 'dia'; GV2.estado.ruaSel = '1'; GV2.estado.rotaDia = diaV;
+    const hf = GV2.render.rua();
+    checar('v5 · a lista do dia abre o grupo "5 · Fora do plano" com o número escuro, e o mapa avisa do pino escuro',
+      /5 · Fora do plano/.test(hf) && /gv2-v5-n is-fora">6</.test(hf) && /pino escuro: fora do plano/.test(hf),
+      (hf.match(/5 · [^<]*/) || [''])[0]);
+    GV2.estado.rotaDia = null;
     checar('v5 · ordem do dia: aconteceu pelo check-in → falta pela hora → sem lugar por último',
       dv.itens.map(function (x) { return x.nome; }).join() === 'Feita1,Feita2,Declarada,Falta,SemLugar', dv.itens.map(function (x) { return x.nome; }).join());
     checar('v5 · prova na linha: GPS com a distância, ou foto', dv.itens[0].prova === 'GPS 22 m' && dv.itens[1].prova === 'foto' && /^sem prova/.test(dv.itens[2].prova));
