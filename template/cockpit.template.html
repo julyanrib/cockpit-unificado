@@ -72145,7 +72145,10 @@ TE.mapaHTML = function () {
   const algo = Object.keys(prog.feitas).length > 0, fim = !TE.faseAtual(prog);
   const nEtapas = TE.ordem().length - 1, nFeitas = TE.ordem().filter(function (id) { return prog.feitas[id]; }).length, nMarcos = Object.keys(prog.marcos).length;
   const titulo = fim ? 'Trilha completa' + comNome + '.' : !algo ? 'Boas-vindas' + comNome + '.' : !prox ? 'Agora é na rua' + comNome + '.' : anterior && !feitas ? anterior.nome + ' concluído' + comNome + '.' : 'Bom te ver de volta' + comNome + '.';
-  const texto = fim ? 'Você fez todas as etapas e bateu os quatro marcos da rua. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.'
+  const vet = TE.ehVeterano(), semM = TE.semMarcos();
+  const texto = fim && semM ? 'Você fez todas as etapas da trilha. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.'
+    : !algo && vet ? 'A trilha que todo executivo do Field faz: o que você já sabe, em etapas curtas, e o que mudou na ficha, no funil e no placar.'
+    : fim ? 'Você fez todas as etapas e bateu os quatro marcos da rua. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.'
     : !algo ? 'Tudo o que você precisa saber para sair para a rua, em etapas curtas: um vídeo, uma prática, e você avança.'
     : !prox ? 'As etapas estão todas feitas. Agora é a rua: os marcos acendem sozinhos conforme o app registra as suas visitas, a sua demo e o seu cliente.'
     : anterior && !feitas ? anterior.fecho + ' Agora: ' + fase.nome + '.'
@@ -72161,7 +72164,7 @@ TE.mapaHTML = function () {
     + '<div class="te-heroi-pe">' + (prox ? '<button type="button" class="te-cta" data-te="abrir:' + prox + '">' + TE.e((algo ? 'Continuar: ' : 'Começar: ') + TE.etapas[prox].titulo) + TE.ic.seta + '</button>'
       : !fim ? '<button type="button" class="te-cta" data-te="abrir:marcos">Ver os marcos da rua' + TE.ic.seta + '</button>'
       : '<button type="button" class="te-cta" data-te="formatura">Ver a sua formatura' + TE.ic.seta + '</button>')
-    + '<div class="te-nums"><span><b>' + TE.pontos(prog).toLocaleString('pt-BR') + '</b> pontos</span><span><b>' + nFeitas + ' de ' + nEtapas + '</b> etapas</span><span><b>' + nMarcos + ' de ' + TE.marcos.length + '</b> marcos da rua</span></div></div></section>';
+    + '<div class="te-nums"><span><b>' + TE.pontos(prog).toLocaleString('pt-BR') + '</b> pontos</span><span><b>' + nFeitas + ' de ' + nEtapas + '</b> etapas</span>' + (semM ? '' : '<span><b>' + nMarcos + ' de ' + TE.marcos.length + '</b> marcos da rua</span>') + '</div></div></section>';
   const fases = TE.fases.map(function (f, k) {
     const completa = TE.faseFeita(f, prog), c = contaFase(f), atual = !completa && f === fase;
     return '<section class="te-fase' + (completa ? ' is-ok' : atual ? ' is-vez' : '') + '"><header class="te-fase-cab"><div class="te-fase-tx"><small>Fase ' + (k + 1) + '</small><h2>' + TE.e(f.nome) + '</h2><span>' + TE.e(f.sub) + '</span></div>'
@@ -72215,7 +72218,7 @@ TE.placarLinhas = function (prog) {
 TE.placarHTML = function (prog) {
   const teste = TE.estado.modo === 'teste';
   if (!teste && !TE.placar) return '';
-  const cab = '<div class="te-turma-cab"><h2>Placar da turma</h2><span>quem entrou com você, pelos pontos na trilha</span></div>';
+  const cab = '<div class="te-turma-cab"><h2>Placar da turma</h2><span>' + (TE.ehVeterano() ? 'quem já está na trilha, pelos pontos' : 'quem entrou com você, pelos pontos na trilha') + '</span></div>';
   if (!teste && TE.placar.erro) return '<section class="te-rank">' + cab + '<div class="te-turma-vazio">Não consegui ler o placar da turma agora. Os seus pontos estão guardados.</div></section>';
   const linhas = TE.placarLinhas(prog), total = TE.ordem().length - 1;
   return '<section class="te-rank">' + cab + '<ol class="te-lista te-rank-lista">' + linhas.map(function (l) {
@@ -72224,7 +72227,7 @@ TE.placarHTML = function (prog) {
       + '<small>' + TE.e(l.etapas + ' de ' + total + ' etapas · ' + l.marcos + ' de ' + TE.marcos.length + ' marcos da rua') + '</small></span>'
       + '<em>' + TE.e(l.pontos.toLocaleString('pt-BR') + ' pts') + '</em></li>';
   }).join('') + '</ol>'
-    + (linhas.length < 2 ? '<p class="te-rank-so">Por enquanto só você pontuou. Os colegas da turma aparecem aqui quando fizerem a primeira etapa.</p>' : '') + '</section>';
+    + (linhas.length < 2 ? '<p class="te-rank-so">' + (TE.ehVeterano() ? 'Por enquanto só você. Os colegas aparecem aqui quando fizerem a primeira etapa.' : 'Por enquanto só você pontuou. Os colegas da turma aparecem aqui quando fizerem a primeira etapa.') + '</p>' : '') + '</section>';
 };
 
 /* ── a formatura: a tela de quem fez as etapas e bateu os quatro marcos ─────────────── */
