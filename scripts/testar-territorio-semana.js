@@ -101,12 +101,25 @@ const CLIENTES = [['vv', -20.3203, -40.3401, 'Yalla Café'], ['vv', -20.3212, -4
 const abrir = async (cod, op) => {
   op = op || {};
   const pedidos = [], enviados = [], toasts = [], guardado = {}, listas = [];
+  const recebidos = new Set((op.avisados || []).map(String));
   const resp = (data, erro) => ({ then: (a, b) => Promise.resolve({ data, error: erro || null }).then(a, b) });
   global.localStorage = { getItem: k => (k in guardado ? guardado[k] : null), setItem: (k, v) => { guardado[k] = String(v); } };
   const avisados = op.avisados || [];
   global.supa = {
     rpc: (nome, args) => {
       pedidos.push(nome);
+      if (nome === 'recados_da_semana') {
+        if (op.bancoFora) return resp(null, { message: 'fora' });
+        /* outra aba: logo depois da primeira pergunta, ela avisa estas pessoas */
+        if (op.outraAba && !op.outraAbaFeita) { op.outraAbaFeita = true; setTimeout(() => op.outraAba.forEach(id => recebidos.add(String(id))), 0); }
+        return resp([...recebidos].map(id => ({ owner_id: id, enviado_em: '2026-11-16T13:00:00Z' })));
+      }
+      if (nome === 'enviar_recado_semana') {
+        if (op.bancoForaPorPessoa || (op.falha || []).indexOf(String(args.p_owner)) >= 0) return resp(null, { message: 'fora' });
+        if (recebidos.has(String(args.p_owner))) return resp('ja_recebeu');
+        recebidos.add(String(args.p_owner)); enviados.push({ id: String(args.p_owner), texto: args.p_texto, semana: args.p_semana });
+        return resp('enviado');
+      }
       if (nome === 'territorio_resumo') return resp(op.fora ? null : R);
       if (nome === 'territorio_chao') return resp(op.semChao ? null : CHAO);
       if (nome === 'territorio_referencias') return resp(op.semRef ? null : { lido_em: '2026-11-17T14:52:00Z', bairros: REFS });
@@ -188,10 +201,10 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   /* ── leve: uma leitura para o mapa ── */
   checar('os clientes e as portas vêm de UMA leitura (territorio_mapa); nenhuma leitura por bairro', A.pedidos.filter(p => p === 'territorio_mapa').length === 1 && A.pedidos.filter(p => p === 'territorio_referencias_varias' || p === 'territorio_referencias_lista').length === 0, A.pedidos.join(', '));
   checar('o resumo, o chão e as referências são lidos uma vez cada', ['territorio_resumo', 'territorio_chao', 'territorio_referencias'].every(n => A.pedidos.filter(p => p === n).length === 1), A.pedidos.join(', '));
-  checar('quem já recebeu o recado é perguntado ao banco uma vez (sugestoes_planos)', A.pedidos.filter(p => p === 'from:sugestoes_planos').length === 1);
+  checar('quem já recebeu o recado é perguntado ao banco uma vez, pelo registro do recado (recados_da_semana), sem ler sugestoes_planos', A.pedidos.filter(p => p === 'recados_da_semana').length === 1 && A.pedidos.indexOf('from:sugestoes_planos') < 0, A.pedidos.join(', '));
   const n0 = A.pedidos.length;
   clicar(G, 'tn:pr:rj'); G.render.terr(); clicar(G, 'tn:pr:todas'); G.render.terr(); clicar(G, 'tn:pr:vv'); G.render.terr(); clicar(G, 'ts:pes:' + ps[0].id); G.render.terr(); clicar(G, 'ts:pes:'); G.render.terr(); await A.espera();
-  checar('trocar de praça e filtrar por pessoa não leem nada de novo', A.pedidos.slice(n0).filter(p => /^territorio_|sugestoes/.test(p)).length === 0, A.pedidos.slice(n0).join(', '));
+  checar('trocar de praça e filtrar por pessoa não leem nada de novo', A.pedidos.slice(n0).filter(p => /^territorio_|sugestoes|recados_/.test(p)).length === 0, A.pedidos.slice(n0).join(', '));
 
   /* ── o mapa: três camadas ── */
   h = G.render.terr(); let Mp = G.tn.mapa;
@@ -390,6 +403,17 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     checar('o bairro sem lng (ou lng zero) não tem ponto no mapa', G.tsTemPonto({ lat: -20.3, lng: null }) === false && G.tsTemPonto({ lat: -20.3, lng: 0 }) === false && G.tsTemPonto({ lat: -20.3, lng: -40.3 }) === true);
   }
 
+  /* ── o recado pela trava do banco (0300) ── */
+  {
+    const RS = await abrir(codigo), GR = RS.GV2;
+    clicar(GR, 'ts:avisar:ok'); await RS.espera(); await RS.espera();
+    checar('o recado sai pela trava do banco (enviar_recado_semana), com a semana da segunda-feira, e nada direto em sugestoes_planos', RS.enviados.length === alvo.length && RS.enviados.every(x => x.semana === GR.segundaDe('2026-11-17')) && RS.pedidos.filter(p => p === 'enviar_recado_semana').length === alvo.length && RS.pedidos.indexOf('from:sugestoes_planos') < 0, RS.pedidos.join(', '));
+    const n1 = RS.enviados.length; GR.estado.cobrados = {}; GR.tsS().tsFalhou = [];
+    clicar(GR, 'ts:avisar:ok'); await RS.espera(); await RS.espera();
+    checar('com a memória da tela limpa (outra aba, F5), o banco segura: ninguém recebe duas vezes', RS.enviados.length === n1 && RS.toasts.some(x => /já tinha recebido/.test(x)), RS.toasts.slice(-2).join(' | '));
+    checar('a marca de "já recebeu" não vem mais da busca pelo texto "desta semana:" (que pegava outros recados)', codigo.indexOf("ilike('texto', '%desta semana:%')") < 0);
+  }
+
   /* ── a segunda revisão independente (02/12/26) ── */
   {
     /* a lista completa que falha: estado final, lista resumida com Tentar de novo, e nada de reler a cada pintura */
@@ -469,10 +493,10 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   checar('a sabotagem 5 foi aplicada', sab5 !== codigo);
   { const S = await abrir(sab5), GS = S.GV2, alvoS = GS.tsPessoas(GS.tn.M, GS.tc.M, 'vv').filter(p => p.bairros.length).map(p => p.id); const env = GS.tsAvisar(); GS.tsS().pr = 'rj'; await env; await S.espera();
     checar('sabotada (a lista do recado montada com a praça do momento), a guarda acusa', S.enviados.some(x => alvoS.indexOf(x.id) < 0)); }
-  const sab6 = codigo.replace("try { recebeu = await GV2.tsJaRecebeu(sem, p.id); }", "try { recebeu = false; }");
+  const sab6 = codigo.replace("try { res = await GV2.tsEnviarRecado(sem, p.id, GV2.tcSemanaTexto(p.w)); } catch (er) { res = null; }", "try { res = (await GV2.cobrarNoApp(GV2.tsPorId()[p.id], GV2.tcSemanaTexto(p.w), p.chave)) ? 'enviado' : null; } catch (er) { res = null; }");
   checar('a sabotagem 6 foi aplicada', sab6 !== codigo);
   if (alvo.length >= 2) { const S = await abrir(sab6, { outraAba: [alvo[1].id] }); clicar(S.GV2, 'ts:avisar:ok'); await S.espera(); await S.espera(); await S.espera();
-    checar('sabotada (sem a pergunta por pessoa antes do envio), a guarda acusa', S.enviados.some(x => x.id === alvo[1].id)); }
+    checar('sabotada (o recado sem a trava do banco), a guarda acusa', S.enviados.some(x => x.id === alvo[1].id)); }
   global.Date = R0;
   console.log(falhas.length ? '\nFALHOU (' + falhas.length + '):\n  ✗ ' + falhas.join('\n  ✗ ') : '');
   console.log('\n' + ok + ' conferências passaram' + (falhas.length ? ', ' + falhas.length + ' falharam' : ''));
