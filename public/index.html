@@ -5733,7 +5733,6 @@ button.gv2-v5-tl-l:hover .gv2-v5-tl-trilho{box-shadow:inset 0 0 0 1px var(--gv2-
 .gv2-v5-dia-gr.is-av b{color:var(--gv2-av);}
 .gv2-v5-dia-gr.is-rota b{color:var(--gv2-rota);}
 .gv2-v5-dia-gr.is-mute b{color:var(--gv2-mute);}
-.gv2-v5-dia-gr.is-fora b{color:var(--gv2-ink);}
 .gv2-v5-dia-it{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 16px;border-top:1px solid var(--gv2-chip);min-height:48px;}
 .gv2-v5-dia-txt{min-width:0;display:flex;flex-direction:column;gap:1px;}
 .gv2-v5-dia-txt b{font:600 13px/1.3 var(--gv2-font);}
@@ -36718,6 +36717,7 @@ GV2.rotaForaIds = function (c) {
 GV2.rotaLerOnde = async function (seg) {
   const c = GV2.rota.cache[seg];
   if (!c || c.estado !== 'ok' || c.onde || typeof supa === 'undefined' || !supa) return;
+  c.ondePedido = true;
   const ids = GV2.rotaForaIds(c);
   if (!ids.length) { c.onde = {}; return; }
   const onde = {};
@@ -38712,6 +38712,8 @@ GV2.v5Semana = function (iso) {
   const seg = GV2.segundaDe(iso);
   const c = GV2.rota.cache[seg];
   if (!c) setTimeout(function () { GV2.rotaLer(seg); }, 0);
+
+  else if (c.estado === 'ok' && !c.onde && !c.ondePedido) { c.ondePedido = true; setTimeout(function () { GV2.rotaLerOnde(seg); }, 0); }
   return c || { estado: 'lendo' };
 };
 
@@ -38804,6 +38806,17 @@ GV2.v5DiaConta = function (p, iso, c) {
     return { caminho: v.foto_caminho, min: GV2.minDe(v.visited_at), nome: nomeDe[v.client_id] || (b.nomeCliente ? b.nomeCliente(v.client_id) : '') || 'fora do plano',
       provada: !!v.provada, prova: provaTxt(v), pino: pinoDe(v), ficha: fichaTxt(fichaDe(v.client_id)), onde: ondeDe[v.client_id] || null, comFicha: !!fichaDe(v.client_id) };
   });
+
+  const fora = foraVis.filter(function (v, i) { return foraVis.findIndex(function (o) { return o.client_id === v.client_id; }) === i; }).map(function (v) {
+    const o = (c.onde && c.onde[v.client_id]) || null;
+    const nm = b.nomeCliente ? b.nomeCliente(v.client_id) : 'cliente';
+    return { nome: (nm === 'cliente fora da lista' && o && o.nome) || nm, hora: GV2.horaDe(v.visited_at), grupo: 0, fora: true, feita: true, declarada: false,
+      min: GV2.minDe(v.visited_at), client: v.client_id, lat: o && o.lat != null ? o.lat : null, lng: o && o.lng != null ? o.lng : null,
+      prova: provaTxt(v), ficha: fichaDe(v.client_id), visita: v.visit_id, validada: false, foto: v.foto_caminho || null, pino: pinoDe(v) };
+  });
+  const ordem = itens.filter(function (i) { return i.grupo === 0; }).concat(fora).sort(function (a, b2) { return (a.min || 0) - (b2.min || 0); })
+    .concat(itens.filter(function (i) { return i.grupo !== 0; }));
+  ordem.forEach(function (o, i) { o.n = i + 1; });
   return {
     fotos: fotos, checkins: vis.length,
     estado: 'ok', iso: iso, hoje: iso === hoje, passado: iso < hoje, futuro: iso > hoje, agoraMin: agoraMin,
@@ -38811,13 +38824,7 @@ GV2.v5DiaConta = function (p, iso, c) {
     semHora: itens.filter(function (i) { return i.grupo === 2; }).length,
     visitas: vis, provadas: provadas.length,
 
-    fora: foraVis.filter(function (v, i) { return foraVis.findIndex(function (o) { return o.client_id === v.client_id; }) === i; }).map(function (v, i) {
-      const o = (c.onde && c.onde[v.client_id]) || null;
-      const nm = b.nomeCliente ? b.nomeCliente(v.client_id) : 'cliente';
-      return { nome: (nm === 'cliente fora da lista' && o && o.nome) || nm, hora: GV2.horaDe(v.visited_at), n: itens.length + i + 1, grupo: 4, fora: true, feita: true, declarada: false,
-        min: GV2.minDe(v.visited_at), client: v.client_id, lat: o && o.lat != null ? o.lat : null, lng: o && o.lng != null ? o.lng : null,
-        prova: provaTxt(v), ficha: fichaDe(v.client_id), visita: v.visit_id, validada: false, foto: v.foto_caminho || null, pino: pinoDe(v) };
-    }),
+    fora: fora, ordem: ordem,
     jornada: jornada, agenda: GV2.compromissosDoDia(p.id, iso)
   };
 };
@@ -39012,24 +39019,26 @@ GV2.render.v5Dia = function () {
   const d = GV2.v5Dia(p, iso);
   if (d.estado !== 'ok') return pessoas + dias + GV2.v5Lendo(d, 480);
   const diaRot = GV2.DIAS[GV2.dow(iso)].replace(/^./, function (l) { return l.toUpperCase(); }) + ' ' + iso.slice(8, 10);
-  const sub = d.hoje ? 'agora ' + b.horaTxt + ' · ' + p.praca : d.futuro ? 'plano montado · ' + p.praca : 'dia fechado · ' + p.praca;
+  const ruaPl = GV2.ruaPlanejada(p.id, iso);
+
+  const sub = (d.hoje ? 'agora ' + b.horaTxt + ' · ' + p.praca : d.futuro ? 'plano montado · ' + p.praca : 'dia fechado · ' + p.praca)
+    + (d.futuro || !d.provadas ? '' : ' · ' + GV2.pl(d.provadas, 'visita com prova', 'visitas com prova') + (d.fora.length ? ', ' + d.fora.length + (ruaPl ? ' de prospecção de rua' : ' fora do plano') : ''));
   const GR = [
-    ['1 · Já aconteceu', 'pela hora do check-in', 'is-ok'],
+    ['1 · Já aconteceu', 'pela hora do check-in' + (d.fora.length ? ' · número escuro = ' + (ruaPl ? 'prospecção de rua' : 'fora do plano') : ''), 'is-ok'],
     [d.passado ? '2 · Não visitadas' : '2 · Falta', 'pela hora planejada', d.passado ? 'is-av' : 'is-rota'],
-    ['3 · Sem hora', 'no plano, sem hora marcada', 'is-mute'],
-    ['4 · Sem lugar no mapa', 'negócio sem endereço · fora da linha do mapa', 'is-av'],
-    GV2.ruaPlanejada(p.id, iso) ? ['5 · Prospecção de rua', 'porta que não estava no plano · entra no bloco de rua', 'is-fora'] : ['5 · Fora do plano', 'não estava no plano · vale como visita, não entra no x de y', 'is-fora']
+    [d.passado ? '3 · Não visitadas, sem hora' : '3 · Sem hora', 'no plano, sem hora marcada', d.passado ? 'is-av' : 'is-mute'],
+    ['4 · Sem lugar no mapa', 'negócio sem endereço · fora da linha do mapa', 'is-av']
   ];
   let corpo = '', gAnt = -1;
   const notasDia = GV2.v5NotasDoDia(p, d);
-  d.itens.concat(d.fora).forEach(function (x) {
+  d.ordem.forEach(function (x) {
     if (x.grupo !== gAnt) { gAnt = x.grupo; corpo += '<div class="gv2-v5-dia-gr ' + GR[x.grupo][2] + '"><b>' + GV2.e(GR[x.grupo][0]) + '</b><span>' + GV2.e(GR[x.grupo][1]) + '</span></div>'; }
     let s, sAv = false, h = '', hCls = '', nCls;
-    if (x.grupo === 0 || x.grupo === 4) {
+    if (x.grupo === 0) {
       const f = x.ficha;
       const como = f ? [GV2.V5_COMO[f.como_foi] || f.como_foi, GV2.proxTxt(f)].filter(Boolean).join(' · ') : null;
       const dec = f ? (String(f.decisor_nome || '').trim() ? 'decisor: ' + String(f.decisor_nome).trim() + (f.decisor_papel ? ', ' + String(f.decisor_papel).toLowerCase() : '') : f.como_foi === 'falou_com_decisor' ? null : 'sem decisor') : null;
-      s = [x.prova, como || 'sem como foi', dec].filter(Boolean).join(' · ');
+      s = [x.fora ? (ruaPl ? 'Prospecção de rua' : 'Fora do plano') : '', x.prova, como || 'sem como foi', dec].filter(Boolean).join(' · ');
       x._mais = GV2.v5FichaMais(f);
       x._nota = notasDia && x.client && notasDia[x.client] ? notasDia[x.client].join(' / ') : '';
       sAv = !f || x.declarada;
@@ -39063,10 +39072,11 @@ GV2.render.v5Dia = function () {
   const esq = '<section class="card gv2-v5-dia-esq"><div class="gv2-v5-dia-cab"><div><b>' + GV2.e(p.nome + ' · ' + diaRot) + '</b><span>' + GV2.e(sub) + '</span></div><b class="num gv2-v5-dia-x">' + GV2.e(d.futuro ? GV2.pl(d.y, 'parada', 'paradas') : GV2.v5Xdy(d)) + '</b></div>'
     + corpo
     + '<div class="gv2-v5-dia-pe"><button type="button" class="gv2-v5-btn" data-gv2="v5rua:semana">' + GV2.v5Ic('cal') + 'Ver a semana</button><button type="button" class="gv2-v5-btn" data-gv2="pessoa:' + p.id + '">' + GV2.v5Ic('pess') + 'Abrir na Pessoas</button></div></section>';
-  const comLugar = d.itens.concat(d.fora).filter(function (x) { return x.lat != null && x.lng != null; });
+  const comLugar = d.ordem.filter(function (x) { return x.lat != null && x.lng != null; });
   const nForaPino = d.fora.filter(function (x) { return x.lat != null && x.lng != null; }).length;
-  const rotMapa = (d.semLugar ? 'linha na ordem do dia · ' + GV2.pl(d.semLugar, 'sem lugar fica', 'sem lugar ficam') + ' fora' : 'linha na ordem do dia: feito, depois o que falta')
-    + (nForaPino ? ' · pino escuro: ' + (GV2.ruaPlanejada(p.id, iso) ? 'prospecção de rua' : 'fora do plano') : '');
+
+  const rotMapa = (d.passado ? 'linha do que aconteceu, na ordem dos check-ins' : d.semLugar ? 'linha na ordem do dia · ' + GV2.pl(d.semLugar, 'sem lugar fica', 'sem lugar ficam') + ' fora' : 'linha na ordem do dia: feito, depois o que falta')
+    + (nForaPino ? ' · pino escuro: ' + (ruaPl ? 'prospecção de rua' : 'fora do plano') : '');
   const mapa = '<div class="gv2-v5-mapa-cx is-dia"><div class="gv2-mapa gv2-v5-mapa" data-gv2-v5mapa="' + GV2.e(p.id + '|' + iso) + '">' + (comLugar.length ? '' : '<div class="gv2-estado" style="position:absolute;inset:0;">Sem parada com endereço neste dia.</div>') + '</div><span class="gv2-v5-mapa-rot">' + GV2.e(rotMapa) + '</span></div>';
   const j = d.jornada;
   const jornada = '<div class="card gv2-v5-mini"><small>Jornada</small><b class="num">' + GV2.e(j ? (j.n > 1 ? GV2.hhmm(j.ini) + ' – ' + GV2.hhmm(j.fim) : GV2.hhmm(j.ini)) : '—') + '</b><span>'
@@ -39074,7 +39084,7 @@ GV2.render.v5Dia = function () {
     + (j && j.colados ? '<span class="gv2-v5-alerta">' + GV2.e('Check-ins colados: ' + j.n + ' portas em ' + j.min + ' min. Pode ser porta a porta rápido ou check-in em lote: pergunte no 1:1.') + '</span>' : '') + '</div>';
   const agenda = '<div class="card gv2-v5-mini"><small>Agenda do HubSpot</small>'
     + (d.agenda.n ? d.agenda.itens.map(function (a) { const k = a.tipo === 'ligação' ? 'lig' : a.tipo === 'reunião' ? 'reu' : 'tar'; return '<div class="gv2-v5-ag"><i>' + GV2.v5Ic(k, 12, 2.6) + '</i><b class="num">' + GV2.e(a.hora) + '</b><span>' + GV2.e(GV2.v5AgTxt(a)) + '</span></div>'; }).join('') : '<span>nenhuma tarefa ou reunião neste dia</span>')
-    + '<small class="is-sep">' + (GV2.ruaPlanejada(p.id, iso) ? 'Prospecção planejada' : 'Fora do plano') + '</small><span>' + GV2.e(d.futuro ? (GV2.ruaPlanejada(p.id, iso) ? 'prospecção de rua no Planejamento' : '—') : d.fora.length ? GV2.pl(d.fora.length, 'visita com prova', 'visitas com prova') + ' · ' + (GV2.ruaPlanejada(p.id, iso) ? 'entram no bloco de rua' : 'não entram no x de y') + ' · estão no fim da lista' + (nForaPino ? ' e no mapa' : '') : GV2.ruaPlanejada(p.id, iso) ? 'prospecção de rua no Planejamento · nenhuma visita fora das paradas' : 'nenhuma visita fora do plano neste dia') + '</span></div>';
+    + '<small class="is-sep">' + (GV2.ruaPlanejada(p.id, iso) ? 'Prospecção planejada' : 'Fora do plano') + '</small><span>' + GV2.e(d.futuro ? (GV2.ruaPlanejada(p.id, iso) ? 'prospecção de rua no Planejamento' : '—') : d.fora.length ? GV2.pl(d.fora.length, 'visita com prova', 'visitas com prova') + ' · ' + (ruaPl ? 'entram no bloco de rua' : 'não entram no x de y') + ' · na lista com o número escuro' + (nForaPino ? ', no mapa com o pino escuro' : '') : GV2.ruaPlanejada(p.id, iso) ? 'prospecção de rua no Planejamento · nenhuma visita fora das paradas' : 'nenhuma visita fora do plano neste dia') + '</span></div>';
   GV2.v5Fotos.lista = d.fotos; GV2.v5Fotos.quem = p.nome; GV2.v5Fotos.dia = iso; GV2.v5Fotos.chaveMapa = 'data-gv2-v5mapa=' + p.id + '|' + iso;
   const maxF = GV2.estado.v5FotosTodas === p.id + '|' + iso ? 99 : 8;
   const fotos = '<div class="card gv2-v5-mini gv2-v5-fotos"><div class="gv2-v5-fotos-cab"><small>Fotos dos check-ins</small>'
@@ -39182,8 +39192,9 @@ GV2.v5Mapa = {
     const d = GV2.v5Dia(p, ch[1]);
     if (d.estado !== 'ok') return;
 
-    const pts = d.itens.concat(d.fora).filter(function (x) { return x.lat != null && x.lng != null; });
+    const pts = d.ordem.filter(function (x) { return x.lat != null && x.lng != null; });
     if (!pts.length) return;
+    pts.fechado = !!d.passado;
     const usarGoogle = typeof pt6CarregarGoogle === 'function' && !(typeof PT6_GM !== 'undefined' && PT6_GM.falhou);
     if (!usarGoogle) return GV2.v5Mapa.simples(el, pts, true);
     if (guardado && guardado.google) { el.innerHTML = ''; el.appendChild(guardado.div); el._gv2v5 = guardado; GV2.v5Mapa.google(el, pts); return; }
@@ -39195,14 +39206,15 @@ GV2.v5Mapa = {
     const s = document.createElement('span');
     s.className = 'gv2-v5-pin ' + (x.fora ? 'is-fora' : x.feita ? 'is-feita' : x.declarada ? 'is-vazio' : x.grupo === 1 ? 'is-falta' : 'is-semhora');
     s.textContent = String(x.n);
-    s.title = x.n + ' · ' + x.nome + (x.fora ? ' · fora do plano' : '') + (x.feita && x.min != null ? ' · ' + GV2.hhmm(x.min) : x.hora ? ' · planejada ' + x.hora : '');
+    s.title = x.n + ' · ' + x.nome + (x.fora ? ' · não estava no plano' : '') + (x.feita && x.min != null ? ' · ' + GV2.hhmm(x.min) : x.hora ? ' · planejada ' + x.hora : '');
     return s;
   },
   simples: function (el, pts, reserva) {
     let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
     pts.forEach(function (x) { la0 = Math.min(la0, x.lat); la1 = Math.max(la1, x.lat); lo0 = Math.min(lo0, x.lng); lo1 = Math.max(lo1, x.lng); });
     const X = function (x) { return 10 + (x.lng - lo0) / Math.max(1e-4, lo1 - lo0) * 80; }, Y = function (x) { return 12 + (la1 - x.lat) / Math.max(1e-4, la1 - la0) * 76; };
-    const linha = pts.filter(function (x) { return !x.fora; });
+
+    const linha = pts.fechado ? pts.filter(function (x) { return x.grupo === 0; }) : pts;
     const nF = linha.filter(function (x) { return x.grupo === 0; }).length;
     const caminho = function (a) { return a.length > 1 ? 'M' + a.map(function (x) { return X(x).toFixed(2) + ' ' + Y(x).toFixed(2); }).join(' L') : ''; };
     el.innerHTML = '<div class="gv2-v5-reserva"></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">'
@@ -39229,7 +39241,7 @@ GV2.v5Mapa = {
     g.itens.forEach(function (m) { if (m.setMap) m.setMap(null); else m.map = null; });
     g.itens = [];
     const ok = GV2.v5Mapa.cor(el, '--gv2-ok') || '#16A34A', rota = GV2.v5Mapa.cor(el, '--gv2-rota') || '#2563EB';
-    const linha = pts.filter(function (x) { return !x.fora; });
+    const linha = pts.fechado ? pts.filter(function (x) { return x.grupo === 0; }) : pts;
     const nF = linha.filter(function (x) { return x.grupo === 0; }).length;
     const ll = function (x) { return { lat: x.lat, lng: x.lng }; };
     if (nF > 1) g.itens.push(new maps.Polyline({ map: g.mapa, path: linha.slice(0, nF).map(ll), strokeColor: ok, strokeOpacity: .95, strokeWeight: 4 }));
