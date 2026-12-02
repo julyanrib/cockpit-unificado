@@ -12363,6 +12363,13 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 /* pg:css:ini */
 /* ══ PESSOAS · A PÁGINA COMPLETA DO EXECUTIVO (18/11/26, design_handoff_pessoas) ══ só tokens --gv2-* */
 .gv2 .pg-fr{margin:0;font:700 24px/1.25 var(--gv2-font);letter-spacing:-.01em;color:var(--gv2-ink);flex:none;}
+.gv2 .pg-aviso{margin:0;flex:none;display:flex;align-items:center;gap:8px;font:600 13px/1.35 var(--gv2-font);color:var(--gv2-ink);}
+.gv2 .pg-aviso.is-nota{font-weight:500;color:var(--gv2-mute);}
+/* o número em cima de cada barra do funil pequeno */
+.gv2 .pg-l .cv-barras{gap:6px;}
+.gv2 .pg-l .cv-barras i{position:relative;width:30px;}
+.gv2 .pg-l .cv-barras i::before{content:attr(data-n);position:absolute;left:0;right:0;bottom:100%;margin-bottom:1px;text-align:center;font:700 10px/1 var(--gv2-font);color:var(--gv2-ink);font-style:normal;}
+.gv2 .pg-l .cv-barras i.is-zero::before{color:var(--gv2-dim);font-weight:500;}
 .gv2 .pg-lista{padding:0;overflow:hidden;flex:none;}
 .gv2 .pg-l{position:relative;display:grid;grid-template-columns:290px 240px 190px minmax(0,1fr) 130px;align-items:center;gap:0 12px;min-height:46px;padding:0 20px;border-top:1px solid var(--gv2-line-soft);}
 .gv2 .pg-l.is-cab{min-height:48px;border-top:0;}
@@ -58017,6 +58024,8 @@ GV2.v8Ranking = function (pessoas) {
   return { melhor: l.length > 1 && porFechou[0].R.cli.feito > 0 ? porFechou[0].p.id : null,
     pior: l.length > 1 && GV2.v8Selo(ult.R.cli.feito, ult.R.cli.esp).k !== 'ok' ? ult.p.id : null };
 };
+/* 02/12/26: a taxa entre decisor e demo entra na frase só quando existe; "(decisor → demo —)" não dizia nada */
+GV2.v8DecDemo = function (dd) { return dd && dd !== '—' ? ' (de cada decisor, ' + dd + ' chegam à demo)' : ''; };
 GV2.v8Gargalo = function (R) {
   if (GV2.v8Comecando()) { const d = GV2.v8PrimeiroUtil(); return { k: 'ok', t: 'O mês começa ' + (d === GV2.base.agora.iso ? 'hoje' : GV2.DIAS_LONGOS[GV2.dow(d)] + ' ' + GV2.ddmm(d)) + ': o esperado conta a partir do primeiro dia útil fechado' }; }
   const rv = R.vis.esp ? R.vis.feito / R.vis.esp : 1, rd = R.dem.esp ? R.dem.feito / R.dem.esp : 1;
@@ -58024,8 +58033,8 @@ GV2.v8Gargalo = function (R) {
   if (!R.dem.meta) return rv >= 0.9 ? { k: 'ok', t: 'Visitas em ' + pv + '% do esperado · sem meta de demo neste mês' } : { k: 'av', t: 'Visitas em ' + pv + '% do esperado: faltam portas · sem meta de demo neste mês' };
   if (rv >= 0.9 && rd >= 0.9) return { k: 'ok', t: 'Visitas em ' + pv + '% e demos em ' + pd + '% do esperado: no ritmo, proteger o que está quente' };
   if (rd >= 0.9) return { k: 'av', t: 'Demos em ' + pd + '%, visitas em ' + pv + '%: converte, mas faltam portas' };
-  if (rv >= 0.9) return { k: 'mal', t: 'Visitas em ' + pv + '%, demos em ' + pd + '%: volume ok, perde entre a visita e a demo (decisor → demo ' + dd + ')' };
-  return { k: 'mal', t: 'Visitas em ' + pv + '% e demos em ' + pd + '%: faltam portas, e perde mais entre a visita e a demo (decisor → demo ' + dd + ')' };
+  if (rv >= 0.9) return { k: 'mal', t: 'Visitas em ' + pv + '%, demos em ' + pd + '%: volume ok, perde entre a visita e a demo' + GV2.v8DecDemo(dd) };
+  return { k: 'mal', t: 'Visitas em ' + pv + '% e demos em ' + pd + '%: faltam portas, e perde mais entre a visita e a demo' + GV2.v8DecDemo(dd) };
 };
 /* uma barra: número, esperado, meta, selo, barra (feito ÷ meta) e o traço do esperado */
 GV2.v8BarraHTML = function (L, acao) {
@@ -65293,7 +65302,7 @@ GV2.semanaDoLider = function () {
 };
 
 /* ══ oQuePrecisaDeMim(pessoa): uma frase e uma ação, na ordem 1:1 atrasado → campo → reconhecer → fase ══ */
-GV2.oQuePrecisaDeMim = function (p) {
+GV2.oQuePrecisaDeMim = function (p, sem1a1) {
   const C = GV2.PESSOAS, PV = GV2.PV2, b = GV2.base;
   const x = GV2.pv2Rampa(p), sp = GV2.pv2SemPasso(p);
   const umOk = GV2.pv2UmFeito(p), rec = GV2.pv2Reconhecido(p);
@@ -65302,7 +65311,7 @@ GV2.oQuePrecisaDeMim = function (p) {
   const semHab = !!(hb && !hb.emRampa && !hb.habilidade && GV2.hbAlvoPessoa(hb).alvo === GV2.hb.d.mes);
   const fase = x ? GV2.rpAtual(x) : null;
   /* 1 · 1:1 atrasado (não teve nesta semana e passou da cadência, ou nunca teve) */
-  if (!umOk && (p.u1 == null || p.u1 > C.CADENCIA_1A1)) {
+  if (!sem1a1 && !umOk && (p.u1 == null || p.u1 > C.CADENCIA_1A1)) {
     return { k: '1a1', t: (p.u1 == null ? 'sem 1:1 registrado' : '1:1 atrasado ' + GV2.pl(p.u1, 'dia', 'dias')) + (semHab ? ' · sem habilidade do mês' : ''), bt: 'Abrir 1:1', acao: 'pv2:abrir:' + p.id + ':placa:um' };
   }
   /* 2 · ir a campo: muito sem próximo passo, longe do campo e sem ida marcada ou feita nesta semana */
@@ -66725,12 +66734,12 @@ GV2.cvReguaHTML = function (pessoas) {
     + '<div class="cv-regua-c is-ref"><b class="num">' + GV2.CV.PLAYBOOK + '%</b><span>Playbook</span><small>referência fixa</small><i class="cv-barra"><u style="width:' + GV2.CV.PLAYBOOK + '%"></u></i></div></div></div>';
 };
 /* o desenho do funil de uma pessoa: 5 barras na mesma escala do time (a maior porta = altura cheia) */
-GV2.cvBarrasHTML = function (p, maior, doMes) {
+GV2.cvBarrasHTML = function (p, maior, doMes, alt) {
   const f = doMes || p.funil_mes || {};
   return '<button type="button" class="cv-barras" data-gv2="cv:funil:' + p.id + '" aria-label="' + GV2.e('funil de ' + p.nome + ': ' + GV2.CV.passos.map(function (P) { return (f[P[0]] || 0) + ' ' + P[1].toLowerCase(); }).join(', ')) + '">'
     + GV2.CV.passos.map(function (P, i) {
       const n = Number(f[P[0]]) || 0;
-      return '<i class="' + (i === 4 ? 'is-cli' : '') + (n ? '' : ' is-zero') + '" style="height:' + (n ? Math.max(3, Math.round(n / Math.max(1, maior) * 38)) : 2) + 'px"></i>';
+      return '<i class="' + (i === 4 ? 'is-cli' : '') + (n ? '' : ' is-zero') + '" data-n="' + n + '" style="height:' + (n ? Math.max(3, Math.round(n / Math.max(1, maior) * (alt || 38))) : 2) + 'px"></i>';
     }).join('') + '</button>';
 };
 GV2.cvLeituraHTML = function (p, R) {
@@ -68637,12 +68646,54 @@ GV2.pgGrave = function (R) {
   if (/no ritmo/.test(t)) return 4;
   return 5;
 };
+/* MÊS JOVEM (02/12/26, Julyan: "quero nota 10"): com menos de 5 dias úteis fechados a leitura do mês é ruído
+   (no dia 2, sete de dez saíam "faltam portas e perde na demo" por causa de um dia). Enquanto o mês é jovem, a
+   leitura da aba Pessoas é a do mês anterior FECHADO, com as mesmas réguas (6 visitas por dia útil; demos = meta
+   de clientes ÷ 40%, pela meta de hoje), e a tela diz de que mês é. Sem a leitura do mês anterior, fica
+   "mês começando". O resto do Cockpit (Hoje, Funil, Daily) segue no mês correndo. */
+GV2.PG_JOVEM = 5;
+GV2.pgJovem = function () { return !!(GV2.base && GV2.base.agora) && GV2.v8Mes().passados < GV2.PG_JOVEM; };
+GV2.pgR = function (p) {
+  const R = GV2.v8Ritmo(p);
+  if (!GV2.pgJovem()) return { R: R, mes: null, f: null };
+  if (GV2.cvLer) GV2.cvLer(false);
+  const mes = GV2.cvMesAnterior(GV2.cvMesAtual());
+  if (!GV2.cv || !GV2.cv.d) return { R: R, mes: mes, f: null, lendo: true };
+  const f = GV2.cvFunilDaPessoa(p, mes), ini = mes + '-01', fim = GV2.somaDias(GV2.cvMesAtual() + '-01', -1);
+  const ut = Math.max(1, GV2.uteisEntre(ini, fim)), metaCli = Number(p.meta_clientes_mes) || 0;
+  const L = function (feito, meta) { return { feito: Number(feito) || 0, meta: meta, esp: meta }; };
+  return { R: { M: R.M, f: f, metaCli: metaCli, vis: L(f.portas, GV2.V8_VISITAS_DIA * ut), dem: L(f.demo, metaCli / 0.4), cli: L(f.fechado, metaCli) }, mes: mes, f: f };
+};
+/* a leitura curta e a frase longa de uma pessoa na aba Pessoas (do mês anterior enquanto o mês é jovem) */
+GV2.pgLeitura = function (p, X) {
+  X = X || GV2.pgR(p);
+  if (X.mes && !X.f) return { curto: 'mês começando', longo: 'O mês tem menos de ' + GV2.PG_JOVEM + ' dias úteis fechados e a leitura de ' + GV2.cvMesNome(X.mes) + ' ainda não chegou', k: 'ok', mes: X.mes };
+  const dd = GV2.v8Tx(X.R.f.decisor || 0, X.R.f.demo || 0);
+  const rv = X.R.vis.esp ? X.R.vis.feito / X.R.vis.esp : 1, rd = X.R.dem.esp ? X.R.dem.feito / X.R.dem.esp : 1;
+  if (!X.mes) { const G = GV2.v8Gargalo(X.R); return { curto: GV2.v9GargaloCurto(X.R), longo: G.t, k: G.k, mes: null }; }
+  const pv = Math.round(rv * 100), pd = Math.round(rd * 100), em = 'Em ' + GV2.cvMesNome(X.mes) + ', visitas em ' + pv + '%';
+  let curto, longo, k;
+  if (!X.R.dem.meta) { curto = rv >= 0.9 ? 'no ritmo' : 'faltam portas'; k = rv >= 0.9 ? 'ok' : 'av'; longo = em + ' da meta' + (rv >= 0.9 ? '' : ': faltaram portas'); }
+  else if (rv >= 0.9 && rd >= 0.9) { curto = 'no ritmo'; k = 'ok'; longo = em + ' e demos em ' + pd + '% da meta: fechou no ritmo'; }
+  else if (rd >= 0.9) { curto = 'converte, faltam portas'; k = 'av'; longo = em + ' e demos em ' + pd + '% da meta: converte, mas faltaram portas'; }
+  else if (rv >= 0.9) { curto = 'perde na demo'; k = 'mal'; longo = em + ' e demos em ' + pd + '% da meta: volume ok, perdeu entre a visita e a demo' + GV2.v8DecDemo(dd); }
+  else { curto = 'faltam portas e perde na demo'; k = 'mal'; longo = em + ' e demos em ' + pd + '% da meta: faltaram portas, e perdeu mais entre a visita e a demo' + GV2.v8DecDemo(dd); }
+  return { curto: curto, longo: longo, k: k, mes: X.mes };
+};
+GV2.pgLeituraHTML = function (p, X) {
+  const L = GV2.pgLeitura(p, X);
+  return '<span class="cv-tag is-' + (L.k === 'mal' ? 'erro' : L.k) + '" title="' + GV2.e(L.longo) + '">' + GV2.e(L.curto) + '</span>';
+};
+GV2.pgGraveTxt = function (curto) {
+  const t = GV2.semAcento(curto);
+  return /faltam portas e perde/.test(t) ? 0 : /perde/.test(t) ? 1 : /^faltam portas/.test(t) ? 2 : /faltam portas/.test(t) ? 3 : /no ritmo/.test(t) ? 4 : 5;
+};
 GV2.pgOrdem = function () {
   const s = GV2.pgS();
-  const ls = GV2.pv2Time().map(function (p) { return { p: p, R: GV2.v8Ritmo(p), sp: GV2.pv2SemPasso(p) }; });
+  const ls = GV2.pv2Time().map(function (p) { const X = GV2.pgR(p); return { p: p, R: X.R, X: X, g: GV2.pgGraveTxt(GV2.pgLeitura(p, X).curto), sp: GV2.pv2SemPasso(p) }; });
   if (s.ordem === 'az') ls.sort(function (a, b) { return a.p.nome.localeCompare(b.p.nome); });
   else if (s.ordem === 'parado') ls.sort(function (a, b) { return b.sp - a.sp || a.p.nome.localeCompare(b.p.nome); });
-  else ls.sort(function (a, b) { return GV2.pgGrave(a.R) - GV2.pgGrave(b.R) || b.sp - a.sp || a.p.nome.localeCompare(b.p.nome); });
+  else ls.sort(function (a, b) { return a.g - b.g || b.sp - a.sp || a.p.nome.localeCompare(b.p.nome); });
   return ls;
 };
 
@@ -68654,13 +68705,34 @@ GV2.render.cvPessoasTime = function () {
   const pri = ls[0];
   const frase = s.ordem === 'az' ? GV2.pl(ls.length, 'pessoa', 'pessoas') + ', de A a Z.'
     : s.ordem === 'parado' ? (pri && pri.sp ? GV2.prim(pri.p.nome) + ' tem mais parado: ' + pri.sp + ' sem próximo passo.' : 'Ninguém tem negócio sem próximo passo.')
-    : (function () { const n = ls.filter(function (x) { const o = GV2.oQuePrecisaDeMim(x.p); return o.k !== 'ok' && !o.feito; }).length; return n ? GV2.pl(n, 'pessoa precisa', 'pessoas precisam') + ' de você agora. Comece por ' + GV2.prim(pri.p.nome) + '.' : 'Nada pede você agora.'; })();
-  return '<p class="pg-fr">' + GV2.e(frase) + '</p><section class="card pg-lista"><div class="pg-l is-cab">' + chave + '<small>Leitura</small><small>Porta › decisor › demo › negociação › cliente</small><small>O que precisa de mim</small><small>Sem próximo passo</small></div>'
+    : (function () {
+      const pedem = ls.filter(function (x) { const o = GV2.oQuePrecisaDeMim(x.p); return o.k !== 'ok' && !o.feito; });
+      if (!pedem.length) return 'Nada pede você agora.';
+      /* 02/12/26: "10 pessoas precisam de você" era o time inteiro; a frase aponta as três primeiras da ordem */
+      const tres = GV2.lista(pedem.slice(0, 3).map(function (x) { return GV2.prim(x.p.nome); }));
+      return (pedem.length === ls.length && ls.length > 3 ? 'O time todo pede você agora' : GV2.pl(pedem.length, 'pessoa precisa', 'pessoas precisam') + ' de você agora') + '. Comece por ' + tres + '.';
+    })();
+  /* O 1:1 DO TIME TODO É UM AVISO SÓ: quando 80% ou mais estão com o 1:1 atrasado ou sem registro, a pendência é do
+     gestor, não de cada um. Vai uma vez acima da lista, e a coluna mostra o que mais cada pessoa pede. */
+  const um = ls.map(function (x) { return GV2.oQuePrecisaDeMim(x.p); }).filter(function (o) { return o.k === '1a1' && !o.feito; });
+  const umDeTodos = ls.length >= 3 && um.length / ls.length >= 0.8;
+  const atras = ls.filter(function (x) { return x.p.u1 != null && x.p.u1 > GV2.PESSOAS.CADENCIA_1A1 && !GV2.pv2UmFeito(x.p); }), nunca = ls.filter(function (x) { return x.p.u1 == null && !GV2.pv2UmFeito(x.p); });
+  const avisoUm = umDeTodos ? '<p class="pg-aviso"><i class="pg-dot is-acao"></i><span>' + GV2.e('1:1 em atraso com o time todo: '
+    + [atras.length ? GV2.pl(atras.length, 'pessoa', 'pessoas') + ' sem 1:1 há até ' + atras.reduce(function (a, x) { return Math.max(a, x.p.u1); }, 0) + ' dias' : '', nunca.length ? GV2.pl(nunca.length, 'pessoa nunca teve', 'pessoas nunca tiveram') : ''].filter(Boolean).join(' e ')
+    + '. Abra a pessoa e use Registrar 1:1.') + '</span></p>' : '';
+  const jovem = ls[0] && ls[0].X && ls[0].X.mes;
+  const rotLeit = jovem ? 'Leitura · ' + GV2.cvMesNome(jovem) : 'Leitura', rotFun = (jovem && ls[0].X.f ? GV2.cvMesNomeM(jovem) + ': porta' : 'Porta') + ' › decisor › demo › negociação › cliente';
+  const maiorJ = jovem ? ls.reduce(function (a, x) { return Math.max(a, (x.X.f && Number(x.X.f.portas)) || 0); }, 0) : 0;
+  return '<p class="pg-fr">' + GV2.e(frase) + '</p>' + avisoUm + (jovem ? '<p class="pg-aviso is-nota"><span>' + GV2.e('O mês tem menos de ' + GV2.PG_JOVEM + ' dias úteis fechados: a leitura e o funil desta lista são de ' + GV2.cvMesNome(jovem) + ', fechado.') + '</span></p>' : '')
+    + '<section class="card pg-lista"><div class="pg-l is-cab">' + chave + '<small>' + GV2.e(rotLeit) + '</small><small>' + GV2.e(rotFun) + '</small><small>O que precisa de mim</small><small>Sem próximo passo</small></div>'
     + ls.map(function (x) {
-      const p = x.p, o = GV2.oQuePrecisaDeMim(p), pede = o.k !== 'ok' && !o.feito;
+      const p = x.p, o0 = GV2.oQuePrecisaDeMim(p);
+      let o = o0;
+      if (umDeTodos && o0.k === '1a1') { const o2 = GV2.oQuePrecisaDeMim(p, true), resto = String(o0.t).split(' · ').slice(1).join(' · '); o = o2.k !== 'ok' ? o2 : { k: resto ? 'hab' : 'ok', t: resto || 'só o 1:1', feito: false }; }
+      const pede = o.k !== 'ok' && !o.feito;
       return '<div class="pg-l"><button type="button" class="pg-l-f" data-gv2="pg:abrir:' + p.id + '" aria-label="' + GV2.e('abrir a página de ' + p.nome) + '"></button>'
         + '<span class="pg-l-p"><i>' + GV2.e(p.iniciais) + '</i><span><b class="gv2-ellip">' + GV2.e(p.nome) + '</b><small class="gv2-ellip">' + GV2.e(GV2.cvPapel(p)) + '</small></span></span>'
-        + '<span class="pg-l-le">' + GV2.cvLeituraHTML(p, x.R) + '</span>' + GV2.cvBarrasHTML(p, maior)
+        + '<span class="pg-l-le">' + GV2.pgLeituraHTML(p, x.X) + '</span>' + GV2.cvBarrasHTML(p, x.X.f ? maiorJ : maior, x.X.f || null, 24)
         + '<span class="pg-l-pr"><i class="pg-dot is-' + (o.feito ? 'ok' : pede ? 'acao' : 'ok') + '"></i><span class="gv2-ellip">' + GV2.e(o.t || 'em dia') + '</span></span>'
         + '<button type="button" class="pg-l-n num" data-gv2="v8neg:sempasso:' + p.id + '" aria-label="' + GV2.e(x.sp + ' sem próximo passo de ' + p.nome) + '">' + x.sp + '</button></div>';
     }).join('') + '</section>';
@@ -68709,7 +68781,7 @@ GV2.pgCinco = function (p) {
 };
 GV2.render.pgPagina = function (p) {
   const s = GV2.pgS(), ls = GV2.pgOrdem(), i = ls.findIndex(function (x) { return x.p.id === p.id; });
-  const R = GV2.v8Ritmo(p), G = GV2.v8Gargalo(R), x = GV2.pv2Rampa(p);
+  const XL = GV2.pgR(p), LL = GV2.pgLeitura(p, XL), R = GV2.v8Ritmo(p), G = { t: LL.longo, k: LL.k }, x = GV2.pv2Rampa(p);
   const abas = GV2.PG.ABAS.map(function (a) { return [a[0], a[0] === 'evo' && x ? 'Rampa e evolução' : a[1]]; });
   if (!abas.some(function (a) { return a[0] === s.aba; })) s.aba = 'resumo';
   const um1 = GV2.pv2UmFeito(p) ? null : p.u1 == null ? 'sem 1:1 registrado' : p.u1 > GV2.PESSOAS.CADENCIA_1A1 ? '1:1 atrasado' : null;
@@ -68718,7 +68790,7 @@ GV2.render.pgPagina = function (p) {
     + '<span class="pg-nav"><button type="button" data-gv2="pg:nav:-1"' + (i > 0 ? '' : ' disabled') + '>‹ anterior</button><b>' + (i + 1) + ' de ' + ls.length + '</b><button type="button" data-gv2="pg:nav:1"' + (i < ls.length - 1 ? '' : ' disabled') + '>próxima ›</button></span>'
     + '<span class="pg-esp"></span><button type="button" class="pg-bt" data-gv2="pauta:wa:' + p.id + '">Pauta no WhatsApp</button>'
     + (reg ? '<button type="button" class="pg-bt is-verm" data-gv2="um:desfazer">' + GV2.e('Desfazer · ' + GV2.estado.registrando.s + 's') + '</button>' : '<button type="button" class="pg-bt is-verm" data-gv2="pg:reg:' + p.id + '">Registrar 1:1</button>') + '</div>'
-    + '<div class="pg-quem">' + GV2.html.av(p) + '<b>' + GV2.e(p.nome) + '</b><span>' + GV2.e(x ? 'novato · ' + GV2.pv2Trilha(x) : GV2.cvPapel(p)) + '</span>' + GV2.cvLeituraHTML(p, R)
+    + '<div class="pg-quem">' + GV2.html.av(p) + '<b>' + GV2.e(p.nome) + '</b><span>' + GV2.e(x ? 'novato · ' + GV2.pv2Trilha(x) : GV2.cvPapel(p)) + '</span>' + GV2.pgLeituraHTML(p, XL)
     + (um1 ? '<span class="cv-tag is-av">' + GV2.e(um1) + '</span>' : '') + '<span class="pg-esp"></span><span class="pg-c5s">' + GV2.pgCinco(p) + '</span></div>'
     + '<button type="button" class="pg-frase" data-gv2="cv:funil:' + p.id + '">' + GV2.e(G.t + '.') + '</button>'
     + '<nav class="pg-abas" role="tablist">' + abas.map(function (a) { return '<button type="button" role="tab" aria-selected="' + (s.aba === a[0]) + '" class="' + (s.aba === a[0] ? 'is-on' : '') + '" data-gv2="pg:aba:' + a[0] + '">' + GV2.e(a[1]) + '</button>'; }).join('') + '</nav></div>';

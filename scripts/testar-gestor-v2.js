@@ -314,6 +314,32 @@ tabelas.gv2_falta_etapa = [
       GV2.pv2Time().every(function (pp) { return pn.indexOf('data-gv2="pg:abrir:' + pp.id + '"') > 0 && pn.indexOf('data-gv2="cv:funil:' + pp.id + '"') > 0 && new RegExp('data-gv2="v8neg:sempasso:' + pp.id + '"[^>]*>' + GV2.semProximoPasso(pp.negocios).length + '<').test(pn); }));
     checar('Pessoas (18/11/26): a chave de ordem (Quem precisa de mim · A a Z · Parado), a coluna "o que precisa de mim" e a frase que acompanha a ordem',
       ['precisa', 'az', 'parado'].every(function (k) { return pn.indexOf('data-gv2="pg:ordem:' + k + '"') > 0; }) && />O que precisa de mim</.test(pn) && /class="pg-fr"/.test(pn));
+    /* 02/12/26 · Pessoas nota 10: mês jovem lê o mês anterior fechado, a frase aponta três, o 1:1 do time é um aviso só */
+    {
+      const ag0 = GV2.base.agora, fd0 = GV2.cvFunilDaPessoa, cl0 = GV2.cvLer, cv0 = GV2.cv, pgc0 = GV2.estado.cvPg;
+      try {
+        GV2.estado.cvPg = null;
+        const mesAt = ag0.iso.slice(0, 7), mesAnt = GV2.cvMesAnterior(mesAt);
+        checar('Pessoas nota 10: no meio do mês a leitura é a do mês correndo (nada de mês anterior na lista)', !GV2.pgJovem() ? !/class="pg-aviso is-nota"/.test(pn) && />Leitura</.test(pn) : true);
+        GV2.base.agora = Object.assign({}, ag0, { iso: mesAt + '-02' });
+        GV2.cvLer = function () { return Promise.resolve(); };
+        GV2.cv = Object.assign({}, cv0, { d: {} });
+        GV2.cvFunilDaPessoa = function () { return { portas: 200, decisor: 40, demo: 0, proposta: 0, fechado: 0 }; };
+        const pj = GV2.render.pessoas();
+        checar('Pessoas nota 10: com menos de 5 dias úteis fechados o mês é jovem, e a lista diz que a leitura é do mês anterior', GV2.pgJovem() && pj.indexOf('Leitura · ' + GV2.cvMesNome(mesAnt)) > 0 && /class="pg-aviso is-nota"/.test(pj) && pj.indexOf('são de ' + GV2.cvMesNome(mesAnt) + ', fechado') > 0);
+        checar('Pessoas nota 10: no mês jovem a leitura sai do funil do mês anterior (200 portas e nenhuma demo = perde na demo para quem tem meta) e as barras levam o número', GV2.pv2Time().filter(function (pp) { return Number(pp.meta_clientes_mes) > 0; }).every(function (pp) { return GV2.pgLeitura(pp).curto === 'perde na demo' && /^Em /.test(GV2.pgLeitura(pp).longo); }) && /data-n="200"/.test(pj) && /data-n="40"/.test(pj));
+        GV2.cv = Object.assign({}, cv0, { d: null });
+        checar('Pessoas nota 10: sem a leitura do mês anterior, ninguém é julgado por um dia: "mês começando"', GV2.pv2Time().every(function (pp) { return GV2.pgLeitura(pp).curto === 'mês começando'; }) && !/faltam portas e perde na demo/.test(GV2.render.pessoas()));
+        GV2.base.agora = ag0; GV2.cv = cv0; GV2.cvFunilDaPessoa = fd0; GV2.cvLer = cl0;
+        const pedem = GV2.pgOrdem().filter(function (x) { const o = GV2.oQuePrecisaDeMim(x.p); return o.k !== 'ok' && !o.feito; });
+        const fr = (/class="pg-fr">([^<]*)</.exec(pn) || [])[1] || '';
+        checar('Pessoas nota 10: a frase aponta até três pessoas, na ordem da lista', !pedem.length || fr.indexOf('Comece por ' + GV2.lista(pedem.slice(0, 3).map(function (x) { return GV2.prim(x.p.nome); })) + '.') > 0, fr);
+        const umTodos = GV2.pgOrdem().filter(function (x) { return GV2.oQuePrecisaDeMim(x.p).k === '1a1'; }).length / Math.max(1, GV2.pgOrdem().length) >= 0.8;
+        checar('Pessoas nota 10: o 1:1 atrasado do time todo vira UM aviso acima da lista, e a coluna deixa de repeti-lo', umTodos ? /class="pg-aviso"><i class="pg-dot is-acao"><\/i><span>1:1 em atraso com o time todo/.test(pn) && !/class="gv2-ellip">(1:1 atrasado|sem 1:1 registrado)/.test(pn) : !/1:1 em atraso com o time todo/.test(pn));
+        checar('Pessoas nota 10: oQuePrecisaDeMim(p, true) pula o 1:1 e devolve o que mais a pessoa pede', GV2.pv2Time().every(function (pp) { return GV2.oQuePrecisaDeMim(pp, true).k !== '1a1'; }));
+        checar('Pessoas nota 10: a frase só cita decisor → demo quando há taxa', GV2.v8DecDemo('—') === '' && GV2.v8DecDemo('25%') === ' (de cada decisor, 25% chegam à demo)');
+      } finally { GV2.base.agora = ag0; GV2.cv = cv0; GV2.cvFunilDaPessoa = fd0; GV2.cvLer = cl0; GV2.estado.cvPg = pgc0; }
+    }
     {
       const s = GV2.pgS(), o0 = s.ordem;
       s.ordem = 'parado'; const par = GV2.pgOrdem().map(function (x) { return x.sp; });
