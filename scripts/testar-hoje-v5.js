@@ -156,6 +156,20 @@ function provas(codigo) {
     return a.rot === 'vence hoje' && a.t === 'JK Distribuidora às 14h30, horário fixo. Depois, Ninho das Gaivotas Bar às 16h.'
       && b.t === '2 horários fixos: JK Distribuidora às 14h30 e Ninho das Gaivotas Bar às 16h.' && c.t === 'Nenhum horário fixo hoje.';
   });
+  p('a véspera da demonstração: só a reunião ou demo do próximo dia útil, com lugar, e a mensagem pronta', function () {
+    M.GV2.horaDe = function () { return '10:00'; };
+    M.GV2.indiceDaAgenda = function () { return { '9|2026-11-23': [
+      { hs_task_subject: 'Demo - Apresentação da Takeat', lead_nome: 'Sabor da Ilha', hs_timestamp: 'x' },
+      { hs_task_subject: 'Visita - Bar do Zé', lead_nome: 'Bar do Zé', hs_timestamp: 'x' },
+      { hs_task_subject: 'Reunião - sem lugar', lead_nome: '', hs_timestamp: 'x' }] }; };
+    /* qui 19/11: sexta 20 é feriado e depois vem o fim de semana; o próximo dia útil é segunda 23 */
+    const L = H5.vespera('9', '2026-11-19');
+    const h = H5.vesperaHTML({ vespera: L });
+    return L.length === 1 && L[0].dia === '2026-11-23' && L[0].quando === 'segunda-feira'
+      && L[0].msg === 'Oi! Confirmando nossa demonstração da Takeat segunda-feira às 10h (Sabor da Ilha). Pode ser?'
+      && h.indexOf('Segunda-feira às 10h · Sabor da Ilha') > 0 && h.indexOf('https://wa.me/?text=Oi!%20Confirmando') > 0 && h.indexOf('escolha o contato') > 0
+      && H5.vesperaHTML({ vespera: [] }) === '' && H5.vespera('9', '2026-11-17').length === 0;
+  });
   p('o rodapé do fecho: o que registrar e o que volta para a fila', function () {
     const ps = H5.paradas(PLANO(), 'fecho', 1100);
     const a = H5.rodape(ps, 'fecho', ['Bar do Rocha', 'Resplendor', 'Outro', 'Mais um']);
@@ -259,7 +273,7 @@ function provas(codigo) {
 const real = provas(js);
 if (real.erro) checar('o bloco roda sozinho', false, real.erro);
 Object.keys(real).forEach(function (k) { if (k !== 'erro') checar(k, real[k]); });
-checar('as contas rodaram (24 provas)', Object.keys(real).length === 24, 'rodaram ' + Object.keys(real).length);
+checar('as contas rodaram (25 provas)', Object.keys(real).length === 25, 'rodaram ' + Object.keys(real).length);
 
 /* ── 5 · sabotagem: a suíte tem de acusar ── */
 const sabotagens = [
