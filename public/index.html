@@ -36247,18 +36247,23 @@ GV2.pxGlobal = async function (forcar) {
     const ids = Array.from(new Set(vs.map(function (v) { return v.client_id; }).filter(Boolean)));
     const cli = {};
 
-    const lotes = [];
-    for (let i = 0; i < ids.length; i += 150) lotes.push(supa.from('clients').select('id,bairro,cidade,latitude,longitude').in('id', ids.slice(i, i + 150)));
-    (await Promise.all(lotes)).forEach(function (c) { if (c.error) throw c.error; (c.data || []).forEach(function (x) { cli[x.id] = x; }); });
+    for (let i = 0; i < ids.length; i += 600) {
+      const lotes = [];
+      for (let j = i; j < Math.min(ids.length, i + 600); j += 150) lotes.push(supa.from('clients').select('id,bairro,cidade,latitude,longitude').in('id', ids.slice(j, j + 150)));
+      (await Promise.all(lotes)).forEach(function (c) { if (c.error) throw c.error; (c.data || []).forEach(function (x) { cli[x.id] = x; }); });
+    }
     return vs.map(function (v) { const c = cli[v.client_id] || {}; return { dono: String(v.owner_id), em: v.visited_at, dia: v.dia, client_id: v.client_id, bairro: c.bairro || null, cidade: c.cidade || null, lat: c.latitude != null ? Number(c.latitude) : null, lng: c.longitude != null ? Number(c.longitude) : null }; });
   });
   const notas = GV2.camada(async function () {
     const r = await supa.from('client_notes').select('id,client_id,body,created_by_name,created_by_email,created_at').gte('created_at', GV2.somaDias(hoje, -30) + 'T03:00:00Z').order('created_at', { ascending: false }).limit(1000);
     if (r.error) throw r.error;
     const ids = Array.from(new Set((r.data || []).map(function (x) { return x.client_id; }).filter(Boolean)));
-    const cli = {}, lotes = [];
-    for (let i = 0; i < ids.length; i += 150) lotes.push(supa.from('clients').select('id,empresa,nome,vendedor_id_hubspot,cidade,latitude,longitude').in('id', ids.slice(i, i + 150)));
-    (await Promise.all(lotes)).forEach(function (c) { if (!c.error) (c.data || []).forEach(function (x) { cli[x.id] = x; }); });
+    const cli = {};
+    for (let i = 0; i < ids.length; i += 600) {
+      const lotes = [];
+      for (let j = i; j < Math.min(ids.length, i + 600); j += 150) lotes.push(supa.from('clients').select('id,empresa,nome,vendedor_id_hubspot,cidade,latitude,longitude').in('id', ids.slice(j, j + 150)));
+      (await Promise.all(lotes)).forEach(function (c) { if (!c.error) (c.data || []).forEach(function (x) { cli[x.id] = x; }); });
+    }
     return (r.data || []).map(function (x) { return Object.assign({}, x, { cliente: cli[x.client_id] || null }); });
   });
   GV2.px.global = { vis: await vis, notas: await notas };
@@ -54499,7 +54504,7 @@ GV2.tsAvisar = async function (soIds) {
   if (GV2.estado.rxGav) GV2.tnFecharGav();
   GV2.pintar();
   const fora = [];
-  let ok = 0, ja = 0;
+  let ok = 0, ja = 0, motivo = '';
   try {
     let jaLista;
     try { jaLista = await GV2.tcSemanaJaAvisados(sem); }
@@ -54517,13 +54522,15 @@ GV2.tsAvisar = async function (soIds) {
       if (!GV2.tsPorId()[p.id]) { fora.push(p.id); continue; }
       let res = null;
       GV2.estado.cobrados[p.chave] = '…'; GV2.pintar();
-      try { res = await GV2.tsEnviarRecado(sem, p.id, GV2.tcSemanaTexto(p.w)); } catch (er) { res = null; }
+      try { res = String(await GV2.tsEnviarRecado(sem, p.id, GV2.tcSemanaTexto(p.w)) || '').split('|')[0]; } catch (er) { res = null; motivo = String((er && (er.message || er.code)) || 'erro'); }
       if (res === 'enviado') { ok++; GV2.marcarCobrado(p.chave); GV2.tcSemanaGuardar(sem, p.id); GV2.tsDiaGuardar(sem, p.id, hoje); }
       else if (res === 'ja_recebeu') { ja++; GV2.estado.cobrados[p.chave] = 'antes'; GV2.tcSemanaGuardar(sem, p.id); }
       else { delete GV2.estado.cobrados[p.chave]; fora.push(p.id); }
     }
     if (ok) { GV2.estado.recHoje = null; if (GV2.lerRecadosHoje) GV2.lerRecadosHoje(); }
     s.tsFalhou = fora;
+
+    if (fora.length) GV2.toast('O recado não saiu para ' + GV2.lista(fora.map(function (id) { const q = GV2.tsPorId()[id]; return q ? GV2.t4Nome(q.nome) : 'quem saiu do time'; })) + (motivo ? ': ' + motivo : ': a pessoa não está mais no time') + '. Tente de novo.', 'erro');
     if (ok && !fora.length) GV2.toast(GV2.pl(ok, 'pessoa recebeu o recado no app', 'pessoas receberam o recado no app') + (ja ? '; ' + GV2.pl(ja, 'já tinha recebido', 'já tinham recebido') + ' por outra tela' : ''));
     else if (!ok && !fora.length && ja) GV2.toast('Todo mundo já tinha recebido o recado nesta semana.');
   } finally {
@@ -54775,6 +54782,7 @@ GV2.render.tsCorpo = function (M, T, ps, A) {
 };
 GV2.tsMarca = function (p, A, curto) {
   if (!p.bairros.length) return '';
+  if ((GV2.estado.cobrados || {})[p.chave] === '…') return '<small class="ts-marca">' + (curto ? 'enviando…' : 'Enviando o recado…') + '</small>';
   if (GV2.tsAvisado(p)) { const d = A.dias[p.id]; return '<small class="ts-marca">' + GV2.e(curto ? 'avisado' + (d ? ' em ' + GV2.ddmm(d) : '') : 'Recado enviado' + (d ? ' em ' + GV2.ddmm(d) : '') + '.') + '</small>'; }
   if (A.falhou.some(function (x) { return x.id === p.id; })) return '<small class="ts-marca is-nao">' + (curto ? 'não recebeu o recado' : 'Não recebeu o recado.') + '</small>';
   return '';
@@ -54978,7 +54986,7 @@ GV2.tsGav = {
       'Tem ' + GV2.pl(p.fila, 'restaurante novo esperando', 'restaurantes novos esperando') + '; no ritmo atual, leva ' + GV2.pl(p.sem, 'semana', 'semanas') + '.',
       'Fez ' + GV2.pl(p.vis, 'visita com prova', 'visitas com prova') + ' em 4 semanas.',
       p.bairros.length ? 'Nesta semana: ' + GV2.lista(p.bairros.map(function (b) { return b.nome; })) + '.' : p.donoDe ? 'Sem bairro para sugerir nesta semana.' : p.nome + ' ainda não tem bairro.',
-      GV2.tsAvisado(p) ? 'Recado da semana enviado' + (d ? ' em ' + GV2.ddmm(d) : '') + '.' : p.bairros.length ? 'Ainda não recebeu o recado desta semana.' : ''].filter(Boolean);
+      GV2.tsAvisado(p) ? 'Recado da semana enviado' + (d ? ' em ' + GV2.ddmm(d) : '') + '.' : (GV2.estado.cobrados || {})[p.chave] === '…' ? 'Enviando o recado desta semana…' : p.bairros.length ? 'Ainda não recebeu o recado desta semana.' : ''].filter(Boolean);
     return { rot: 'A carteira de', tit: p.nome, sub: GV2.T4.ROT[p.pk] + (p.rampa ? ' · chegou há pouco' : ''),
       corpo: '<div class="ts-g-fr">' + linhas.map(function (l) { return '<p>' + e(l) + '</p>'; }).join('') + '</div>'
         + '<div class="cv-g-pe ts-g-pe"><button type="button" class="tn-bt" data-gv2="tn:comparar">Comparar com o time</button>'
