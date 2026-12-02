@@ -55957,18 +55957,22 @@ GV2.rcDestaques = function (C) {
     const vs = lista.map(function (y) { return { y: y, v: val(y) }; }).filter(function (z) { return z.v != null; });
     if (!vs.length) return null;
     const max = Math.max.apply(null, vs.map(function (z) { return z.v; }));
+    /* EMPATE NO ZERO NÃO É DESTAQUE (02/12/26): com todo mundo em 0% a tela dava "destaque em Presença nos rituais" a
+       seis pessoas que não foram a nenhum, e a aba Pessoas mandava reconhecer. Zero vira "ninguém cumpriu". */
+    if (max <= 0) return { zero: true };
     return { max: max, quem: vs.filter(function (z) { return z.v === max; }).map(function (z) { return z.y; }) };
   };
+  const ninguem = function (n) { return { n: n, quem: '—', s: 'ninguém cumpriu nesta semana' }; };
   const out = [];
   [0, 1, 2].forEach(function (i) {
     const base = i === 1
       ? function (y) { return y.x.passos ? (Number(y.x.passos.julgados) || 0) >= GV2.RC.DESTAQUE_MIN_PASSOS : (Number(y.x.visitas && y.x.visitas.visitas) || 0) >= GV2.RC.DESTAQUE_MIN_VISITAS; }
       : function (y) { return (Number(y.x.visitas && y.x.visitas.visitas) || 0) >= GV2.RC.DESTAQUE_MIN_VISITAS; };
     const b = melhor(M.filter(base), function (y) { return y.m[i].pct; });
-    out.push(b ? { n: i + 1, quem: GV2.rcNomes(b.quem.map(function (y) { return y.x; })), s: b.quem.length === 1 ? b.quem[0].m[i].como : b.max + (i === 1 ? '% dos passos cumpridos' : '% das visitas'), ids: b.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
+    out.push(b && b.zero ? ninguem(i + 1) : b ? { n: i + 1, quem: GV2.rcNomes(b.quem.map(function (y) { return y.x; })), s: b.quem.length === 1 ? b.quem[0].m[i].como : b.max + (i === 1 ? '% dos passos cumpridos' : '% das visitas'), ids: b.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
   });
   const b4 = melhor(M.filter(function (y) { return (Number(y.x.fichas && y.x.fichas.donoAusente) || 0) >= GV2.RC.DESTAQUE_MIN_AUSENTE; }), function (y) { return y.m[3].pct; });
-  out.push(b4 ? { n: 4, quem: GV2.rcNomes(b4.quem.map(function (y) { return y.x; })), s: b4.max + '% das ausências com volta marcada', ids: b4.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
+  out.push(b4 && b4.zero ? ninguem(4) : b4 ? { n: 4, quem: GV2.rcNomes(b4.quem.map(function (y) { return y.x; })), s: b4.max + '% das ausências com volta marcada', ids: b4.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
   const comVis = M.filter(function (y) { return (Number(y.x.visitas && y.x.visitas.visitas) || 0) > 0; });
   const limpos = comVis.filter(function (y) { return !((y.x.visitas && y.x.visitas.divergencias) || []).length; });
   out.push(comVis.length ? { n: 5, quem: limpos.length + ' de ' + comVis.length, s: 'sem divergência na auditoria' } : null);
@@ -55976,7 +55980,7 @@ GV2.rcDestaques = function (C) {
   const diasSem = (M[0] && M[0].x.vespera && M[0].x.vespera.dias) || 0;
   out.push(diasSem ? { n: 6, quem: GV2.pl(plan.length, 'pessoa', 'pessoas'), s: 'rota pronta na véspera nos ' + GV2.pl(diasSem, 'dia', 'dias') } : null);
   const b7 = melhor(M.filter(function (y) { return y.r.total >= GV2.RC.DESTAQUE_MIN_RITUAIS; }), function (y) { return Math.round(y.r.feito / y.r.total * 100); });
-  out.push(b7 ? { n: 7, quem: GV2.rcNomes(b7.quem.map(function (y) { return y.x; })), s: b7.quem.length === 1 ? b7.quem[0].r.feito + ' de ' + b7.quem[0].r.total : b7.max + '% dos rituais', ids: b7.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
+  out.push(b7 && b7.zero ? ninguem(7) : b7 ? { n: 7, quem: GV2.rcNomes(b7.quem.map(function (y) { return y.x; })), s: b7.quem.length === 1 ? b7.quem[0].r.feito + ' de ' + b7.quem[0].r.total : b7.max + '% dos rituais', ids: b7.quem.map(function (y) { return String(y.x.ownerId); }) } : null);
   return out.map(function (d, i) { return d || { n: i + 1, quem: '—', s: 'sem base suficiente na semana' }; });
 };
 GV2.rcTextoDaily = function (seg, D) {
