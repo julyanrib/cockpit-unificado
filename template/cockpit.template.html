@@ -12055,7 +12055,7 @@ button.mc-taxa:hover{background:var(--gv2-hov);}
 .mh-card{margin-top:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
 .mh-tit{font:700 14px/1.3 var(--gv2-font);color:var(--gv2-ink);}
 .mh-rolo{overflow-x:auto;-webkit-overflow-scrolling:touch;}
-.mh-tab{width:100%;border-collapse:collapse;font:500 13px/1.3 var(--gv2-font);color:var(--gv2-ink);min-width:560px;}
+.mh-tab{width:100%;border-collapse:collapse;font:500 13px/1.3 var(--gv2-font);color:var(--gv2-ink);min-width:780px;}
 .mh-tab th,.mh-tab td{padding:9px 8px;border-top:1px solid var(--gv2-line);text-align:right;white-space:nowrap;}
 .mh-tab thead th{border-top:0;font:600 11px/1.2 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-ink-3,var(--gv2-ink));opacity:.7;}
 .mh-tab th:first-child{text-align:left;font-weight:600;}
@@ -12067,7 +12067,8 @@ button.mc-taxa:hover{background:var(--gv2-hov);}
 .mh-ln span{display:flex;flex-direction:column;min-width:0;}
 .mh-ln span b{font:600 13px/1.3 var(--gv2-font);color:var(--gv2-ink);}
 .mh-ln span small{font:500 12px/1.35 var(--gv2-font);color:var(--gv2-ink);opacity:.7;}
-.mh-ln > b{font:700 14px/1 var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;}
+.mh-ln > b{font:700 14px/1 var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;text-align:right;}
+.mh-ln > b small{display:block;margin-top:3px;font:500 11px/1.2 var(--gv2-font);opacity:.7;}
 .h5-meses-bt{display:block;width:100%;min-height:40px;margin-top:8px;padding:8px 0;border:0;border-top:1px solid var(--gv2-line);background:transparent;text-align:left;font:600 12px/1.4 var(--gv2-font);color:var(--gv2-ink);cursor:pointer;}
 .mc-cartao{min-height:60px;border:1px solid var(--gv2-line);border-radius:14px;background:var(--gv2-card);padding:12px 16px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;color:var(--gv2-ink);cursor:pointer;}
 .mc-cartao:hover{background:var(--gv2-hov);border-color:var(--gv2-line-btn);}
@@ -67458,10 +67459,34 @@ GV2.cvPbConteudo = function (o) {
    A FONTE é a do ranking (eventos de pontos, pela data de cada venda), a mesma dos meses fechados do gestor; o
    variável sai da tabela de comissão de hoje aplicada aos clientes do mês. O fechamento oficial pode mover uma
    venda de competência: por isso a tela diz "pela data de cada venda". Decisor e negociação só existem desde
-   outubro de 2026 (etapas_por_mes); antes disso ficam como "não medido". O executivo lê só as linhas dele (RLS). */
-GV2.MH = { st: {}, MESES: 6, CACHE_MS: 600000 };
-GV2.MH.montar = function (ev, vis, etapas, id, mesAtual) {
+   outubro de 2026 (etapas_por_mes); antes disso ficam como "não medido". O executivo lê só as linhas dele (RLS).
+   O BÔNUS DA SEMANA (02/12/26, "soma o bônus"): bonus_semanal guarda o ganhador de cada semana fechada e o placar
+   inteiro (detalhe.linhas). A semana é do mês em que caiu a MAIOR PARTE dela (a de 26/10 a 01/11 é de outubro; a de
+   30/11 a 06/12 é de dezembro). Daí saem os
+   pontos da pessoa no mês, as semanas que ela levou e o total do mês = variável + bônus. Antes de 05/10/26 não
+   havia bônus: fica como "não medido". Se a tabela não responder, o total não é mostrado (não vira variável só). */
+GV2.MH = { st: {}, MESES: 6, CACHE_MS: 600000, PREMIO: 250 };
+GV2.MH.semanasDe = function (bonus, eu) {
+  const M = {};
+  (bonus || []).forEach(function (b) {
+    /* a semana é do mês em que caiu a maior parte dela: o mês da quinta-feira (segunda + 3 dias) */
+    const q = new Date(String(b.semana || '') + 'T12:00:00Z');
+    if (isNaN(q)) return;
+    q.setUTCDate(q.getUTCDate() + 3);
+    const m = q.toISOString().slice(0, 7);
+    const X = M[m] || (M[m] = { semanas: 0, ganhou: 0, pontos: 0 });
+    X.semanas++;
+    const ganhei = String(b.owner_id) === eu;
+    if (ganhei) X.ganhou++;
+    /* o ganhador vale o número gravado na linha (já houve correção à mão); os outros, o placar guardado */
+    const L = ((b.detalhe && b.detalhe.linhas) || []).filter(function (l) { return String(l.owner_id) === eu; })[0];
+    X.pontos += ganhei ? Number(b.pontos) || 0 : L ? Number(L.pontos) || 0 : 0;
+  });
+  return M;
+};
+GV2.MH.montar = function (ev, vis, etapas, id, mesAtual, bonus) {
   const eu = String(id);
+  const SEM = bonus ? GV2.MH.semanasDe(bonus, eu) : null;
   const D = GV2.cvMontar(ev || [], vis || [], function (o) { return o === eu; });
   const linhas = [];
   for (let k = 1; k <= GV2.MH.MESES; k++) {
@@ -67472,11 +67497,17 @@ GV2.MH.montar = function (ev, vis, etapas, id, mesAtual) {
     const portas = Number(X.vis[eu]) || 0, demos = Number(X.dem[eu]) || 0, cli = vendas.length;
     if (!portas && !demos && !cli && !ups.length) continue;
     const E = etapas && etapas[m] && etapas[m][eu] ? etapas[m][eu] : null;
+    const variavel = typeof comissaoTotalDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? comissaoTotalDe(cli) : null;
+    /* bonusLido falso = a tabela não respondeu; W nulo com a tabela lida = mês de antes do bônus */
+    const W = SEM ? SEM[m] || null : null;
+    const bon = W ? W.ganhou * GV2.MH.PREMIO : null;
     linhas.push({
+      bonusLido: !!SEM, semanas: W ? W.semanas : null, ganhou: W ? W.ganhou : null, pontos: W ? W.pontos : null, bonus: bon,
+      total: variavel == null || !SEM ? null : variavel + (bon || 0),
       /* mês com demo ou venda e NENHUMA porta é mês de antes da medição de portas: não medido, não zero */
       mes: m, portas: !portas && (demos || cli) ? null : portas, decisor: E ? Number(E[0]) || 0 : null, demos: demos, negociacao: E ? Number(E[1]) || 0 : null, clientes: cli,
       mrr: vendas.reduce(function (a, v) { return a + v.valor; }, 0) + ups.reduce(function (a, v) { return a + v.valor; }, 0), upsells: ups.length,
-      variavel: typeof comissaoTotalDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? comissaoTotalDe(cli) : null,
+      variavel: variavel,
       porCliente: typeof comissaoFaixaDe === 'function' && typeof comissaoConfig === 'function' && comissaoConfig() ? Number(comissaoFaixaDe(cli).porCliente) || 0 : null,
     });
   }
@@ -67509,29 +67540,42 @@ GV2.MH.ler = function (id, aoChegar) {
     tudo(['demo_realizada', 'contrato', 'estorno']), tudo(['visita_provada']),
     /* decisor e negociação: se a função não responder, as duas colunas saem como "não medido" */
     Promise.resolve().then(function () { return supa.rpc('etapas_por_mes', { p_meses: GV2.MH.MESES + 1 }); }).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }),
+    /* o bônus: uma linha por semana fechada (no máximo 27 em 6 meses); se não responder, o total não aparece */
+    Promise.resolve().then(function () { return supa.from('bonus_semanal').select('semana,owner_id,pontos,detalhe').gte('semana', ini.slice(0, 10)).order('semana', { ascending: true }); }).then(function (r) { return r && !r.error ? r.data || [] : null; }, function () { return null; }),
   ]).then(function (r) {
     S.lendo = null; S.erro = null; S.em = Date.now();
-    S.d = GV2.MH.montar(r[0], r[1], r[2], eu, mesAtual);
+    S.d = GV2.MH.montar(r[0], r[1], r[2], eu, mesAtual, r[3]);
   }, function (x) { S.lendo = null; S.erro = (x && x.message) || 'erro'; }).then(function () { if (typeof aoChegar === 'function') { try { aoChegar(); } catch (er) { console.error('[meses]', er); } } });
   return S.lendo;
 };
 GV2.MH.html = function (id, modo) {
   const e = GV2.e, S = GV2.MH.st[String(id || '')], rs = GV2.rsCheio;
-  const nota = '<p class="mh-nota">' + e('Pela data de cada venda. O variável usa a tabela de comissão de hoje; o fechamento oficial pode mover uma venda de mês.') + '</p>';
+  const semBonus = S && S.d && S.d.length && !S.d[0].bonusLido;
+  const nota = '<p class="mh-nota">' + e('Pela data de cada venda. O variável usa a tabela de comissão de hoje; o fechamento oficial pode mover uma venda de mês. '
+    + (semBonus ? 'Não li o bônus da semana agora: o total não aparece.' : 'O bônus é de ' + rs(GV2.MH.PREMIO) + ' para o 1º do placar de cada semana, e cada semana conta no mês em que caiu a maior parte dela.')) + '</p>';
   if (!S || (!S.d && !S.erro)) return '<p class="mh-vazio">' + e('Lendo os meses anteriores…') + '</p>';
   if (!S.d) return '<p class="mh-vazio">' + e('Não li os meses anteriores agora (' + S.erro + ').') + '</p>';
   if (!S.d.length) return '<p class="mh-vazio">' + e('Ainda não há mês fechado com registro.') + '</p>';
   const nd = function (v) { return v == null ? '<span class="mh-nd" title="não medido neste mês">—</span>' : String(v); };
+  const nb = '<span class="mh-nd" title="' + (semBonus ? 'bônus não lido agora' : 'o bônus da semana começou em 05/10/26') + '">—</span>';
   if (modo === 'dinheiro') {
     return '<div class="mh-lista">' + S.d.map(function (x) {
-      return '<div class="mh-ln"><span><b>' + e(GV2.cvMesNomeM(x.mes)) + '</b><small>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente && x.clientes ? ' a ' + rs(x.porCliente) : '') + ' · ' + GV2.pl(x.demos, 'demo', 'demos') + (x.portas == null ? '' : ' · ' + GV2.pl(x.portas, 'porta', 'portas'))) + '</small></span>'
-        + '<b class="num">' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></div>';
+      /* o número grande é o total do mês; embaixo, de onde ele veio */
+      const conta = GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente && x.clientes ? ' a ' + rs(x.porCliente) : '')
+        + (x.ganhou ? ' + bônus de ' + GV2.pl(x.ganhou, 'semana', 'semanas') + ', ' + rs(x.bonus) : '');
+      const feito = (x.pontos == null ? '' : x.pontos.toLocaleString('pt-BR') + ' pts · ') + GV2.pl(x.demos, 'demo', 'demos') + (x.portas == null ? '' : ' · ' + GV2.pl(x.portas, 'porta', 'portas'));
+      const grande = x.total != null ? x.total : x.variavel;
+      return '<div class="mh-ln"><span><b>' + e(GV2.cvMesNomeM(x.mes)) + '</b><small>' + e(conta) + '</small><small>' + e(feito) + '</small></span>'
+        + '<b class="num">' + e(grande == null ? '—' : rs(grande)) + (x.total == null && x.variavel != null ? '<small> sem o bônus</small>' : '') + '</b></div>';
     }).join('') + '</div>' + nota;
   }
-  return '<div class="mh-rolo"><table class="mh-tab"><thead><tr><th>Mês</th><th>Portas</th><th>Decisor</th><th>Demos</th><th>Negociação</th><th>Clientes</th><th>MRR</th><th>Variável</th></tr></thead><tbody>'
+  return '<div class="mh-rolo"><table class="mh-tab"><thead><tr><th>Mês</th><th>Portas</th><th>Decisor</th><th>Demos</th><th>Negociação</th><th>Clientes</th><th>MRR</th><th>Pontos</th><th>Variável</th><th>Bônus</th><th>Total</th></tr></thead><tbody>'
     + S.d.map(function (x) {
       return '<tr><th scope="row">' + e(GV2.cvMesNomeM(x.mes)) + '</th><td class="num">' + nd(x.portas) + '</td><td class="num">' + nd(x.decisor) + '</td><td class="num">' + x.demos + '</td><td class="num">' + nd(x.negociacao)
-        + '</td><td class="num"><b>' + x.clientes + '</b>' + (x.upsells ? '<small> +' + x.upsells + ' upsell</small>' : '') + '</td><td class="num">' + e(x.mrr ? rs(x.mrr) : '—') + '</td><td class="num"><b>' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></td></tr>';
+        + '</td><td class="num"><b>' + x.clientes + '</b>' + (x.upsells ? '<small> +' + x.upsells + ' upsell</small>' : '') + '</td><td class="num">' + e(x.mrr ? rs(x.mrr) : '—') + '</td><td class="num">' + (x.pontos == null ? nb : e(x.pontos.toLocaleString('pt-BR')))
+        + '</td><td class="num">' + e(x.variavel == null ? '—' : rs(x.variavel))
+        + '</td><td class="num">' + (x.bonus == null ? nb : e(rs(x.bonus)) + (x.ganhou ? '<small> ' + e(GV2.pl(x.ganhou, 'semana', 'semanas')) + '</small>' : ''))
+        + '</td><td class="num"><b>' + e(x.total == null ? '—' : rs(x.total)) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>' + nota;
 };
 
