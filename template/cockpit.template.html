@@ -9095,7 +9095,16 @@ button.gv2-v5-tl-l:hover .gv2-v5-tl-trilho{box-shadow:inset 0 0 0 1px var(--gv2-
 .gv2-v5-dia-cab > div{flex:1;min-width:180px;display:flex;flex-direction:column;}
 .gv2-v5-dia-cab > div b{font:700 15px var(--gv2-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .gv2-v5-dia-cab > div span{font:500 12px var(--gv2-font);color:var(--gv2-dim);}
-.gv2-v5-dia-x{font:700 20px var(--gv2-font);white-space:nowrap;}
+.gv2-v5-dia-x{font:700 20px var(--gv2-font);white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;}
+.gv2-v5-dia-x small{font:600 10.5px var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-dim);}
+.gv2-v5-dia-st{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px;}
+.gv2-v5-dia-st i,.gv2-v5-tg{flex:none;font-style:normal;padding:2px 8px;border-radius:999px;background:var(--gv2-chip);color:var(--gv2-mute);font:600 11px/1.45 var(--gv2-font);white-space:nowrap;}
+.gv2-v5-dia-st i.is-fora,.gv2-v5-tg.is-fora{background:var(--gv2-ink);color:var(--gv2-card);}
+.gv2-v5-dia-st i.is-av,.gv2-v5-tg.is-av{background:color-mix(in srgb,var(--gv2-av) 16%,transparent);color:var(--gv2-av);}
+.gv2-v5-dia-st i.is-ok{background:var(--gv2-ok-soft);color:var(--gv2-ok);}
+.gv2-v5-tg{padding:1px 7px;font-size:10.5px;}
+.gv2-v5-dia-l1{display:flex;align-items:center;gap:6px;min-width:0;}
+.gv2-v5-dia-l1 b{min-width:0;}
 .gv2-v5-dia-gr{display:flex;align-items:baseline;gap:8px;padding:8px 16px 6px;border-top:1px solid var(--gv2-line);background:var(--gv2-sub);}
 .gv2-v5-dia-gr b{font:700 10.5px var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;}
 .gv2-v5-dia-gr span{font:500 11px var(--gv2-font);color:var(--gv2-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -9103,8 +9112,8 @@ button.gv2-v5-tl-l:hover .gv2-v5-tl-trilho{box-shadow:inset 0 0 0 1px var(--gv2-
 .gv2-v5-dia-gr.is-av b{color:var(--gv2-av);}
 .gv2-v5-dia-gr.is-rota b{color:var(--gv2-rota);}
 .gv2-v5-dia-gr.is-mute b{color:var(--gv2-mute);}
-.gv2-v5-dia-it{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 16px;border-top:1px solid var(--gv2-chip);min-height:48px;}
-.gv2-v5-dia-txt{min-width:0;display:flex;flex-direction:column;gap:1px;}
+.gv2-v5-dia-it{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 16px;border-top:1px solid var(--gv2-chip);min-height:52px;}
+.gv2-v5-dia-txt{min-width:0;display:flex;flex-direction:column;gap:3px;}
 .gv2-v5-dia-txt b{font:600 13px/1.3 var(--gv2-font);}
 .gv2-v5-dia-txt small{font:500 11.5px/1.35 var(--gv2-font);color:var(--gv2-dim);}
 .gv2-v5-dia-txt small.t-av{color:var(--gv2-av);}
@@ -53708,9 +53717,13 @@ GV2.render.v5Dia = function () {
   const diaRot = GV2.DIAS[GV2.dow(iso)].replace(/^./, function (l) { return l.toUpperCase(); }) + ' ' + iso.slice(8, 10);
   const ruaPl = GV2.ruaPlanejada(p.id, iso);
   /* o cabeçalho diz o dia inteiro: o x de y é só do plano, e as visitas de fora aparecem ao lado, com nome */
-  const sub = (d.hoje ? 'agora ' + b.horaTxt + ' · ' + p.praca : d.futuro ? 'plano montado · ' + p.praca : 'dia fechado · ' + p.praca)
-    + (d.futuro || !d.provadas ? '' : ' · ' + GV2.pl(d.provadas, 'visita com prova', 'visitas com prova') + (d.fora.length ? ', ' + d.fora.length + (ruaPl ? ' de prospecção de rua' : ' fora do plano') : '')
-      + (d.semFicha.length ? ' · ' + d.semFicha.length + ' sem ficha' : ' · todas com registro'));
+  const sub = d.hoje ? 'agora ' + b.horaTxt + ' · ' + p.praca : d.futuro ? 'plano montado · ' + p.praca : 'dia fechado · ' + p.praca;
+  /* O DIA EM TRÊS SELOS (02/12/26, Julyan: "tá feio"): antes era uma frase só, em cinza, com vírgulas. Agora cada
+     número tem o seu selo e a sua cor: visitas (neutro), fora do plano (escuro, a mesma cor do pino) e ficha
+     (laranja quando falta, verde quando está tudo registrado). */
+  const selos = d.futuro || !d.provadas ? '' : '<p class="gv2-v5-dia-st"><i>' + GV2.e(GV2.pl(d.provadas, 'visita com prova', 'visitas com prova')) + '</i>'
+    + (d.fora.length ? '<i class="is-fora">' + GV2.e(d.fora.length + (ruaPl ? ' de prospecção de rua' : ' fora do plano')) + '</i>' : '')
+    + (d.semFicha.length ? '<i class="is-av">' + GV2.e(d.semFicha.length + ' sem ficha') + '</i>' : '<i class="is-ok">todas com registro</i>') + '</p>';
   const chaveFichas = 'fichas:' + p.id + ':' + iso;
   const cobrado = GV2.estado.cobrados[chaveFichas];
   const cobrarFichas = !d.semFicha.length || d.futuro ? '' : '<div class="gv2-v5-semficha"><span><b>' + GV2.e(GV2.pl(d.semFicha.length, 'visita sem ficha', 'visitas sem ficha')) + '</b> ' + GV2.e(d.semFicha.map(function (x) { return x.nome; }).slice(0, 4).join(' · ') + (d.semFicha.length > 4 ? ' e mais ' + (d.semFicha.length - 4) : '')) + '</span>'
@@ -53725,15 +53738,16 @@ GV2.render.v5Dia = function () {
   const notasDia = GV2.v5NotasDoDia(p, d);
   d.ordem.forEach(function (x) {
     if (x.grupo !== gAnt) { gAnt = x.grupo; corpo += '<div class="gv2-v5-dia-gr ' + GR[x.grupo][2] + '"><b>' + GV2.e(GR[x.grupo][0]) + '</b><span>' + GV2.e(GR[x.grupo][1]) + '</span></div>'; }
-    let s, sAv = false, h = '', hCls = '', nCls;
+    let s, sAv = false, h = '', hCls = '', nCls, falta = '';
     if (x.grupo === 0) {
       const f = x.ficha;
       const como = f ? [GV2.V5_COMO[f.como_foi] || f.como_foi, GV2.proxTxt(f)].filter(Boolean).join(' · ') : null;
       const dec = f ? (String(f.decisor_nome || '').trim() ? 'decisor: ' + String(f.decisor_nome).trim() + (f.decisor_papel ? ', ' + String(f.decisor_papel).toLowerCase() : '') : f.como_foi === 'falou_com_decisor' ? null : 'sem decisor') : null;
-      s = [x.fora ? (ruaPl ? 'Prospecção de rua' : 'Fora do plano') : '', x.prova, f ? como || 'sem como foi' : x.rel || (x.semFicha ? 'sem ficha' : 'sem como foi'), dec].filter(Boolean).join(' · ');
+      s = [x.prova, f ? como : x.rel, dec].filter(Boolean).join(' · ');
+      falta = f ? (como ? '' : 'sem como foi') : x.rel ? '' : x.semFicha ? 'sem ficha' : 'sem como foi';
       x._mais = GV2.v5FichaMais(f);
       x._nota = notasDia && x.client && notasDia[x.client] ? notasDia[x.client].join(' / ') : '';
-      sAv = (!f && !x.rel) || x.declarada;
+      sAv = !!x.declarada;
       h = x.min != null ? GV2.hhmm(x.min) : '—'; hCls = x.declarada ? 't-dim' : 't-ok'; nCls = x.fora ? 'is-fora' : x.declarada ? 'is-vazio' : 'is-feita';
     } else if (x.grupo === 1) {
       const passou = d.hoje && x.horaMin < d.agoraMin;
@@ -53745,12 +53759,15 @@ GV2.render.v5Dia = function () {
       s = (x.hora ? 'planejada ' + x.hora + ' · ' : '') + 'negócio sem endereço'; sAv = true; h = '—'; hCls = 't-dim'; nCls = 'is-semlugar';
     }
     /* a ação do pino (0175), o mesmo rótulo do app, quando o plano a tem (Demo, Reunião, Cobrar...) */
-    if (x.acao && GV2.ACOES && GV2.ACOES[x.acao]) s = GV2.ACOES[x.acao] + ' · ' + s;
+    /* a etiqueta ao lado do nome (era um prefixo no texto): o tipo da parada e, quando é o caso, que ela não
+       estava no plano. O que falta registrar vira selo laranja no fim, e o resto da linha fica em cinza. */
+    const etiq = (x.acao && GV2.ACOES && GV2.ACOES[x.acao] ? '<i class="gv2-v5-tg">' + GV2.e(GV2.ACOES[x.acao]) + '</i>' : '')
+      + (x.fora ? '<i class="gv2-v5-tg is-fora">' + (ruaPl ? 'prospecção de rua' : 'fora do plano') + '</i>' : '');
     const iFoto = x.foto ? d.fotos.findIndex(function (f) { return f.caminho === x.foto; }) : -1;
     const miniat = !d.fotos.length ? '' : iFoto >= 0
       ? '<button type="button" class="gv2-v5-miniat" data-gv2="v5foto:' + iFoto + '" data-gv2-foto="' + GV2.e(x.foto) + '" aria-label="' + GV2.e('Ampliar a foto de ' + x.nome) + '"><span class="gv2-v5-foto-img"></span></button>'
       : '<span class="gv2-v5-miniat is-vazia" aria-hidden="true"></span>';
-    corpo += '<div class="gv2-v5-dia-it' + (d.fotos.length ? ' is-comfoto' : '') + '"><i class="gv2-v5-n ' + nCls + '">' + x.n + '</i><span class="gv2-v5-dia-txt"><b class="gv2-ellip">' + GV2.e(x.nome) + '</b><small class="' + (sAv ? 't-av' : '') + '">' + GV2.e(s) + '</small>'
+    corpo += '<div class="gv2-v5-dia-it' + (d.fotos.length ? ' is-comfoto' : '') + '"><i class="gv2-v5-n ' + nCls + '">' + x.n + '</i><span class="gv2-v5-dia-txt"><span class="gv2-v5-dia-l1"><b class="gv2-ellip">' + GV2.e(x.nome) + '</b>' + etiq + '</span><small class="' + (sAv ? 't-av' : '') + '">' + GV2.e(s) + (falta ? (s ? ' ' : '') + '<i class="gv2-v5-tg is-av">' + falta + '</i>' : '') + '</small>'
       + (x._mais ? '<small class="gv2-v5-dia-mais">' + GV2.e(x._mais) + '</small>' : '')
       + (x._nota ? '<small class="gv2-v5-dia-nota" title="' + GV2.e(x._nota) + '">“' + GV2.e(x._nota) + '”</small>' : '')
       + (x.pino ? '<span class="gv2-v5-pinotag">' + GV2.v5Ic('pino', 12, 2.4) + 'pino movido ' + GV2.e(GV2.v5Metros(x.pino)) + '</span>' : '') + '</span>' + miniat + '<b class="num ' + hCls + '">' + GV2.e(h) + '</b></div>'
@@ -53761,7 +53778,7 @@ GV2.render.v5Dia = function () {
     corpo += '<div class="gv2-v5-vazio"><b>' + GV2.e(comAgenda && !d.passado ? (d.hoje ? 'Sem rota hoje, com agenda' : 'Sem rota neste dia, com agenda') : 'Sem plano neste dia') + '</b><span>'
       + GV2.e(comAgenda && !d.passado ? 'Nenhuma parada no Planejamento' + (d.hoje ? ' até ' + b.horaTxt : '') + '. Tem ' + GV2.resumoDosCompromissos(d.agenda) + ' do HubSpot (ao lado), então é "sem rota", não "sem plano". A rota aparece aqui assim que ' + GV2.prim(p.nome) + ' montar no app.' : 'Nada no Planejamento deste dia.' + (d.provadas ? ' Teve ' + GV2.pl(d.provadas, 'visita', 'visitas') + ' com prova fora do plano.' : '')) + '</span></div>';
   }
-  const esq = '<section class="card gv2-v5-dia-esq"><div class="gv2-v5-dia-cab"><div><b>' + GV2.e(p.nome + ' · ' + diaRot) + '</b><span>' + GV2.e(sub) + '</span></div><b class="num gv2-v5-dia-x">' + GV2.e(d.futuro ? GV2.pl(d.y, 'parada', 'paradas') : GV2.v5Xdy(d)) + '</b></div>'
+  const esq = '<section class="card gv2-v5-dia-esq"><div class="gv2-v5-dia-cab"><div><b>' + GV2.e(p.nome + ' · ' + diaRot) + '</b><span>' + GV2.e(sub) + '</span>' + selos + '</div><b class="num gv2-v5-dia-x">' + GV2.e(d.futuro ? GV2.pl(d.y, 'parada', 'paradas') : GV2.v5Xdy(d)) + (d.futuro ? '' : '<small>do plano</small>') + '</b></div>'
     + cobrarFichas + corpo
     + '<div class="gv2-v5-dia-pe"><button type="button" class="gv2-v5-btn" data-gv2="v5rua:semana">' + GV2.v5Ic('cal') + 'Ver a semana</button><button type="button" class="gv2-v5-btn" data-gv2="pessoa:' + p.id + '">' + GV2.v5Ic('pess') + 'Abrir na Pessoas</button></div></section>';
   const comLugar = d.ordem.filter(function (x) { return x.lat != null && x.lng != null; });
