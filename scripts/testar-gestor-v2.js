@@ -666,9 +666,10 @@ tabelas.gv2_falta_etapa = [
     GV2.estado.aba = 'rua'; GV2.estado.rua = 'dia'; GV2.estado.ruaSel = '1'; GV2.estado.rotaDia = diaV;
     const hf = GV2.render.rua();
     checar('v5 · a lista do dia: a visita fora do plano fica em "Já aconteceu" com o número escuro e o rótulo, e o mapa avisa do pino escuro',
-      /número escuro = fora do plano/.test(hf) && /gv2-v5-n is-fora">4</.test(hf) && /Fora do plano · GPS 30 m/.test(hf) && /pino escuro: fora do plano/.test(hf) && !/5 · Fora do plano/.test(hf),
+      /número escuro = fora do plano/.test(hf) && /gv2-v5-n is-fora">4</.test(hf) && hf.includes('<i class="gv2-v5-tg is-fora">fora do plano</i>') && /pino escuro: fora do plano/.test(hf) && !/5 · Fora do plano/.test(hf),
       (hf.match(/gv2-v5-n is-fora[^<]*/) || [''])[0]);
-    checar('v5 · a linha da visita sem registro diz "sem ficha"', /GPS 30 m · sem ficha/.test(hf) && /GPS 22 m · sem ficha/.test(hf));
+    checar('v5 · a linha da visita sem registro leva o selo "sem ficha", e o cabeçalho traz os selos do dia',
+      hf.includes('GPS 30 m <i class="gv2-v5-tg is-av">sem ficha</i>') && hf.includes('GPS 22 m <i class="gv2-v5-tg is-av">sem ficha</i>'));
     GV2.rota.cache[segV].rel = { v1: { visita_id: 'v1', resposta: 'indicou', indicado_nome: 'Bar X' } };
     const dvr = GV2.v5Dia(GV2.base.porId['1'], diaV);
     checar('v5 · a folha de relacionamento vale como registro e aparece na linha',
