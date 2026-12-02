@@ -7562,6 +7562,9 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-passo.is-falta b{color:var(--ink);}
   .kb7-passo.is-vencido::before{background:var(--amber);}
   .kb7-passo.is-vencido b{color:var(--ink);}
+  /* 02/12/26: perto da Reciclagem automática (reciclagemEm) o aviso é vermelho e em peso de alerta */
+  .kb7-passo.is-recicla::before{background:var(--red);}
+  .kb7-passo.is-recicla b{color:var(--red);font-weight:700;}
   .kb7-passo.is-vencido span{color:var(--amber-ink, var(--amber));}
   .kb7-passo.is-trava{color:var(--amber);}
   .kb7-passo.is-trava b{color:var(--amber-ink, var(--amber));}
@@ -17658,6 +17661,30 @@ function fn2Rs(n) {
    Uma função só decide tudo o que o card mostra: se estourou a régua, se está descoberto,
    qual é o diagnóstico em uma linha e qual é O CTA. Isso existe para o card não ter que
    escolher entre quatro pílulas — a prancha manda 1 CTA, e o verbo sai daqui. */
+/* ══ A RECICLAGEM AUTOMÁTICA AVISA ANTES (02/12/26) ════════════════════════════════════════════════
+   Julyan: "a gente não tinha feito o prazo de mais de 15 dias ir pra reciclagem? vamos limpar esse funil".
+   A regra roda no servidor (Edge reciclagem-automatica, uma vez por dia útil, antes da rua): negócio
+   travado há MAIS de 15 dias úteis, sem próximo passo e fora do Planejamento, vai para Reciclagem.
+   Aqui o cartão avisa nos 3 dias úteis anteriores, para ninguém perder negócio de surpresa: basta
+   marcar o próximo passo (ou pôr no plano) que ele fica. Só vale para executivo do time e para as
+   etapas antes do pagamento, as mesmas condições do servidor (_compartilhado/reciclagemAutomatica.ts).
+   Devolve em quantos dias úteis o negócio vai, ou null. */
+const RECICLA_DIAS = 15, RECICLA_AVISO = 3;
+const RECICLA_ETAPAS = ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472'];
+function reciclagemEm(lead) {
+  if (!lead || RECICLA_ETAPAS.indexOf(String(lead.stageId)) < 0) return null;
+  const dias = Number(lead.dias);
+  if (!(dias > RECICLA_DIAS - RECICLA_AVISO)) return null;
+  const sla = fn2Sla(lead.stageId);
+  if (sla == null || !(dias > sla)) return null;
+  const reps = Array.isArray(DATA.reps) ? DATA.reps : Object.values(DATA.reps || {});
+  const dono = reps.find(function (r) { return r && String(r.ownerId) === String(lead.ownerId); });
+  if (!dono || dono.foraDoTime) return null;
+  if (typeof leadTemProximoPasso === 'function' && leadTemProximoPasso(lead)) return null;
+  return Math.max(1, RECICLA_DIAS + 1 - dias);
+}
+function reciclagemFrase(n) { return 'vai para Reciclagem em ' + n + (n === 1 ? ' dia útil' : ' dias úteis'); }
+
 function fn2Estado(lead) {
   const sla = fn2Sla(lead.stageId);
   const dias = Number(lead.dias || 0);
@@ -17712,7 +17739,8 @@ function fn2Estado(lead) {
     '1395880473': { diag: 'contrato montado, pagamento não confirmou', cta: 'Confirmar pagamento →', acao: 'passo' }
   };
   const base = porEtapa[et] || { diag: 'sem próximo passo', cta: 'Datar o próximo passo →', acao: 'passo' };
-  return { estourou, passo: false, chip, diag: base.diag, cta: base.cta, acao: base.acao };
+  const rec = reciclagemEm(lead);
+  return { estourou, passo: false, chip, diag: base.diag + (rec != null ? ' · ' + reciclagemFrase(rec) : ''), cta: base.cta, acao: base.acao };
 }
 
 /* DATA SÓ-DIA NÃO PASSA POR new Date() (achado em produção, 01/09/26).
@@ -19574,6 +19602,11 @@ function kb7PassoHTML(l, et) {
   /* NOTA 10 (01/12/26): o passo vencido diz o tamanho do atraso ("há 40 d"), não a data que obriga a fazer conta */
   const atraso = pp.vencido ? kb7DiasDesde(pp.quando) : null;
   const canto = atraso != null ? (atraso <= 0 ? 'hoje' : 'há ' + atraso + ' d') : pp.data ? kb7DataCurta(pp.data) : '';
+  /* 02/12/26: perto da Reciclagem automática o cartão diz isso no lugar de "sem próximo passo" (ver reciclagemEm) */
+  const rec = (pp.falta || pp.vencido) && et !== KB7_RECIC ? reciclagemEm(l) : null;
+  if (rec != null) {
+    return '<div class="kb7-passo is-vencido is-recicla" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis e sem próximo passo: ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>Recicla em ' + rec + ' d</b></div>'; /* sozinho na faixa: com "sem passo" ao lado o aviso cortava (visto em 176 px) */
+  }
   /* 01/12/26: no cartão o vencido diz só "vencido há 40 d" ("passo vencido" cortava com 5 colunas cheias); a dica tem a frase inteira */
   return '<div class="kb7-passo' + (pp.falta ? ' is-falta' : '') + (pp.vencido ? ' is-vencido' : '') + '" title="' + esc(txt + (pp.data ? ' · ' + pp.data : '')) + '"><b>' + esc(pp.vencido ? 'vencido' : txt) + '</b>'
     + (canto ? '<span>' + esc(canto) + '</span>' : '') + '</div>';
@@ -56481,7 +56514,7 @@ GV2.render.time = function () {
       /* 02/11/26 (auditoria): o número é dos QUENTES sem passo (p.quentesSemPasso), e o rótulo dizia só
          "sem próximo passo" — que, pela regra canônica (GV2.semProximoPasso), é o funil inteiro */
       num: String(KH.quentes), unid: KH.quentes === 1 ? 'negócio' : 'negócios', cmp: GV2.pl(KH.quentesSemPasso, 'quente sem passo', 'quentes sem passo') + ' · ' + KH.semProximoPasso + ' no funil sem próximo passo' + (KH.voce ? GV2.maisVoce(KH.voce.quentes) + (KH.voce.semProximoPasso ? ' (' + KH.voce.semProximoPasso + ' seus sem passo)' : '') : ''), cmpTom: KH.quentesSemPasso ? 't-av' : '' })
-    + K({ rot: 'Travados', def: 'negócio que passou do prazo da etapa (a régua do playbook)' + (mrrTravNeg ? ' · ' + GV2.rsCheio(mrrTravNeg) + ' parados em Negociação' : ''), acao: 'ir:raiox:travados',
+    + K({ rot: 'Travados', def: 'negócio que passou do prazo da etapa (a régua do playbook) · travado há mais de 15 dias úteis, sem próximo passo e fora do plano, vai para Reciclagem sozinho (antes do pagamento; o cartão avisa 3 dias úteis antes)' + (mrrTravNeg ? ' · ' + GV2.rsCheio(mrrTravNeg) + ' parados em Negociação' : ''), acao: 'ir:raiox:travados',
       num: String(t.travados), tom: t.travados ? 't-av' : '', unid: t.travados === 1 ? 'negócio' : 'negócios', cmp: 'passaram do prazo da etapa' + (KH.voce ? GV2.maisVoce(KH.voce.travados) : '') })
     + (RT ? K({ rot: 'Mês', selo: RT.cli.selo, def: 'cliente = negócio que chegou a Ganho / Enviado Onboarding no mês (Ag. Pagamento ainda não) · esperado = meta × dias úteis passados · provável = fechados + Ag. Pagamento + 60% da Negociação', acao: 'rxg:mes',
         num: GV2.deMeta(t.fechados, t.metaMes), unid: 'clientes', tom: 't-' + RT.cli.selo.k, barra: { pct: RT.cli.pct, tick: RT.cli.tick, k: RT.cli.selo.k }, cmp: 'esperado ' + GV2.v8Num(RT.cli.esp) + ' · provável ' + t.provavel })

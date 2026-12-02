@@ -155,6 +155,28 @@ checar('Ganho continua sem ser destino de arrasto — quem move é o ASAAS',
     }
   }, 50);
 }
+/* 02/12/26: o aviso da Reciclagem automática (reciclagemEm) executado de verdade. As condições são as do servidor
+   (PWA supabase/functions/_compartilhado/reciclagemAutomatica.ts): se uma mudar, a outra muda junto. */
+{
+  const ini = cru.indexOf('const RECICLA_DIAS');
+  const fim = cru.indexOf('function fn2Estado(lead)', ini);
+  let R = null;
+  try {
+    R = new Function('DATA', 'fn2Sla', 'leadTemProximoPasso', cru.slice(ini, fim).split(String.fromCharCode(13)).join('') + ';return { em: reciclagemEm, frase: reciclagemFrase, dias: RECICLA_DIAS, etapas: RECICLA_ETAPAS };')(
+      { reps: [{ ownerId: '10' }, { ownerId: '77', foraDoTime: true }] },
+      function (id) { return ({ '1395880469': 5, '1396005401': 5, '1395880472': 7, '1395880473': 2 })[String(id)] || null; },
+      function (l) { return !!l.temPasso; });
+  } catch (e) { R = null; }
+  const L = function (dias, extra) { return Object.assign({ id: '1', ownerId: '10', stageId: '1395880469', dias: dias }, extra || {}); };
+  checar('o aviso da Reciclagem automática segue as condições do servidor',
+    !!R && R.dias === 15 && R.etapas.indexOf('1395880473') < 0 && R.etapas.length === 5
+      && R.em(L(12)) === null && R.em(L(13)) === 3 && R.em(L(14)) === 2 && R.em(L(15)) === 1 && R.em(L(16)) === 1
+      && R.em(L(15, { temPasso: true })) === null
+      && R.em(L(15, { ownerId: '77' })) === null && R.em(L(15, { ownerId: '99' })) === null
+      && R.em(L(15, { stageId: '1395880473' })) === null && R.em(L(15, { stageId: '1398311191' })) === null
+      && R.frase(1) === 'vai para Reciclagem em 1 dia útil' && R.frase(3) === 'vai para Reciclagem em 3 dias úteis',
+    'o cartão avisa nos 3 dias úteis antes dos 15, só sem próximo passo, só do time e nunca em Ag. Pagamento');
+}
 checar('o cartão de Onboarding continua não arrastável',
   /const arrasta = et !== KB7_ONB\b/.test(tpl),
   'Onboarding é espelho: cartão que se arrasta ali promete o que a tela não faz');
