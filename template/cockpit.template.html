@@ -68861,10 +68861,17 @@ GV2.pgS = function () {
 /* MÊS JOVEM (02/12/26, Julyan: "quero nota 10"): com menos de 5 dias úteis fechados a leitura do mês é ruído
    (no dia 2, sete de dez saíam "faltam portas e perde na demo" por causa de um dia). Enquanto o mês é jovem, a
    leitura da aba Pessoas é a do mês anterior FECHADO, com as mesmas réguas (6 visitas por dia útil; demos = meta
-   de clientes ÷ 40%, pela meta de hoje), e a tela diz de que mês é. Sem a leitura do mês anterior, fica
+   de clientes ÷ 40%, pela meta DAQUELE mês: GV2.pgMetaDoMes), e a tela diz de que mês é. Sem a leitura do mês anterior, fica
    "mês começando". O resto do Cockpit (Hoje, Funil, Daily) segue no mês correndo. */
 GV2.PG_JOVEM = 5;
 GV2.pgJovem = function () { return !!(GV2.base && GV2.base.agora) && GV2.v8Mes().passados < GV2.PG_JOVEM; };
+/* a meta de clientes da pessoa NAQUELE mês (o build injeta DATA.metasClientesPorMes a partir de data/metas.json).
+   Mês declarado e pessoa fora dele = sem meta naquele mês (0). Mês não declarado = null, e quem chama usa a de hoje. */
+GV2.pgMetaDoMes = function (p, mes) {
+  const t = (typeof DATA !== 'undefined' && DATA && DATA.metasClientesPorMes) || null, m = t && t[mes];
+  if (!m) return null;
+  return Number(m[String(p.id)]) || 0;
+};
 GV2.pgR = function (p) {
   const R = GV2.v8Ritmo(p);
   if (!GV2.pgJovem()) return { R: R, mes: null, f: null };
@@ -68872,7 +68879,8 @@ GV2.pgR = function (p) {
   const mes = GV2.cvMesAnterior(GV2.cvMesAtual());
   if (!GV2.cv || !GV2.cv.d) return { R: R, mes: mes, f: null, lendo: true };
   const f = GV2.cvFunilDaPessoa(p, mes), ini = mes + '-01', fim = GV2.somaDias(GV2.cvMesAtual() + '-01', -1);
-  const ut = Math.max(1, GV2.uteisEntre(ini, fim)), metaCli = Number(p.meta_clientes_mes) || 0;
+  const doMes = GV2.pgMetaDoMes(p, mes);
+  const ut = Math.max(1, GV2.uteisEntre(ini, fim)), metaCli = doMes != null ? doMes : (Number(p.meta_clientes_mes) || 0);
   const L = function (feito, meta) { return { feito: Number(feito) || 0, meta: meta, esp: meta }; };
   return { R: { M: R.M, f: f, metaCli: metaCli, vis: L(f.portas, GV2.V8_VISITAS_DIA * ut), dem: L(f.demo, metaCli / 0.4), cli: L(f.fechado, metaCli) }, mes: mes, f: f };
 };
