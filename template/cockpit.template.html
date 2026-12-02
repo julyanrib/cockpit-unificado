@@ -12893,6 +12893,13 @@ button.h5-p:hover{background:var(--gv2-hov);}
 .h5-ln > span b{font:600 13px/1.3 var(--gv2-font);color:var(--gv2-ink);}
 .h5-ln > span small{font:500 11px/1.3 var(--gv2-font);color:var(--gv2-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .h5-ln > b{flex:none;font:700 15px var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;}
+.h5-vesp{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--gv2-sub);}
+.h5-vesp > small{font:600 10.5px/1.2 var(--gv2-font);letter-spacing:.05em;text-transform:uppercase;color:var(--gv2-mute);}
+.h5-vesp-it{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.h5-vesp-it > span{display:flex;flex-direction:column;min-width:0;flex:1 1 180px;}
+.h5-vesp-it b{font:600 13px/1.35 var(--gv2-font);color:var(--gv2-ink);}
+.h5-vesp-it em{font:500 12px/1.4 var(--gv2-font);font-style:normal;color:var(--gv2-mute);}
+.h5 a.h5-bt.is-zap{text-decoration:none;display:inline-flex;align-items:center;min-height:36px;}
 .h5-bonus{display:block;width:100%;margin-top:8px;padding:8px 12px;border:0;border-radius:10px;background:var(--gv2-ok-soft);color:var(--gv2-ok);text-align:left;font:600 12px/1.4 var(--gv2-font);}
 .h5 .h5-bonus{color:var(--gv2-ok);}
 .h5-bonus:hover{filter:brightness(.97);}
@@ -70231,6 +70238,35 @@ H5.semana = function (P) {
 };
 
 /* ── o modelo da tela: junta o que já está carregado ── */
+/* VÉSPERA DA DEMONSTRAÇÃO (02/12/26, pacote do design "App Field", 4.1 item 6). Demonstração que fura é quase
+   sempre a que ninguém confirmou na véspera. Para cada demonstração ou reunião do executivo marcada para o próximo
+   dia útil, o Hoje mostra a hora, o lugar e um botão que abre o WhatsApp com a mensagem pronta.
+   A fonte é a agenda que o Cockpit já lê (tarefa aberta cujo assunto começa por Reunião, Demo ou Apresentação e
+   que tem o lugar). O telefone vem do negócio, pelo nome; sem telefone o WhatsApp abre para escolher o contato.
+   Não grava nada: é um atalho. */
+H5.DIA_NOME = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+H5.vespera = function (me, hoje) {
+  let dia = GV2.somaDias(hoje, 1);
+  for (let k = 0; k < 7 && !GV2.util(dia); k++) dia = GV2.somaDias(dia, 1);
+  const quando = dia === GV2.somaDias(hoje, 1) ? 'amanhã' : H5.DIA_NOME[GV2.dow(dia)];
+  const it = GV2.indiceDaAgenda()[String(me) + '|' + dia] || [];
+  return it.filter(function (x) { return /^(reuni|demo|apresenta)/i.test(String(x.hs_task_subject || '')) && String(x.lead_nome || '').trim(); })
+    .map(function (x) {
+      const hora = GV2.horaDe(x.hs_timestamp), lugar = String(x.lead_nome).trim();
+      const tel = typeof telefoneDaAcao === 'function' ? telefoneDaAcao(null, lugar) : null;
+      return { dia: dia, quando: quando, hora: hora, lugar: lugar, tel: tel || null,
+        msg: 'Oi! Confirmando nossa demonstração da Takeat ' + quando + ' às ' + H5.hh(hora) + ' (' + lugar + '). Pode ser?' };
+    }).sort(function (a, b) { return String(a.hora).localeCompare(String(b.hora)); });
+};
+H5.vesperaHTML = function (V) {
+  const L = V.vespera || [];
+  if (!L.length) return '';
+  const e = H5.e;
+  return '<div class="h5-vesp"><small>Véspera da demonstração</small>' + L.map(function (x) {
+    return '<div class="h5-vesp-it"><span><b>' + e(x.quando.charAt(0).toUpperCase() + x.quando.slice(1) + ' às ' + H5.hh(x.hora) + ' · ' + x.lugar) + '</b><em>' + e('Confirme hoje pelo WhatsApp. A mensagem já vai pronta' + (x.tel ? '.' : ': escolha o contato.')) + '</em></span>'
+      + '<a class="h5-bt is-zap" href="https://wa.me/' + e(x.tel || '') + '?text=' + encodeURIComponent(x.msg) + '" target="_blank" rel="noopener">Confirmar no WhatsApp</a></div>';
+  }).join('') + '</div>';
+};
 H5.modelo = function () {
   const rep = HJ4.st.rep, a = GV2.agoraBR(), hoje = a.iso, me = String(rep.ownerId);
   const V = { hoje: hoje, min: a.min, me: me, nome: rep.name ? String(rep.name).replace(/\s*\/\s*DESATIVADO.*$/i, '') : '' };
@@ -70299,6 +70335,7 @@ H5.modelo = function () {
   const leads = F ? HJ4.ordenar(F.sem.concat(F.venc)).filter(function (l) { return !posto[l.ref] && !indo[l.ref]; }) : null;
   V.cobrar = leads ? H5.cobrar(leads, V.E) : null;
   V.gravando = Object.keys(indo).length > 0;
+  V.vespera = H5.vespera(me, hoje);
   V.D = D;
   return V;
 };
@@ -70330,7 +70367,7 @@ H5.diaHTML = function (V) {
     }).join('') + (resto > 0 ? '<button type="button" class="h5-p is-mais" data-h5="plan"><span class="h5-p-t"><b>' + e('+' + resto + ' no Planejamento') + '</b></span></button>' : '') + '</div>';
   }
   const pe = d.semPlano ? '' : '<footer class="h5-dia-pe"><em class="h5-tag is-' + d.rodape.tom + '">' + e(d.rodape.rot) + '</em><span>' + e(d.rodape.t) + '</span></footer>';
-  return H5.cab('O dia de hoje', ctx, H5.bt(d.semPlano && d.util ? 'Montar o dia →' : 'Planejamento →', 'plan')) + conts + corpo + pe;
+  return H5.cab('O dia de hoje', ctx, H5.bt(d.semPlano && d.util ? 'Montar o dia →' : 'Planejamento →', 'plan')) + conts + H5.vesperaHTML(V) + corpo + pe;
 };
 H5.dinheiroHTML = function (V) {
   const e = H5.e, x = V.din;
