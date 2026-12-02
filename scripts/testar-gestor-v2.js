@@ -641,7 +641,7 @@ tabelas.gv2_falta_etapa = [
       { owner_id: '1', dia: diaV, vaga: 5, hora: '18:00', client_id: 'a4', nome: 'Falta', proposito: 'nova', lat: -20, lng: -40 },
       { owner_id: '1', dia: diaV, vaga: 6, hora: '09:00', client_id: null, nome: 'SemLugar', proposito: 'follow', lat: null, lng: null }
     ], visitas: [
-      { owner_id: '1', provada: true, client_id: 'a1', dia: diaV, visited_at: diaV + 'T17:00:00Z', motivo: 'gps', distancia_m: 22 },
+      { owner_id: '1', provada: true, client_id: 'a1', dia: diaV, visit_id: 'v1', visited_at: diaV + 'T17:00:00Z', motivo: 'gps', distancia_m: 22 },
       { owner_id: '1', provada: true, client_id: 'a2', dia: diaV, visited_at: diaV + 'T17:05:00Z', motivo: 'foto', distancia_m: 900 },
       { owner_id: '1', provada: false, declarada: true, client_id: 'a3', dia: diaV, visited_at: diaV + 'T17:08:00Z', motivo: 'declarada sem GPS, sem foto' },
       { owner_id: '1', provada: true, client_id: 'z9', dia: diaV, visited_at: diaV + 'T17:10:00Z', motivo: 'gps', distancia_m: 30 },
@@ -656,6 +656,9 @@ tabelas.gv2_falta_etapa = [
       dv.fora[0].n === 4 && dv.fora[1].n === 5 && dv.fora[0].grupo === 0 && dv.fora[0].fora === true && dv.fora[0].prova === 'GPS 30 m' && dv.fora[0].lat === null, JSON.stringify(dv.fora[0]));
     checar('v5 · a ordem da tela: o que aconteceu (plano e fora) pela hora, depois o que ficou no plano; o número segue essa ordem',
       dv.ordem.map(function (x) { return x.n + ':' + x.nome; }).join() === '1:Feita1,2:Feita2,3:Declarada,4:cliente fora da lista,5:cliente fora da lista,6:Falta,7:SemLugar', dv.ordem.map(function (x) { return x.n + ':' + x.nome; }).join());
+    /* 02/12/26: a ficha na tela. Visita com prova sem ficha de rua nem folha de relacionamento é "sem ficha" */
+    checar('v5 · sem ficha: as 4 visitas com prova sem registro entram na conta; a declarada não',
+      dv.semFicha.length === 4 && dv.semFicha.map(function (x) { return x.n; }).join() === '1,2,4,5', dv.semFicha.map(function (x) { return x.n; }).join());
     checar('v5 · rotaForaIds: só os lugares visitados com prova que não estão no plano do dia', GV2.rotaForaIds(GV2.rota.cache[segV]).sort().join() === 'z8,z9', GV2.rotaForaIds(GV2.rota.cache[segV]).join());
     GV2.rota.cache[segV].onde = { z9: { nome: 'Bar Z9', lat: -20.1, lng: -40.1 } };
     const dvo = GV2.v5Dia(GV2.base.porId['1'], diaV);
@@ -665,6 +668,11 @@ tabelas.gv2_falta_etapa = [
     checar('v5 · a lista do dia: a visita fora do plano fica em "Já aconteceu" com o número escuro e o rótulo, e o mapa avisa do pino escuro',
       /número escuro = fora do plano/.test(hf) && /gv2-v5-n is-fora">4</.test(hf) && /Fora do plano · GPS 30 m/.test(hf) && /pino escuro: fora do plano/.test(hf) && !/5 · Fora do plano/.test(hf),
       (hf.match(/gv2-v5-n is-fora[^<]*/) || [''])[0]);
+    checar('v5 · a linha da visita sem registro diz "sem ficha"', /GPS 30 m · sem ficha/.test(hf) && /GPS 22 m · sem ficha/.test(hf));
+    GV2.rota.cache[segV].rel = { v1: { visita_id: 'v1', resposta: 'indicou', indicado_nome: 'Bar X' } };
+    const dvr = GV2.v5Dia(GV2.base.porId['1'], diaV);
+    checar('v5 · a folha de relacionamento vale como registro e aparece na linha',
+      dvr.semFicha.length === 3 && dvr.ordem[0].rel === 'Relacionamento · indicou: Bar X' && /GPS 22 m · Relacionamento · indicou: Bar X/.test(GV2.render.rua()), dvr.ordem[0].rel + ' / ' + dvr.semFicha.length);
     GV2.estado.rotaDia = null;
     checar('v5 · ordem do dia: aconteceu pelo check-in → falta pela hora → sem lugar por último',
       dv.itens.map(function (x) { return x.nome; }).join() === 'Feita1,Feita2,Declarada,Falta,SemLugar', dv.itens.map(function (x) { return x.nome; }).join());
@@ -900,7 +908,7 @@ tabelas.gv2_falta_etapa = [
   }
   /* D1 e D2 (08/10/26): só dá para medir no Google de verdade; aqui, que as travas estão no lugar */
   {
-    const mg = codigo.slice(codigo.indexOf('GV2.mapa = {'), codigo.indexOf('GV2.mapa = {') + 9000);
+    const mg = codigo.slice(codigo.indexOf('GV2.mapa = {'), codigo.indexOf('GV2.mapa = {') + 11000);
     checar('D1: o mapa do time nasce sobre as pessoas, não no centro fixo', mg.indexOf("center: { lat: -20.3, lng: -40.3 }") < 0 && /center: \{ lat: c0\.lat, lng: c0\.lng \}/.test(mg));
     checar('D1: "enquadrado" só marca depois de enquadrar de fato (dentro do enq)', /const enq = g\.enq = function \(\) \{[^}]*clientWidth[\s\S]{0,200}g\.enquadrado = chaveEnq;/.test(mg) && !/g\.enquadrado = chaveEnq;\s*const alvo/.test(mg));
     const px = codigo.slice(codigo.indexOf('GV2.pxMapa = {'));

@@ -9137,6 +9137,12 @@ button.gv2-v5-tl-l:hover .gv2-v5-tl-trilho{box-shadow:inset 0 0 0 1px var(--gv2-
 .gv2-mapa-gm .gv2-v5-pin{position:static;transform:none;}
 .gv2-v5-pin.is-feita{background:var(--gv2-ok-barra);border-color:#FFFFFF;color:#0F1114;}
 .gv2-v5-pin.is-vazio{border-color:var(--gv2-ok);}
+.gv2-fora-pt{display:block;width:12px;height:12px;border-radius:50%;border:2px solid var(--gv2-line-btn);background:var(--gv2-ink);box-shadow:0 0 0 1.5px var(--gv2-card);}
+.gv2-fora-lg{background:var(--gv2-ink);}
+.gv2-v5-semficha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--gv2-line);background:color-mix(in srgb,var(--gv2-av) 10%,transparent);font:500 12.5px/1.4 var(--gv2-font);color:var(--gv2-ink);}
+.gv2-v5-semficha span{min-width:0;}
+.gv2-v5-semficha b{font-weight:700;color:var(--gv2-av);}
+.gv2-v5-semficha em{font-style:normal;font-weight:600;color:var(--gv2-mute);white-space:nowrap;}
 .gv2-v5-pin.is-fora{background:var(--gv2-ink);border-color:var(--gv2-card);color:var(--gv2-card);}
 .gv2-v5-pin.is-falta{border-color:var(--gv2-rota);}
 
@@ -48816,6 +48822,12 @@ GV2.montar = async function (so, leituraPronta) {
       ultima = 'último check-in ' + (di === ontemIso ? 'ontem' : GV2.ddmm(di)) + ' ' + GV2.horaDe(s.ultimo.em);
       if (s.ultimo.lat != null) { posicao = { lat: Number(s.ultimo.lat), lng: Number(s.ultimo.lng) }; posOntem = true; }
     } else ultima = 'nenhum check-in registrado';
+    /* O CHECK-IN FORA DO PLANO NO MAPA DO HOJE (02/12/26, 0291): planejamento_do_time marca "fora" no check-in
+       cujo lugar não está no plano do dia. Vira um ponto escuro, sem entrar na linha tracejada do plano. Um por
+       lugar; se a função antiga responder (sem a marca), não aparece nenhum. */
+    const foraVistos = {};
+    const foraPts = checks.filter(function (c) { if (!c.fora || !c.provada || c.lat == null || c.lng == null) return false; const k = c.lat + '|' + c.lng; if (foraVistos[k]) return false; foraVistos[k] = 1; return true; })
+      .map(function (c) { return { lat: Number(c.lat), lng: Number(c.lng), nome: c.nome || '', hora: GV2.horaDe(c.em) }; });
     const paradas = (mapa.plano || []).filter(function (x) { return String(x.ownerId) === id && x.lat != null; })
       .map(function (x) { return { lat: Number(x.lat), lng: Number(x.lng), feita: !!x.feita, nome: x.nome, hora: x.hora }; })
       /* a mesma ordem do dia de Rua › Rotas: feitas, depois as que faltam pela hora, depois sem hora */
@@ -48847,7 +48859,7 @@ GV2.montar = async function (so, leituraPronta) {
          paradas e a Hoje do gestor e a Prova discordavam da Rua (que lê o mesmo dia sem zerar). A
          decisão de "não cobrar" mora onde já se olha GV2.util (v5Situacao, excecao e motivo abaixo). */
       hoje: { paradas_plano: Number(dHoje.planejadas) || 0, visitas_com_prova: Number(dHoje.feitasDoPlano) || 0, visitas_todas: Number(dHoje.provadas) || 0, repetidas: repMedido ? (repHoje[id] || 0) : null, fora: Math.max(0, (Number(dHoje.provadas) || 0) - (Number(dHoje.feitasDoPlano) || 0)), feitas: Number(dHoje.feitas) || 0, agenda: GV2.compromissosDoDia(id, agora.iso), sem_lugar: Number(dHoje.semLugar) || 0,
-        status: status, ultima_atividade: ultima, posicao: posicao, posicaoOntem: posOntem, paradas: paradas },
+        status: status, ultima_atividade: ultima, posicao: posicao, posicaoOntem: posOntem, paradas: paradas, fora_pts: foraPts },
       /* ONTEM CONTA TODAS AS VISITAS COM PROVA (15/10/26, Julyan: "a Kelly fez várias visitas e só
          marca 5 · preciso das visitas exatas para não conduzir errado na daily"). Antes, aqui era
          só o que estava no plano (feitasDoPlano): a Kelly fez 16 (15 com prova), 5 delas do plano
@@ -49284,6 +49296,13 @@ GV2.mapa = {
         s.title = (x.nome || '') + (x.feita ? ' · feita' : '');
         el.appendChild(s);
       });
+      (p.hoje.fora_pts || []).forEach(function (x) {
+        const s = document.createElement('span');
+        s.className = 'gv2-fora-pt';
+        s.style.cssText = 'position:absolute;left:' + X(x) + '%;top:' + Y(x) + '%;transform:translate(-50%,-50%);border-color:' + cor + ';opacity:' + op;
+        s.title = GV2.foraTitulo(p, x);
+        el.appendChild(s);
+      });
       const pos = p.hoje.posicao || p.hoje.paradas[0];
       const pin = GV2.mapa.pinoEl(p, d === p.id, d && d !== p.id);
       pin.style.left = X(pos) + '%'; pin.style.top = Y(pos) + '%'; pin.style.position = 'absolute'; pin.style.zIndex = d === p.id ? 5 : 2;
@@ -49333,6 +49352,13 @@ GV2.mapa = {
         if (grande) { s.className = 'gv2-mg-num' + (x.feita ? ' is-feita' : ''); s.textContent = String(ix + 1); s.style.cssText = 'border-color:' + cor + ';' + (x.feita ? 'background:' + cor + ';' : '') + 'opacity:' + (!d || d === p.id ? 1 : .3); }
         else s.style.cssText = 'display:block;width:12px;height:12px;border-radius:50%;border:2px solid ' + cor + ';background:' + (x.feita ? cor : '#fff') + ';opacity:' + (!d || d === p.id ? 1 : .3);
         g.itens.push(new maps.marker.AdvancedMarkerElement({ map: g.mapa, position: { lat: x.lat, lng: x.lng }, content: s, zIndex: 1, title: x.nome || '' }));
+        bounds.extend({ lat: x.lat, lng: x.lng });
+      });
+      (p.hoje.fora_pts || []).forEach(function (x) {
+        const s = document.createElement('span');
+        s.className = 'gv2-fora-pt';
+        s.style.cssText = 'border-color:' + cor + ';opacity:' + (!d || d === p.id ? 1 : .3);
+        g.itens.push(new maps.marker.AdvancedMarkerElement({ map: g.mapa, position: { lat: x.lat, lng: x.lng }, content: s, zIndex: 2, title: GV2.foraTitulo(p, x) }));
         bounds.extend({ lat: x.lat, lng: x.lng });
       });
       const pos = p.hoje.posicao || p.hoje.paradas[0];
@@ -49399,6 +49425,7 @@ GV2.tarefaNoNegocio = async function (n) {
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
   if (n.lead && typeof espelharPassoNasTelas === 'function') { try { await espelharPassoNasTelas(n.lead, hoje, 'Follow-up', n.dono, null, { silencioso: true }); } catch (e) { /* espelho é complemento */ } }
 };
+GV2.foraTitulo = function (p, x) { return (x.nome || 'visita') + ' · ' + x.hora + ' · ' + (GV2.ruaPlanejada && GV2.ruaPlanejada(p.id) ? 'prospecção de rua' : 'fora do plano'); };
 GV2.recado = async function (p, texto) {
   if (typeof pt6EnviarRecado === 'function') return pt6EnviarRecado(p.id, texto, p.nome);
   return false;
@@ -51133,7 +51160,6 @@ GV2.rotaLerOnde = async function (seg) {
   if (!c || c.estado !== 'ok' || c.onde || typeof supa === 'undefined' || !supa) return;
   c.ondePedido = true;
   const ids = GV2.rotaForaIds(c);
-  if (!ids.length) { c.onde = {}; return; }
   const onde = {};
   try {
     for (let i = 0; i < ids.length; i += 150) {
@@ -51142,8 +51168,15 @@ GV2.rotaLerOnde = async function (seg) {
       (r.data || []).forEach(function (cl) { onde[cl.id] = { nome: String(cl.empresa || '').trim() || String(cl.nome || '').trim() || null, lat: cl.latitude != null ? Number(cl.latitude) : null, lng: cl.longitude != null ? Number(cl.longitude) : null }; });
     }
   } catch (e) { console.error('[rota] lugar das visitas fora do plano', e); return; }
+  /* A FOLHA DO CLIENTE ATIVO (02/12/26): a visita a cliente não tem ficha de rua, tem a folha de relacionamento
+     (indicou, não indicou, não pediu). Sem ela na tela, toda visita a cliente aparecia como "sem como foi". */
+  let rel = null;
+  try {
+    const r = await supa.from('visitas_relacionamento').select('visita_id, resposta, indicado_nome').gte('respondido_em', new Date(seg + 'T03:00:00Z').toISOString()).limit(1000);
+    if (!r.error) { rel = {}; (r.data || []).forEach(function (x) { rel[x.visita_id] = x; }); }
+  } catch (e) { rel = null; }
   if (GV2.rota.cache[seg] !== c) return;
-  c.onde = onde;
+  c.onde = onde; c.rel = rel;
   if (GV2.estado.aba === 'rua' || GV2.estado.aba === 'pessoas' || GV2.estado.rxGav) GV2.pintar();
 };
 /* as paradas da pessoa num dia (ou na semana), na ORDEM DO DIA (D3, 08/10/26): primeiro as feitas,
@@ -53339,7 +53372,7 @@ GV2.v5Semana = function (iso) {
 GV2.v5Dia = function (p, iso) {
   const c = GV2.v5Semana(iso);
   if (c.estado !== 'ok') return { estado: c.estado, erro: c.erro };
-  if (c._v5b !== GV2.base || c._v5i !== c.itens || c._v5v !== c.visitas || c._v5o !== c.onde) { c._v5 = {}; c._v5b = GV2.base; c._v5i = c.itens; c._v5v = c.visitas; c._v5o = c.onde; }
+  if (c._v5b !== GV2.base || c._v5i !== c.itens || c._v5v !== c.visitas || c._v5o !== c.onde || c._v5r !== c.rel) { c._v5 = {}; c._v5b = GV2.base; c._v5i = c.itens; c._v5v = c.visitas; c._v5o = c.onde; c._v5r = c.rel; }
   const chave = p.id + '|' + iso;
   if (!c._v5[chave]) c._v5[chave] = GV2.v5DiaConta(p, iso, c);
   return c._v5[chave];
@@ -53444,6 +53477,16 @@ GV2.v5DiaConta = function (p, iso, c) {
   const ordem = itens.filter(function (i) { return i.grupo === 0; }).concat(fora).sort(function (a, b2) { return (a.min || 0) - (b2.min || 0); })
     .concat(itens.filter(function (i) { return i.grupo !== 0; }));
   ordem.forEach(function (o, i) { o.n = i + 1; });
+  /* O REGISTRO DA VISITA (02/12/26, Julyan: "precisamos que a ficha tenha preenchimento, que eu veja o que estão
+     fazendo"): ficha de rua OU folha de relacionamento. Visita com prova sem nenhuma das duas é "sem ficha". */
+  const RELTXT = { indicou: 'indicou', nao_indicou: 'pediu indicação e não veio', nao_pediu: 'não pediu indicação' };
+  ordem.forEach(function (o) {
+    if (o.grupo !== 0 || !o.feita) return;
+    const r = !o.ficha && c.rel && o.visita ? c.rel[o.visita] : null;
+    if (r) o.rel = 'Relacionamento · ' + (RELTXT[r.resposta] || r.resposta) + (r.resposta === 'indicou' && String(r.indicado_nome || '').trim() ? ': ' + String(r.indicado_nome).trim() : '');
+    o.semFicha = !o.ficha && !r;
+  });
+  const semFicha = ordem.filter(function (o) { return o.semFicha; });
   return {
     fotos: fotos, checkins: vis.length,
     estado: 'ok', iso: iso, hoje: iso === hoje, passado: iso < hoje, futuro: iso > hoje, agoraMin: agoraMin,
@@ -53452,7 +53495,7 @@ GV2.v5DiaConta = function (p, iso, c) {
     visitas: vis, provadas: provadas.length,
     /* a visita fora do plano, uma por lugar (a 1ª com prova), com o mesmo que a linha do plano mostra: prova,
        ficha, foto e o lugar para o pino. O número continua depois das paradas do plano. */
-    fora: fora, ordem: ordem,
+    fora: fora, ordem: ordem, semFicha: semFicha,
     jornada: jornada, agenda: GV2.compromissosDoDia(p.id, iso)
   };
 };
@@ -53659,7 +53702,12 @@ GV2.render.v5Dia = function () {
   const ruaPl = GV2.ruaPlanejada(p.id, iso);
   /* o cabeçalho diz o dia inteiro: o x de y é só do plano, e as visitas de fora aparecem ao lado, com nome */
   const sub = (d.hoje ? 'agora ' + b.horaTxt + ' · ' + p.praca : d.futuro ? 'plano montado · ' + p.praca : 'dia fechado · ' + p.praca)
-    + (d.futuro || !d.provadas ? '' : ' · ' + GV2.pl(d.provadas, 'visita com prova', 'visitas com prova') + (d.fora.length ? ', ' + d.fora.length + (ruaPl ? ' de prospecção de rua' : ' fora do plano') : ''));
+    + (d.futuro || !d.provadas ? '' : ' · ' + GV2.pl(d.provadas, 'visita com prova', 'visitas com prova') + (d.fora.length ? ', ' + d.fora.length + (ruaPl ? ' de prospecção de rua' : ' fora do plano') : '')
+      + (d.semFicha.length ? ' · ' + d.semFicha.length + ' sem ficha' : ' · todas com registro'));
+  const chaveFichas = 'fichas:' + p.id + ':' + iso;
+  const cobrado = GV2.estado.cobrados[chaveFichas];
+  const cobrarFichas = !d.semFicha.length || d.futuro ? '' : '<div class="gv2-v5-semficha"><span><b>' + GV2.e(GV2.pl(d.semFicha.length, 'visita sem ficha', 'visitas sem ficha')) + '</b> ' + GV2.e(d.semFicha.map(function (x) { return x.nome; }).slice(0, 4).join(' · ') + (d.semFicha.length > 4 ? ' e mais ' + (d.semFicha.length - 4) : '')) + '</span>'
+    + (cobrado ? '<em>cobrado no app às ' + GV2.e(cobrado) + '</em>' : '<button type="button" class="gv2-v5-btn" data-gv2="v5cobrarfichas:' + p.id + ':' + iso + '">Cobrar no app</button>') + '</div>';
   const GR = [
     ['1 · Já aconteceu', 'pela hora do check-in' + (d.fora.length ? ' · número escuro = ' + (ruaPl ? 'prospecção de rua' : 'fora do plano') : ''), 'is-ok'],
     [d.passado ? '2 · Não visitadas' : '2 · Falta', 'pela hora planejada', d.passado ? 'is-av' : 'is-rota'],
@@ -53675,10 +53723,10 @@ GV2.render.v5Dia = function () {
       const f = x.ficha;
       const como = f ? [GV2.V5_COMO[f.como_foi] || f.como_foi, GV2.proxTxt(f)].filter(Boolean).join(' · ') : null;
       const dec = f ? (String(f.decisor_nome || '').trim() ? 'decisor: ' + String(f.decisor_nome).trim() + (f.decisor_papel ? ', ' + String(f.decisor_papel).toLowerCase() : '') : f.como_foi === 'falou_com_decisor' ? null : 'sem decisor') : null;
-      s = [x.fora ? (ruaPl ? 'Prospecção de rua' : 'Fora do plano') : '', x.prova, como || 'sem como foi', dec].filter(Boolean).join(' · ');
+      s = [x.fora ? (ruaPl ? 'Prospecção de rua' : 'Fora do plano') : '', x.prova, f ? como || 'sem como foi' : x.rel || (x.semFicha ? 'sem ficha' : 'sem como foi'), dec].filter(Boolean).join(' · ');
       x._mais = GV2.v5FichaMais(f);
       x._nota = notasDia && x.client && notasDia[x.client] ? notasDia[x.client].join(' / ') : '';
-      sAv = !f || x.declarada;
+      sAv = (!f && !x.rel) || x.declarada;
       h = x.min != null ? GV2.hhmm(x.min) : '—'; hCls = x.declarada ? 't-dim' : 't-ok'; nCls = x.fora ? 'is-fora' : x.declarada ? 'is-vazio' : 'is-feita';
     } else if (x.grupo === 1) {
       const passou = d.hoje && x.horaMin < d.agoraMin;
@@ -53707,7 +53755,7 @@ GV2.render.v5Dia = function () {
       + GV2.e(comAgenda && !d.passado ? 'Nenhuma parada no Planejamento' + (d.hoje ? ' até ' + b.horaTxt : '') + '. Tem ' + GV2.resumoDosCompromissos(d.agenda) + ' do HubSpot (ao lado), então é "sem rota", não "sem plano". A rota aparece aqui assim que ' + GV2.prim(p.nome) + ' montar no app.' : 'Nada no Planejamento deste dia.' + (d.provadas ? ' Teve ' + GV2.pl(d.provadas, 'visita', 'visitas') + ' com prova fora do plano.' : '')) + '</span></div>';
   }
   const esq = '<section class="card gv2-v5-dia-esq"><div class="gv2-v5-dia-cab"><div><b>' + GV2.e(p.nome + ' · ' + diaRot) + '</b><span>' + GV2.e(sub) + '</span></div><b class="num gv2-v5-dia-x">' + GV2.e(d.futuro ? GV2.pl(d.y, 'parada', 'paradas') : GV2.v5Xdy(d)) + '</b></div>'
-    + corpo
+    + cobrarFichas + corpo
     + '<div class="gv2-v5-dia-pe"><button type="button" class="gv2-v5-btn" data-gv2="v5rua:semana">' + GV2.v5Ic('cal') + 'Ver a semana</button><button type="button" class="gv2-v5-btn" data-gv2="pessoa:' + p.id + '">' + GV2.v5Ic('pess') + 'Abrir na Pessoas</button></div></section>';
   const comLugar = d.ordem.filter(function (x) { return x.lat != null && x.lng != null; });
   const nForaPino = d.fora.filter(function (x) { return x.lat != null && x.lng != null; }).length;
@@ -54046,6 +54094,18 @@ GV2.v5RuaComando = function (cmd, parte) {
   if (cmd === 'v5praca') { const pr = GV2.base.pracas[Number(parte[1])]; if (pr) { GV2.estado.praca = pr; GV2.estado.destaque = null; GV2.pintar(); } return true; }
   if (cmd === 'v5pedir') { GV2.v5Pedir(parte[1]); return true; }
   if (cmd === 'v5validar') { GV2.estado.v5Validar = parte[1]; GV2.estado.v5ValidarTxt = ''; GV2.estado.v5ValidarErro = null; GV2.pintar(); const t = document.getElementById('v5ValidarMotivo'); if (t) t.focus(); return true; }
+  if (cmd === 'v5cobrarfichas') {
+    const pf = GV2.base.porId[parte[1]], isoF = parte[2];
+    if (!pf) return true;
+    const df = GV2.v5Dia(pf, isoF);
+    if (df.estado !== 'ok' || !df.semFicha.length) return true;
+    const quando = isoF === GV2.base.agora.iso ? 'hoje' : 'do dia ' + GV2.ddmm(isoF);
+    const nomes = df.semFicha.map(function (x) { return x.nome; });
+    GV2.cobrarNoApp(pf, GV2.prim(pf.nome) + ', ' + (nomes.length === 1 ? 'falta a ficha da visita ' : 'faltam as fichas de ' + nomes.length + ' visitas ') + quando + ': ' + nomes.slice(0, 6).join(', ') + (nomes.length > 6 ? ' e mais ' + (nomes.length - 6) : '')
+      + '. Abra o lugar no app e toque em Registrar a visita: como foi, quem decide e o próximo passo.', 'fichas:' + pf.id + ':' + isoF)
+      .then(function (ok) { if (!ok) GV2.toast('A cobrança não saiu. Tente de novo.', 'erro'); });
+    return true;
+  }
   if (cmd === 'v5validarnao') { GV2.estado.v5Validar = null; GV2.estado.v5ValidarErro = null; GV2.pintar(); return true; }
   if (cmd === 'v5validarok') { GV2.v5ValidarSalvar(parte[1]); return true; }
   if (cmd === 'v5desvalidar') { GV2.v5Desvalidar(parte[1]); return true; }
@@ -56597,7 +56657,8 @@ GV2.render.time = function () {
   const rua = '<section class="card gv2-v5-ruaagora"><div class="gv2-v5-cab is-linha"><b>A rua agora</b><button type="button" class="gv2-v5-btn is-rota is-p" data-gv2="ir:rua:hoje"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Expandir</button></div>'
     + '<div class="gv2-v5-chips is-p">' + chips + '</div>'
     + '<div class="gv2-v5-mapa-cx is-hoje"><div class="gv2-mapa gv2-v5-mapa" data-gv2-mapa="time"></div>' + (reserva ? '<span class="gv2-v5-mapa-aviso">Mapa reserva · o Google não carregou. Os pinos e a lista continuam.</span>' : '') + '</div>'
-    + '<div class="gv2-v5-leg">' + ['visita', 'desloc', 'sem'].map(function (k) { return '<span><i class="lg-st" style="background:' + GV2.STATUS[k].cor + '"></i>' + GV2.e(k === 'sem' ? 'sem check-in hoje (último ponto)' : GV2.STATUS[k].rot) + '</span>'; }).join('') + '</div></section>';
+    + '<div class="gv2-v5-leg">' + ['visita', 'desloc', 'sem'].map(function (k) { return '<span><i class="lg-st" style="background:' + GV2.STATUS[k].cor + '"></i>' + GV2.e(k === 'sem' ? 'sem check-in hoje (último ponto)' : GV2.STATUS[k].rot) + '</span>'; }).join('')
+      + (b.pessoas.some(function (p) { return p.hoje.fora_pts && p.hoje.fora_pts.length; }) ? '<span><i class="lg-st gv2-fora-lg"></i>visita fora do plano</span>' : '') + '</div></section>';
   return GV2.cabHTML('Hoje', sub, direita)
     + '<div class="gv2-corpo gv2-v5">' + aviso + kpis + '<div class="gv2-v5-meio is-v8">' + rua + quem + '</div>' + GV2.render.v5PorPessoa(G.sit, G.grupos) + GV2.render.g0Hoje()
     /* Pessoas v2 (02/11/26): o ranking completo da semana (a Disputa dos R$ 250, placar_da_semana) e o
