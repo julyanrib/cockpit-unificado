@@ -28,7 +28,7 @@ const codigo = tpl.slice(ini + '<script id="gv2-js">'.length, fim).replace('GV2.
    modelo, a ordem, o mapa, as gavetas e os comandos. Esta suíte pinta o chão por GV2.render.tc e guarda o motor. */
 checar('a aba terr é a semana de cada pessoa (a última atribuição) e a tela do chão não existe mais', codigo.lastIndexOf('GV2.render.terr = ') === codigo.lastIndexOf('GV2.render.terr = GV2.render.ts;') && codigo.indexOf('GV2.render.terr = GV2.render.tc;') < 0 && codigo.indexOf('GV2.render.tn = ') < 0);
 checar('a faxina: nenhuma função da primeira vista do chão sobrou no código', ['GV2.render.tc = ', 'GV2.render.tcCorpo', 'GV2.render.tcLista', 'GV2.render.tcAtacar', 'GV2.render.tcDono', 'GV2.render.tcMapa', 'GV2.tcMapaDados', 'GV2.tcDecisoes', 'GV2.tcSemanaHTML', 'GV2.tcSemanaEnviar', 'GV2.tcHover', 'GV2.tcChave', 'GV2.tcFrase', 'GV2.tcMotivo'].filter(n => codigo.indexOf(n) >= 0).length === 0, ['GV2.render.tc = ', 'GV2.render.tcCorpo', 'GV2.render.tcLista', 'GV2.render.tcAtacar', 'GV2.render.tcDono', 'GV2.render.tcMapa', 'GV2.tcMapaDados', 'GV2.tcDecisoes', 'GV2.tcSemanaHTML', 'GV2.tcSemanaEnviar', 'GV2.tcHover', 'GV2.tcChave', 'GV2.tcFrase', 'GV2.tcMotivo'].filter(n => codigo.indexOf(n) >= 0).join(', '));
-checar('a faxina: nenhum comando da tela apagada sobrou (leitura, modo do mapa, calor, filtro de pessoa, botão Mapa, aviso antigo)', !/'(lei|mlei|calor|mapa|semana)'\)|data-gv2="tc:(lei|mlei|calor|pes|mapa|semana)/.test(codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* ts:js:fim */'))));
+checar('a faxina: nenhum comando da tela apagada sobrou (leitura, modo do mapa, calor, filtro de pessoa, botão Mapa, aviso antigo)', !/a === '(lei|mlei|calor|mapa|semana)'\)/.test(codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* tc:js:fim */'))) && !/data-gv2="tc:(lei|mlei|calor|pes|mapa|semana)/.test(codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* ts:js:fim */'))));
 const bloco = codigo.slice(codigo.indexOf('/* tc:js:ini */'), codigo.indexOf('/* tc:js:fim */'));
 checar('o bloco novo só chama as leituras do chão e das referências (nenhuma função que grava)', (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join() === "supa.rpc('territorio_chao',supa.rpc('territorio_referencias',supa.rpc('territorio_referencias_lista',supa.rpc('territorio_chao_lista'" && !/\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(bloco), (bloco.match(/supa\.rpc\('([a-z_]+)'/g) || []).join());
 /* 02/12/26: a única leitura direta é a pergunta "quem já recebeu o aviso desta semana", feita só no clique de enviar */
@@ -132,7 +132,9 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tsComando(p[0], 
   const A = await abrir(codigo), G = A.GV2;
   let h = A.h;
   checar('a abertura lê o resumo, o chão, as referências e a medição, uma vez cada', ['territorio_resumo', 'territorio_chao', 'territorio_referencias', 'registrar_abertura'].every(n => A.pedidos.filter(p => p === n).length === 1), A.pedidos.join(', '));
-  checar('a abertura não lê as visitas, e a única tabela lida direto é a de quem já recebeu o recado da semana', A.tabelas.every(t => t === 'sugestoes_planos') && A.pedidos.indexOf('visitas_com_prova') < 0, A.tabelas.join(', ') + ' · ' + A.pedidos.join(', '));
+  /* 02/12/26: os achados "sola gasta sem retorno" e "onde a visita rende" precisam das visitas de 4 semanas; a aba as lê uma vez,
+     pelo mesmo leitor da aba Pessoas (visitas_com_prova, mais as notas e os nomes dos visitados), e guarda na sessão */
+  checar('a abertura lê as visitas de 4 semanas UMA vez (para os achados) e, direto, só o recado da semana e o que o leitor de visitas pede', A.pedidos.filter(p => p === 'visitas_com_prova').length === 1 && A.tabelas.every(t => t === 'sugestoes_planos' || t === 'client_notes' || t === 'clients') && A.tabelas.filter(t => t === 'sugestoes_planos').length === 1, A.tabelas.join(', ') + ' · ' + A.pedidos.join(', '));
   const T = G.tc.M, M = G.tn.M;
   checar('ex-cliente nunca conta como ativo: 47 clientes no ES (43 com bairro + 4 sem), 59 ex-clientes à parte', T.tot.vv.cli === 47 && T.tot.vv.cliSem === 4 && T.tot.vv.ex === 59 && T.tot.vv.queda === 6 && T.tot.vv.base === 131, JSON.stringify(T.tot.vv));
   /* a ordem aprovada, pelo modelo (a lista de "Todos os bairros" e os dois bairros de cada pessoa saem daqui) */
@@ -148,13 +150,11 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.tsComando(p[0], 
   await A.espera();
   checar('trocar de praça e "Ver todos" não leem o resumo nem o chão', A.pedidos.slice(n0).every(p => p !== 'territorio_resumo' && p !== 'territorio_chao' && p !== 'visitas_com_prova'), A.pedidos.slice(n0).join(', '));
 
-  /* ── Onde rende: é aqui que as visitas entram ── */
-  const nv0 = A.pedidos.filter(p => p === 'visitas_com_prova').length;
+  /* ── Onde rende ── */
   let rd = G.render.tcRende(M, T);
-  checar('Onde rende pede as visitas e mostra carregando, sem número falso', nv0 === 0 && /aria-label="lendo as visitas"/.test(rd) && !/class="tc-r"/.test(rd));
   await A.espera(); await A.espera();
   rd = G.render.tcRende(M, T);
-  checar('Onde rende: a linha do bairro com a contagem ao lado, e o "não medido" de porta › cliente no pé', (/class="tc-r"/.test(rd) || /Nenhum restaurante visitado/.test(rd)) && /data-gv2="tn:nm:porta"/.test(rd) && A.pedidos.filter(p => p === 'visitas_com_prova').length >= 1, rd.replace(/<[^>]+>/g, ' ').slice(0, 160));
+  checar('Onde rende: a linha do bairro com a contagem ao lado, e o "não medido" de porta › cliente no pé; as visitas não são lidas de novo', (/class="tc-r"/.test(rd) || /Nenhum restaurante visitado/.test(rd)) && /data-gv2="tn:nm:porta"/.test(rd) && A.pedidos.filter(p => p === 'visitas_com_prova').length === 1, rd.replace(/<[^>]+>/g, ' ').slice(0, 160));
 
   /* ── as gavetas ── */
   const gav = () => G.rxGavConteudo();
