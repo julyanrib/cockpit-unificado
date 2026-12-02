@@ -56497,9 +56497,10 @@ TE.mapaHTML = function () {
     + '<div class="te-nums"><span><b>' + TE.pontos(prog).toLocaleString('pt-BR') + '</b> pontos</span><span><b>' + nFeitas + ' de ' + nEtapas + '</b> etapas</span>' + (semM ? '' : '<span><b>' + nMarcos + ' de ' + TE.marcos.length + '</b> marcos da rua</span>') + '</div></div></section>';
   const fases = TE.fases.map(function (f, k) {
     const completa = TE.faseFeita(f, prog), c = contaFase(f), atual = !completa && f === fase;
+    const fora = TE.semMarcos() && f.etapas.every(function (id) { return TE.etapas[id].marcos; });
     return '<section class="te-fase' + (completa ? ' is-ok' : atual ? ' is-vez' : '') + '"><header class="te-fase-cab"><div class="te-fase-tx"><small>Fase ' + (k + 1) + '</small><h2>' + TE.e(TE.fv(f).nome) + '</h2><span>' + TE.e(TE.fv(f).sub) + '</span></div>'
-      + '<div class="te-fase-pg"><span class="te-selo' + (completa ? ' is-on' : '') + '">' + TE.ic.trofeu + TE.e(completa ? 'Selo conquistado' : 'Selo: ' + TE.fv(f).selo) + '</span>'
-      + '<span class="te-fase-barra" role="img" aria-label="' + c.feitas + ' de ' + c.total + '"><i style="width:' + Math.round(100 * c.feitas / c.total) + '%"></i></span><em>' + c.feitas + ' de ' + c.total + '</em></div></header><div class="te-lista">'
+      + '<div class="te-fase-pg"><span class="te-selo' + (completa ? ' is-on' : '') + '">' + TE.ic.trofeu + TE.e(fora ? 'Não se aplica a você' : completa ? 'Selo conquistado' : 'Selo: ' + TE.fv(f).selo) + '</span>'
+      + (fora ? '' : '<span class="te-fase-barra" role="img" aria-label="' + c.feitas + ' de ' + c.total + '"><i style="width:' + Math.round(100 * c.feitas / c.total) + '%"></i></span><em>' + c.feitas + ' de ' + c.total + '</em>') + '</div></header><div class="te-lista">'
       + f.etapas.map(function (id) {
         const et = TE.etapas[id], aberta = TE.aberta(id, prog);
         if (et.marcos) {
@@ -56552,7 +56553,7 @@ TE.placarHTML = function (prog) {
   return '<section class="te-rank">' + cab + '<ol class="te-lista te-rank-lista">' + linhas.map(function (l) {
     return '<li class="te-rk' + (l.eu ? ' is-eu' : '') + (l.pos === 1 && l.pontos > 0 ? ' is-1' : '') + '"><i>' + l.pos + '</i>'
       + '<span><b>' + TE.e(l.nome) + (l.eu && !teste ? ' <small class="te-rk-eu">você</small>' : '') + '</b>'
-      + '<small>' + TE.e(l.etapas + ' de ' + total + ' etapas · ' + l.marcos + ' de ' + TE.marcos.length + ' marcos da rua') + '</small></span>'
+      + '<small>' + TE.e(l.etapas + ' de ' + total + ' etapas' + (TE.ehVeterano() && !l.marcos ? '' : ' · ' + l.marcos + ' de ' + TE.marcos.length + ' marcos da rua')) + '</small></span>'
       + '<em>' + TE.e(l.pontos.toLocaleString('pt-BR') + ' pts') + '</em></li>';
   }).join('') + '</ol>'
     + (linhas.length < 2 ? '<p class="te-rank-so">' + (TE.ehVeterano() ? 'Por enquanto só você. Os colegas aparecem aqui quando fizerem a primeira etapa.' : 'Por enquanto só você pontuou. Os colegas da turma aparecem aqui quando fizerem a primeira etapa.') + '</p>' : '') + '</section>';
@@ -56582,11 +56583,11 @@ TE.formaturaHTML = function () {
     + (teste && !completa ? '<p class="te-forma-nota">Prévia do gestor: é assim que o novato vê ao fechar as etapas e os quatro marcos. Os números abaixo são os do seu teste.</p>' : '')
     + '<div class="te-medalha">' + TE.ic.trofeu + '</div>'
     + '<h2>' + TE.e('Trilha completa' + (primeiro ? ', ' + primeiro : '') + '.') + '</h2>'
-    + '<p>Você fez todas as etapas e bateu os quatro marcos da rua. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.</p>'
-    + '<div class="te-diploma"><small>Takeat · Field Sales</small><b>' + TE.e(nome) + '</b><span>concluiu a trilha de entrada do Field Sales</span><em>' + TE.e(quando) + '</em></div>'
+    + '<p>' + (TE.semMarcos() ? 'Você fez todas as etapas da trilha. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.' : 'Você fez todas as etapas e bateu os quatro marcos da rua. Daqui para a frente o jogo é o do time: o placar da semana e a meta do mês.') + '</p>'
+    + '<div class="te-diploma"><small>Takeat · Field Sales</small><b>' + TE.e(nome) + '</b><span>' + (TE.ehVeterano() ? 'concluiu a trilha do Field Sales' : 'concluiu a trilha de entrada do Field Sales') + '</span><em>' + TE.e(quando) + '</em></div>'
     + '<div class="te-placar"><div><b>' + TE.e(TE.pontos(prog).toLocaleString('pt-BR')) + '</b><span>pontos</span></div>'
     + '<div><b>' + nFeitas + ' de ' + total + '</b><span>etapas</span></div>'
-    + '<div><b>' + nMarcos + ' de ' + TE.marcos.length + '</b><span>marcos da rua</span></div>'
+    + (TE.semMarcos() ? '' : '<div><b>' + nMarcos + ' de ' + TE.marcos.length + '</b><span>marcos da rua</span></div>')
     + (minha && linhas.length > 1 ? '<div><b>' + minha.pos + 'º</b><span>' + TE.e('na turma de ' + linhas.length) + '</span></div>' : '') + '</div>'
     + '<div class="te-selos">' + TE.fases.map(function (x) { return '<span class="' + (TE.faseFeita(x, prog) ? 'is-on' : '') + '"><i>' + TE.ic.trofeu + '</i>' + TE.e(TE.fv(x).selo) + '</span>'; }).join('') + '</div>'
     + '<div class="te-pe"><button type="button" class="te-cta" data-te="mapa">Ver a trilha' + TE.ic.seta + '</button></div></div>';
