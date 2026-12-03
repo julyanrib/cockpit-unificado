@@ -486,6 +486,10 @@
   .farol-aviso span{font:800 11px var(--font-body);color:var(--red);white-space:nowrap;}
   .farol-aviso:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
 
+  .abrir-cedo-faixa{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:90;pointer-events:none;
+    background:var(--ink);color:#fff;font:800 11px var(--font-body);letter-spacing:.02em;white-space:nowrap;
+    padding:6px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.18);}
+
   .farol-aviso--linha{position:static;right:auto;bottom:auto;z-index:auto;
     display:inline-flex;vertical-align:middle;margin:0 0 0 10px;padding:7px 12px;min-height:0;
     box-shadow:none;background:var(--panel);}
@@ -10713,8 +10717,16 @@ function abrirCedoDia(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: '
 function abrirCedoQuem(email) { return String(email || '').toLowerCase() + '|' + v5EnderecoDosDados(); }
 
 function abrirCedoServe(copia, email, agora) {
-  return !!(copia && copia.quem === abrirCedoQuem(email) && copia.dia === abrirCedoDia(agora)
-    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role);
+  if (!(copia && copia.quem === abrirCedoQuem(email)
+    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role)) return false;
+  const idade = abrirCedoIdade(copia, agora);
+  if (idade === 0) return true;
+  return idade !== null && idade > 0 && idade <= 4 && String(copia.dia).slice(0, 7) === abrirCedoDia(agora).slice(0, 7);
+}
+
+function abrirCedoIdade(copia, agora) {
+  const n = Math.round((Date.parse(abrirCedoDia(agora) + 'T12:00:00Z') - Date.parse(String(copia && copia.dia) + 'T12:00:00Z')) / 86400000);
+  return isFinite(n) ? n : null;
 }
 function abrirCedoBanco() {
   return new Promise(function (ok, erro) {
@@ -10726,12 +10738,38 @@ function abrirCedoBanco() {
   });
 }
 
+let ABRIR_CEDO_VELHA = null;
+function abrirCedoRotulo(dia) {
+  const idade = abrirCedoIdade({ dia: dia });
+  return idade === 1 ? 'ontem' : String(dia).slice(8, 10) + '/' + String(dia).slice(5, 7);
+}
+
+function abrirCedoFaixa(texto) {
+  let el = document.getElementById('abrirCedoFaixa');
+  if (!texto) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'abrirCedoFaixa'; el.className = 'abrir-cedo-faixa'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.textContent = texto;
+}
+
+function abrirCedoFaixaParou(motivo) {
+  if (ABRIR_CEDO_VELHA) abrirCedoFaixa('Dados de ' + abrirCedoRotulo(ABRIR_CEDO_VELHA) + ' · ' + motivo);
+}
+
 function abrirCedoLer(email) {
   if (!abrirCedoLigado()) return Promise.resolve(null);
   const leitura = abrirCedoBanco().then(function (bd) {
     return new Promise(function (ok) {
       const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get(ABRIR_CEDO.chave);
-      r.onsuccess = function () { ok(abrirCedoServe(r.result, email, new Date()) ? r.result.corpo : null); };
+      r.onsuccess = function () {
+        const agora = new Date();
+        if (!abrirCedoServe(r.result, email, agora)) { ok(null); return; }
+        ABRIR_CEDO_VELHA = abrirCedoIdade(r.result, agora) > 0 ? r.result.dia : null;
+        ok(r.result.corpo);
+      };
       r.onerror = function () { ok(null); };
     });
   }).catch(function () { return null; });
@@ -10757,17 +10795,17 @@ function abrirCedoApagar() {
 async function abrirCedoConferir(pedido, email) {
   let resp = null, corpo = null;
   try { resp = await pedido; corpo = await resp.json().catch(function () { return null; }); }
-  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); return; }
+  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); abrirCedoFaixaParou('sem resposta do servidor'); return; }
   if (!resp.ok) {
 
     if (resp.status === 401 || resp.status === 403) {
       await abrirCedoApagar();
       if (supa) await supa.auth.signOut({ scope: 'local' }).catch(function () {});
       location.reload();
-    } else console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.');
+    } else { console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.'); abrirCedoFaixaParou('o servidor não trouxe os de hoje'); }
     return;
   }
-  if (!corpo || !corpo.dados || !corpo.sessao) return;
+  if (!corpo || !corpo.dados || !corpo.sessao) { abrirCedoFaixaParou('o servidor não trouxe os de hoje'); return; }
   abrirCedoGuardar(email, corpo);
   if (hidratadoPara !== email) return;
 
@@ -10779,7 +10817,7 @@ async function abrirCedoConferir(pedido, email) {
   }
 
   if (farolPodeAplicar() && !telaDePlanejarAberta()) farolAplicar(corpo.dados, true);
-  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); }
+  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); abrirCedoFaixaParou('os de hoje chegaram: clique em "atualizar"'); }
 }
 
 function aplicarCargaDaSessao(corpo, email) {
@@ -10826,8 +10864,11 @@ async function hidratarSessao(email) {
       if (copia) {
         let abriu = false;
         try { aplicarCargaDaSessao(copia, email); abriu = true; }
-        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; abrirCedoApagar(); }
-        if (abriu) { abrirCedoConferir(pedidoDaCarga, email); return; }
+        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; ABRIR_CEDO_VELHA = null; abrirCedoApagar(); }
+        if (abriu) {
+          if (ABRIR_CEDO_VELHA) abrirCedoFaixa('Dados de ' + abrirCedoRotulo(ABRIR_CEDO_VELHA) + ' · atualizando…');
+          abrirCedoConferir(pedidoDaCarga, email); return;
+        }
       }
       const resp = await prazoDoLogin(pedidoDaCarga, PRAZO_DA_CARGA, 'a carga dos seus dados');
       corpo = await resp.json().catch(() => ({}));
@@ -11359,6 +11400,8 @@ function farolAplicar(dados, calado) {
 
   Object.assign(DATA, dados);
   if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
+
+  ABRIR_CEDO_VELHA = null; abrirCedoFaixa(null);
 
   if (typeof carregarAgendaDoApp === 'function') {
     carregarAgendaDoApp(!!calado).then(function () { if (typeof aoVivoRepintar === 'function') aoVivoRepintar(); });
