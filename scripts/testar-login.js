@@ -233,8 +233,34 @@ checar('o briefing de quatro abas decorativas não voltou',
     const copia = (quem, dia) => ({ quem, dia, corpo: { dados: { a: 1 }, sessao: { role: 'rep' } } });
     checar('abrir cedo: a cópia da mesma pessoa, do mesmo dia, serve',
       !!serve && serve(copia('ana@x|/api/dados', '2026-12-03'), 'Ana@x', agora) === true, 'sem isto a tela nunca abre cedo');
-    checar('abrir cedo: cópia de ontem não serve',
-      !!serve && serve(copia('ana@x|/api/dados', '2026-12-02'), 'ana@x', agora) === false, 'o número de ontem apareceria hoje');
+    /* A PRIMEIRA ABERTURA DO DIA (03/12/26): a cópia de um dia recente abre a tela, MARCADA pela faixa */
+    checar('abrir cedo: cópia de ontem serve (a primeira abertura do dia não espera o servidor)',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-12-02'), 'ana@x', agora) === true, 'a primeira abertura do dia volta a esperar 2 a 4 s');
+    checar('abrir cedo: cópia de 5 dias atrás não serve',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-11-28'), 'ana@x', agora) === false, 'dado de uma semana atrás abriria a tela');
+    checar('abrir cedo: cópia do mês passado não serve, mesmo sendo de ontem',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-11-30'), 'ana@x', new Date('2026-12-01T19:00:00Z')) === false, 'no dia 1º o placar do mês que acabou apareceria como o deste');
+    checar('abrir cedo: cópia com dia do futuro ou sem dia não serve',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-12-04'), 'ana@x', agora) === false && serve(copia('ana@x|/api/dados', undefined), 'ana@x', agora) === false, 'cópia quebrada abriria a tela');
+    {
+      const iLer = template.indexOf('function abrirCedoLer(');
+      const ler = iLer < 0 ? '' : template.slice(iLer, template.indexOf('function abrirCedoGuardar(', iLer));
+      const iHid = template.indexOf('async function hidratarSessao(');
+      const hid = iHid < 0 ? '' : template.slice(iHid, iHid + 6000);
+      checar('abrir cedo: cópia de outro dia sobe com a faixa dizendo de que dia é',
+        ler.includes('ABRIR_CEDO_VELHA = abrirCedoIdade(r.result, agora) > 0 ? r.result.dia : null')
+          && hid.includes("if (ABRIR_CEDO_VELHA) abrirCedoFaixa('Dados de ' + abrirCedoRotulo(ABRIR_CEDO_VELHA)"),
+        'o número de ontem apareceria hoje sem ninguém saber que é de ontem');
+      const iFar = template.indexOf('function farolAplicar(dados, calado)');
+      const far = iFar < 0 ? '' : template.slice(iFar, iFar + 900);
+      checar('abrir cedo: a faixa só sai quando o dado novo entra',
+        far.includes('ABRIR_CEDO_VELHA = null; abrirCedoFaixa(null);') && template.split('abrirCedoFaixa(null)').length === 2,
+        'a faixa sumiria com o dado velho ainda na tela, ou ficaria para sempre');
+      const iC = template.indexOf('async function abrirCedoConferir(');
+      const c = iC < 0 ? '' : template.slice(iC, template.indexOf('function aplicarCargaDaSessao(', iC));
+      checar('abrir cedo: servidor mudo ou com erro, a faixa fica e diz',
+        c.split('abrirCedoFaixaParou(').length >= 5, 'a pessoa trabalharia o dia inteiro no dado de ontem achando que é o de hoje');
+    }
     checar('abrir cedo: cópia de outra pessoa não serve',
       !!serve && serve(copia('bia@x|/api/dados', '2026-12-03'), 'ana@x', agora) === false, 'uma pessoa veria o dado da outra');
     checar('abrir cedo: cópia sem sessão não serve',

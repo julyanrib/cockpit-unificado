@@ -817,6 +817,10 @@
   .farol-aviso b{font:800 11px var(--font-body);color:var(--ink);letter-spacing:.02em;}
   .farol-aviso span{font:800 11px var(--font-body);color:var(--red);white-space:nowrap;}
   .farol-aviso:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+  /* a faixa da cópia de outro dia (abrir cedo): no topo, por cima de tudo, sem pegar clique */
+  .abrir-cedo-faixa{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:90;pointer-events:none;
+    background:var(--ink);color:#fff;font:800 11px var(--font-body);letter-spacing:.02em;white-space:nowrap;
+    padding:6px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.18);}
   /* A VARIANTE QUE MORA NA LINHA DE FRESCOR — o caso normal. Solta do canto fixo, ela
      não tapa cartão nenhum; fica ao lado da frase que o farol acabou de deixar velha.
      Continua com 44px de área de toque via padding, e não `min-height`: aqui ela é um
@@ -14384,7 +14388,9 @@ function prazoDoLogin(promessa, ms, rotulo) {
 
    TRAVAS, para nunca mostrar o que não deve:
      · só a MESMA PESSOA e a MESMA VISÃO (e-mail + endereço dos dados na chave);
-     · só o MESMO DIA de Brasília: o número de ontem não aparece hoje nem por um segundo;
+     · cópia de HOJE abre calada. Cópia de um dia anterior (até 4 dias, mesmo mês) também abre a tela, mas
+       MARCADA: uma faixa no topo diz de que dia é o dado e fica até o de hoje chegar (ver A PRIMEIRA
+       ABERTURA DO DIA, abaixo). Mais velha que isso, ou de outro mês, não serve: espera o servidor;
      · a sessão continua valendo só o que o SERVIDOR disser: 401/403 por trás apaga a cópia e volta ao login;
        papel diferente do guardado recarrega a página (uma vez) já com o papel certo;
      · sair da conta apaga a cópia.
@@ -14394,10 +14400,27 @@ const ABRIR_CEDO = { banco: 'cockpit-abrir-cedo', loja: 'carga', chave: 'ultima'
 function abrirCedoLigado() { try { return localStorage.getItem('cockpit_abrir_cedo') !== '0' && typeof indexedDB !== 'undefined'; } catch (e) { return false; } }
 function abrirCedoDia(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d || new Date()); }
 function abrirCedoQuem(email) { return String(email || '').toLowerCase() + '|' + v5EnderecoDosDados(); }
-/* a cópia serve? mesma pessoa e visão, mesmo dia, e com o miolo inteiro (dados + sessão) */
+/* ══ A PRIMEIRA ABERTURA DO DIA (03/12/26, Julyan: "deixa a primeira abertura do dia rápida também") ══
+   Medido no ar: o servidor monta o pacote em 0,16 s; o que a tela esperava (1,9 s com a rota quente, 4 s
+   de manhã) é a viagem de 3,3 MB desde Oregon, disputando a linha com as outras 25 leituras da abertura.
+   Não há o que apertar aí sem mexer no banco. Então a primeira abertura do dia nasce com a cópia do dia
+   anterior, e a tela DIZ isso: faixa "Dados de ontem · atualizando" até o pacote de hoje entrar pela
+   conferência (abrirCedoConferir), que é a mesma de sempre. Sem resposta do servidor, a faixa fica e diz.
+   Limites: até 4 dias (cobre o fim de semana e um feriado colado) e só dentro do mesmo mês, porque no dia
+   1º o "mês" da cópia é o mês que acabou. O painel do gestor (GV2.cedo*) continua só com leitura de HOJE:
+   ali o número é "o que aconteceu hoje", e o de ontem seria outra pergunta. */
+/* a cópia serve? mesma pessoa e visão, miolo inteiro (dados + sessão), e de hoje ou de um dia recente */
 function abrirCedoServe(copia, email, agora) {
-  return !!(copia && copia.quem === abrirCedoQuem(email) && copia.dia === abrirCedoDia(agora)
-    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role);
+  if (!(copia && copia.quem === abrirCedoQuem(email)
+    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role)) return false;
+  const idade = abrirCedoIdade(copia, agora);
+  if (idade === 0) return true;
+  return idade !== null && idade > 0 && idade <= 4 && String(copia.dia).slice(0, 7) === abrirCedoDia(agora).slice(0, 7);
+}
+/* de quantos dias é a cópia: 0 = de hoje; null = não dá para dizer (não serve) */
+function abrirCedoIdade(copia, agora) {
+  const n = Math.round((Date.parse(abrirCedoDia(agora) + 'T12:00:00Z') - Date.parse(String(copia && copia.dia) + 'T12:00:00Z')) / 86400000);
+  return isFinite(n) ? n : null;
 }
 function abrirCedoBanco() {
   return new Promise(function (ok, erro) {
@@ -14408,13 +14431,39 @@ function abrirCedoBanco() {
     p.onblocked = function () { erro(new Error('bloqueado')); };
   });
 }
+/* o dia da cópia que está na tela, quando ela NÃO é de hoje (senão null). Quem tira é o dado novo. */
+let ABRIR_CEDO_VELHA = null;
+function abrirCedoRotulo(dia) {
+  const idade = abrirCedoIdade({ dia: dia });
+  return idade === 1 ? 'ontem' : String(dia).slice(8, 10) + '/' + String(dia).slice(5, 7);
+}
+/* a faixa do topo: sem texto, some */
+function abrirCedoFaixa(texto) {
+  let el = document.getElementById('abrirCedoFaixa');
+  if (!texto) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'abrirCedoFaixa'; el.className = 'abrir-cedo-faixa'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.textContent = texto;
+}
+/* a cópia velha continua na tela e o servidor não trouxe a de hoje: a faixa passa a dizer por quê */
+function abrirCedoFaixaParou(motivo) {
+  if (ABRIR_CEDO_VELHA) abrirCedoFaixa('Dados de ' + abrirCedoRotulo(ABRIR_CEDO_VELHA) + ' · ' + motivo);
+}
 /* devolve o corpo guardado ou null; nunca espera mais de 400 ms (a leitura não pode virar a nova espera) */
 function abrirCedoLer(email) {
   if (!abrirCedoLigado()) return Promise.resolve(null);
   const leitura = abrirCedoBanco().then(function (bd) {
     return new Promise(function (ok) {
       const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get(ABRIR_CEDO.chave);
-      r.onsuccess = function () { ok(abrirCedoServe(r.result, email, new Date()) ? r.result.corpo : null); };
+      r.onsuccess = function () {
+        const agora = new Date();
+        if (!abrirCedoServe(r.result, email, agora)) { ok(null); return; }
+        ABRIR_CEDO_VELHA = abrirCedoIdade(r.result, agora) > 0 ? r.result.dia : null;
+        ok(r.result.corpo);
+      };
       r.onerror = function () { ok(null); };
     });
   }).catch(function () { return null; });
@@ -14440,17 +14489,17 @@ function abrirCedoApagar() {
 async function abrirCedoConferir(pedido, email) {
   let resp = null, corpo = null;
   try { resp = await pedido; corpo = await resp.json().catch(function () { return null; }); }
-  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); return; }
+  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); abrirCedoFaixaParou('sem resposta do servidor'); return; }
   if (!resp.ok) {
     /* a sessão não vale mais (401) ou a pessoa não pode mais (403): a cópia some e o login volta */
     if (resp.status === 401 || resp.status === 403) {
       await abrirCedoApagar();
       if (supa) await supa.auth.signOut({ scope: 'local' }).catch(function () {});
       location.reload();
-    } else console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.');
+    } else { console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.'); abrirCedoFaixaParou('o servidor não trouxe os de hoje'); }
     return;
   }
-  if (!corpo || !corpo.dados || !corpo.sessao) return;
+  if (!corpo || !corpo.dados || !corpo.sessao) { abrirCedoFaixaParou('o servidor não trouxe os de hoje'); return; }
   abrirCedoGuardar(email, corpo);
   if (hidratadoPara !== email) return;
   /* o papel mudou desde a cópia (virou gestor, saiu do time): a tela montada é a errada. Recarrega UMA vez,
@@ -14464,7 +14513,7 @@ async function abrirCedoConferir(pedido, email) {
   /* o dado novo entra pela máquina do farol: na hora, se a pessoa não está no meio de um ato; senão espera
      o clique dela no aviso, como qualquer rodada nova do CRM */
   if (farolPodeAplicar() && !telaDePlanejarAberta()) farolAplicar(corpo.dados, true);
-  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); }
+  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); abrirCedoFaixaParou('os de hoje chegaram: clique em "atualizar"'); }
 }
 
 /* O que acontece quando a carga existe (do servidor ou da cópia): o dado entra, a sessão vale, a tela abre. */
@@ -14521,8 +14570,11 @@ async function hidratarSessao(email) {
       if (copia) {
         let abriu = false;
         try { aplicarCargaDaSessao(copia, email); abriu = true; }
-        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; abrirCedoApagar(); }
-        if (abriu) { abrirCedoConferir(pedidoDaCarga, email); return; }
+        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; ABRIR_CEDO_VELHA = null; abrirCedoApagar(); }
+        if (abriu) {
+          if (ABRIR_CEDO_VELHA) abrirCedoFaixa('Dados de ' + abrirCedoRotulo(ABRIR_CEDO_VELHA) + ' · atualizando…');
+          abrirCedoConferir(pedidoDaCarga, email); return;
+        }
       }
       const resp = await prazoDoLogin(pedidoDaCarga, PRAZO_DA_CARGA, 'a carga dos seus dados');
       corpo = await resp.json().catch(() => ({}));
@@ -15313,6 +15365,8 @@ function farolAplicar(dados, calado) {
      metade do cockpit lendo o antigo. */
   Object.assign(DATA, dados);
   if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
+  /* o dado de agora entrou: a faixa da cópia de outro dia (abrir cedo) não tem mais o que dizer */
+  ABRIR_CEDO_VELHA = null; abrirCedoFaixa(null);
   /* A AGENDA DO APP VOLTA JUNTO (auditoria 28/09): o assign troca DATA.agenda pela do
      HubSpot, e sem isto as demos agendadas no app sumiam na primeira atualização. */
   if (typeof carregarAgendaDoApp === 'function') {
