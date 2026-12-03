@@ -93,7 +93,7 @@ global.pl6ItensDoDia = (col, porId) => (col || []).map((v, si) => {
   const id = v && typeof v === 'object' ? v.id : v;
   if (!id) return null;
   const l = porId.get(id) || null;
-  return { si: si, id: id, tipo: l ? 'visita' : 'orfa', lead: l, hora: v && v.hora ? v.hora : null };
+  return { si: si, id: id, tipo: l ? 'visita' : 'orfa', lead: l, hora: v && v.hora ? v.hora : null, fora: !!(v && typeof v === 'object' && v.fora) };
 }).filter(Boolean);
 /* a ordem do dia, a hora a acertar e a régua de dias úteis são as funções DE VERDADE da v2, tiradas do template */
 const corpoDe = (nome) => { const a = tpl.indexOf(String.fromCharCode(10) + 'function ' + nome + '('); if (a < 0) return null; let i = tpl.indexOf('{', a), n = 0; for (; i < tpl.length; i++) { if (tpl[i] === '{') n++; else if (tpl[i] === '}' && --n === 0) break; } return tpl.slice(a + 1, i + 1); };
@@ -413,6 +413,24 @@ const colher = (h) => { (h.match(/data-pv3-acao="[^"]*"/g) || []).forEach((m) =>
     zerar(); P.st.cadAberta = true;
     const tudo = html() + fila();
     checar('nenhum emoji na tela', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}]/u.test(tudo));
+  }
+
+
+  /* ── auditoria 03/12/26 ── */
+  {
+    zerar();
+    /* a visita fora do plano que o app espelha na grade não é parada planejada (ter 01/12: "plano 2 · fora do plano 2") */
+    GRADE[0] = [{ p: 'funil', id: 'c-104', fora: true, feito: true, origem: 'app' }].concat(GRADE[0].slice(1));
+    const Dx = D();
+    checar('visita fora do plano espelhada pelo app: não conta como planejada, aparece só como fora', Dx.cartoes[0].planejados.length === 0 && Dx.cartoes[0].fora.length === 1 && Dx.cartoes[0].fora[0].nome === 'Restaurante Coliseu', JSON.stringify(Dx.cartoes[0].fora));
+    /* tirar do dia: a conta volta de verdade para a fila */
+    zerar();
+    GRADE[2] = [{ p: 'funil', id: 'c-104' }].concat(GRADE[2].slice(1));
+    D();
+    P.st.feitos['c-104'] = 'passo em qua · salvo'; P.st.sumidos['c-104'] = true; GV2.EXH4.estado.marcados['104'] = { tipo: 'visita' };
+    await P.tirar(2, 0);
+    checar('tirar do dia: a conta deixa de estar "com passo" e volta para a fila', !P.st.feitos['c-104'] && !P.st.sumidos['c-104'] && !GV2.EXH4.estado.marcados['104']);
+    zerar();
   }
 
   if (falhas.length) {

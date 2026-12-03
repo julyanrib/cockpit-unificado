@@ -36,7 +36,7 @@ function constante(nome) {
 const ctx = { JSON: JSON, Array: Array, Math: Math, Set: Set, String: String, Object: Object, pl6Plano: null };
 vm.createContext(ctx);
 ['PL6_SLOTS', 'PL6_DIAS_UTEIS', 'PL6_BLOQUEADO', 'PL6_RUA', 'PL6_REL'].forEach(function (k) { vm.runInContext(constante(k), ctx); });
-['pl6SlotId', 'pl6SlotRua', 'pl6SlotRel', 'pl6SlotBloqueado', 'pl6GradeVazia', 'pl6GradeDoPlano', 'pl6PrimeiraVaga', 'pl6MesclarGrade']
+['pl6SlotId', 'pl6SlotRua', 'pl6SlotRel', 'pl6SlotBloqueado', 'pl6GradeVazia', 'pl6GradeDoPlano', 'pl6PrimeiraVaga', 'pl6MesclarCasa', 'pl6MesclarGrade']
   .forEach(function (f) { vm.runInContext(recortarFuncao(tpl, f), ctx); });
 vm.runInContext('globalThis.__f = { PL6_SLOTS, pl6GradeDoPlano, pl6PrimeiraVaga, pl6MesclarGrade, pl6GradeVazia };', ctx);
 const F = ctx.__f;
@@ -60,6 +60,11 @@ const ids = m[0].map(function (v) { return v && v.id; });
 checar('gravar mantém a 16ª desta tela', ids.indexOf('c-nova') >= 0, ids.join());
 checar('gravar não apaga a 16ª que o app pôs no meio tempo (dia cheio)', ids.indexOf('c-doapp') >= 0, ids.join());
 checar('e as 15 de antes ficam', ids.slice(0, 15).every(function (x, i) { return x === 'c-' + i; }));
+/* auditoria 03/12/26: a tela muda a hora; o app pôs a ação na mesma casa nesse meio-tempo; as duas ficam */
+const mc = F.pl6MesclarGrade([[{ id: 'c-5', p: 'funil' }], [], [], [], []], [[{ id: 'c-5', p: 'funil', hora: '10:00' }], [], [], [], []], [[{ id: 'c-5', p: 'funil', a: 'proposta' }], [], [], [], []]);
+checar('a casa mudada pela tela leva só o que a tela mudou (a ação do app fica)', mc[0][0] && mc[0][0].hora === '10:00' && mc[0][0].a === 'proposta', JSON.stringify(mc[0][0]));
+const mt = F.pl6MesclarGrade([[{ id: 'c-5' }], [], [], [], []], [[null], [], [], [], []], [[{ id: 'c-5', a: 'proposta' }], [], [], [], []]);
+checar('e tirar a casa continua tirando', mt[0][0] == null, JSON.stringify(mt[0]));
 
 /* 20/11/26: o "const cheio = false" era da tela v2, que saiu. Na v3 o dia aceita cartão por
    aceitaSoltar (só feriado e dia passado recusam) e a capacidade é aviso de cor, não trava. */
