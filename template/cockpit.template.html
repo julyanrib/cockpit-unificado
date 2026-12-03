@@ -49014,13 +49014,13 @@ GV2.montar = async function (so, leituraPronta) {
   }
   GV2.preLeitura = null;
   const L = leituraPronta || pre || await GV2.ler(donos, agora);
-  if (!so && !leituraPronta) GV2.guardarTime(donos, L.emails);
+  if (!so && !leituraPronta) { GV2.guardarTime(donos, L.emails); GV2.cedoGuardar(donos, agora.iso, L); }
   GV2.ultimaLeitura = { so: so || null, L: L };
   /* recém-abertos da semana: DEPOIS da primeira pintura (é uma ida a mais ao banco, e a carga
      não espera por ela); quando chega, repinta se a Rua estiver aberta */
   /* 07/11/26: a remontagem do playbook atrasado (leituraPronta) usa a MESMA leitura: a conta já foi feita na
      primeira montagem e daria o mesmo número; refazer eram 2 idas ao banco a mais em toda abertura do gestor. */
-  if (!leituraPronta || GV2.novosSemana == null) setTimeout(function () { GV2.lerNovosDaSemana(L).then(function () { if (GV2.estado && GV2.estado.aba === 'rua' && GV2.pintar) GV2.pintar(); }); }, 0);
+  if ((!leituraPronta || GV2.novosSemana == null) && !GV2.cedoMontando) setTimeout(function () { GV2.lerNovosDaSemana(L).then(function () { if (GV2.estado && GV2.estado.aba === 'rua' && GV2.pintar) GV2.pintar(); }); }, 0);
   if (L.rotaSem && !L.rotaSem.erro && L.visSem && !L.visSem.erro && GV2.rota) {
     const segL = GV2.segundaDe(agora.iso);
     GV2.rota.cache[segL] = { estado: 'ok', itens: L.rotaSem.data || [], visitas: (L.visSem && L.visSem.data) || [] };
@@ -49606,12 +49606,78 @@ GV2.ligar = function () {
   if (!GV2.base && !GV2.carregando) GV2.carregar();
   else GV2.pintar();
 };
+/* ══ O PAINEL DO GESTOR TAMBÉM ABRE CEDO (03/12/26, Julyan: "continua deixando tudo mais rápido") ══════════
+   Medido no ar depois do ABRIR CEDO da carga: a tela aparece aos 0,6 s, mas o painel do gestor só preenche
+   aos 1,8 s, porque espera a leitura do banco (GV2.ler, ~25 pedidos a Oregon). Agora a última leitura do dia
+   fica guardada no mesmo banco do aparelho; ao abrir, o painel é MONTADO com ela (a mesma GV2.montar, a mesma
+   conta) e a leitura de verdade, que já saiu no login, chega por trás e repinta pelo caminho de sempre.
+   Travas: mesma pessoa, mesmo time, mesmo dia; sair da conta ou sessão recusada apagam (abrirCedoApagar limpa
+   a loja inteira). Falhou qualquer coisa: o painel espera o banco, como antes. */
+GV2.cedoQuem = function (donos) {
+  const email = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.email;
+  return email ? String(email).toLowerCase() + '|' + (donos || []).map(String).join(',') : null;
+};
+GV2.cedoServe = function (copia, quem, dia) {
+  return !!(copia && quem && copia.quem === quem && copia.dia === dia && copia.L && typeof copia.L === 'object');
+};
+GV2.cedoLer = function (donos, dia) {
+  if (typeof abrirCedoLigado !== 'function' || !abrirCedoLigado()) return Promise.resolve(null);
+  const quem = GV2.cedoQuem(donos);
+  if (!quem) return Promise.resolve(null);
+  const leitura = abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get('painel-do-gestor');
+      r.onsuccess = function () { ok(GV2.cedoServe(r.result, quem, dia) ? r.result.L : null); };
+      r.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+  return Promise.race([leitura, new Promise(function (ok) { setTimeout(function () { ok(null); }, 400); })]);
+};
+/* guarda DEPOIS da pintura (a cópia de uma leitura grande custa alguns ms de tela presa: fora do caminho) */
+GV2.cedoGuardar = function (donos, dia, L) {
+  if (typeof abrirCedoLigado !== 'function' || !abrirCedoLigado() || !L) return;
+  const quem = GV2.cedoQuem(donos);
+  if (!quem) return;
+  setTimeout(function () {
+    abrirCedoBanco().then(function (bd) {
+      bd.transaction(ABRIR_CEDO.loja, 'readwrite').objectStore(ABRIR_CEDO.loja).put({ quem: quem, dia: dia, L: L }, 'painel-do-gestor');
+    }).catch(function (e) { console.log('[gv2 cedo] não guardei a leitura:', e && e.message); });
+  }, 2500);
+};
+/* monta e pinta com a leitura guardada; devolve true se a tela ficou de pé com ela */
+GV2.cedoAbrir = async function () {
+  try {
+    if (typeof DATA === 'undefined' || !DATA || !DATA.reps) return false;
+    const donos = DATA.reps.filter(function (r) { return r && r.ownerId && !/DESATIVADO/i.test(r.name || ''); }).map(function (r) { return String(r.ownerId); });
+    const Lc = await GV2.cedoLer(donos, GV2.agoraBR().iso);
+    if (!Lc || GV2.base) return false;
+    /* GV2.montar zera a pré-leitura do login e pode marcar o playbook como atrasado: os dois são da leitura
+       de verdade, que ainda vem. Guarda e devolve, para ela não sair duas vezes ao banco. */
+    const pre0 = GV2.preLeitura;
+    GV2.cedoMontando = true; /* a montagem com a cópia não vai ao banco: os recém-abertos saem na de verdade */
+    let b0 = null;
+    try { b0 = await GV2.montar(undefined, Lc); } finally { GV2.cedoMontando = false; }
+    GV2.preLeitura = pre0;
+    GV2.playbookAtrasado = null;
+    if (GV2.base) return false;
+    if (GV2.pessoasMontar) GV2.pessoasMontar(b0);
+    GV2.base = b0;
+    GV2.pintar();
+    return true;
+  } catch (e) {
+    console.error('[gv2 cedo] a leitura guardada não montou o painel; espero o banco:', e);
+    if (!GV2.telaOk) GV2.base = null;
+    return false;
+  }
+};
 GV2.carregar = async function (manual) {
   if (GV2.carregando) return GV2.carregando;
   if (!GV2.base) GV2.pintarLendo();
   GV2.carregando = (async function () {
     try {
       if (typeof supa === 'undefined' || !supa) throw new Error('sem conexão com o banco');
+      /* primeira carga da aba: o painel nasce com a leitura guardada de hoje, se houver (GV2.cedoAbrir) */
+      if (!GV2.base && !manual) await GV2.cedoAbrir();
       const nova = await GV2.montar();
       if (GV2.pessoasMontar) GV2.pessoasMontar(nova);
       /* NÃO PISCAR (Parte 8): com a daily, um menu ou o lote abertos, a base nova espera */

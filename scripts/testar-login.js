@@ -249,6 +249,23 @@ checar('o briefing de quatro abas decorativas não voltou',
       'quem perdeu o acesso continuaria vendo o dado guardado');
     const iBtn = template.indexOf("document.getElementById('perfilSairBtn')");
     const sair = iBtn < 0 ? '' : template.slice(iBtn, template.indexOf('location.reload();', iBtn));
+    /* o painel do gestor usa a mesma loja (GV2.cedo*): as travas dele */
+    const iG = template.indexOf('GV2.cedoServe = function');
+    const fimG = template.indexOf('GV2.cedoLer = function', iG);
+    const G = {};
+    if (iG > -1) new Function('GV2', template.slice(iG, fimG))(G);
+    const lida = { quem: 'ana@x|1,2', dia: '2026-12-03', L: { a: 1 } };
+    checar('gestor cedo: leitura da mesma pessoa, time e dia serve',
+      !!G.cedoServe && G.cedoServe(lida, 'ana@x|1,2', '2026-12-03') === true, 'sem isto o painel nunca abre cedo');
+    checar('gestor cedo: leitura de ontem não serve',
+      !!G.cedoServe && G.cedoServe(lida, 'ana@x|1,2', '2026-12-04') === false, 'o painel abriria com os números de ontem');
+    checar('gestor cedo: time diferente não serve',
+      !!G.cedoServe && G.cedoServe(lida, 'ana@x|1,2,3', '2026-12-03') === false, 'entrou ou saiu alguém e o painel mostraria o time antigo');
+    const iAb = template.indexOf('GV2.cedoAbrir = async function');
+    const abrir = iAb < 0 ? '' : template.slice(iAb, template.indexOf('GV2.carregar = async function', iAb));
+    checar('gestor cedo: a pré-leitura do login volta ao lugar depois da montagem com a cópia',
+      abrir.indexOf('const pre0 = GV2.preLeitura;') > -1 && abrir.indexOf('GV2.preLeitura = pre0;') > abrir.indexOf('await GV2.montar(undefined, Lc);'),
+      'a leitura de verdade sairia duas vezes ao banco em toda abertura');
     checar('abrir cedo: sair da conta apaga a cópia',
       sair.includes('abrirCedoApagar()'), 'o dado do CRM ficaria no aparelho de quem saiu');
   }
