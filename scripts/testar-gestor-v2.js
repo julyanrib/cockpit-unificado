@@ -941,7 +941,7 @@ tabelas.gv2_falta_etapa = [
   })());
   /* D1 e D2 (08/10/26): só dá para medir no Google de verdade; aqui, que as travas estão no lugar */
   {
-    const mg = codigo.slice(codigo.indexOf('GV2.mapa = {'), codigo.indexOf('GV2.mapa = {') + 11000);
+    const mg = codigo.slice(codigo.indexOf('GV2.mapa = {'), codigo.indexOf('GV2.mapa = {') + 13000);
     checar('D1: o mapa do time nasce sobre as pessoas, não no centro fixo', mg.indexOf("center: { lat: -20.3, lng: -40.3 }") < 0 && /center: \{ lat: c0\.lat, lng: c0\.lng \}/.test(mg));
     checar('D1: "enquadrado" só marca depois de enquadrar de fato (dentro do enq)', /const enq = g\.enq = function \(\) \{[^}]*clientWidth[\s\S]{0,200}g\.enquadrado = chaveEnq;/.test(mg) && !/g\.enquadrado = chaveEnq;\s*const alvo/.test(mg));
     const px = codigo.slice(codigo.indexOf('GV2.pxMapa = {'));
