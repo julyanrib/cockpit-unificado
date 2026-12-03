@@ -11361,13 +11361,13 @@ function farolAplicar(dados, calado) {
   if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
 
   if (typeof carregarAgendaDoApp === 'function') {
-    carregarAgendaDoApp().then(function () { if (typeof aoVivoRepintar === 'function') aoVivoRepintar(); });
+    carregarAgendaDoApp(!!calado).then(function () { if (typeof aoVivoRepintar === 'function') aoVivoRepintar(); });
   }
   FAROL_DADO_ESPERANDO = null;
   FAROL_PENDENTE = false;
   farolAviso(false);
 
-  if (DATA.supabase && supa && typeof carregarDailies === 'function') {
+  if (!calado && DATA.supabase && supa && typeof carregarDailies === 'function') {
     dailiesCarregado = false;
     Promise.resolve(carregarDailies())
       .then(function () { repintarOndeONegocioAparece(); })
@@ -29820,14 +29820,17 @@ async function carregarPlanoDosNegocios() {
 
 let AGENDA_APP_VOO = null;
 let AGENDA_APP_DE_NOVO = false;
-async function carregarAgendaDoApp() {
+
+let AGENDA_APP_ULTIMA = null;
+async function carregarAgendaDoApp(reusar) {
   if (!supa || typeof DATA === 'undefined' || !DATA) return;
 
-  if (AGENDA_APP_VOO) { AGENDA_APP_DE_NOVO = true; return AGENDA_APP_VOO; }
+  if (AGENDA_APP_VOO) { if (AGENDA_APP_DE_NOVO !== true) AGENDA_APP_DE_NOVO = reusar ? 'reusar' : true; return AGENDA_APP_VOO; }
   AGENDA_APP_VOO = (async function () {
+    const pronta = reusar && AGENDA_APP_ULTIMA && Date.now() - AGENDA_APP_ULTIMA.quando < 60000 ? AGENDA_APP_ULTIMA : null;
     const desde = new Date(Date.now() - 60 * 86400000).toISOString();
     const ate = new Date(Date.now() + 60 * 86400000).toISOString();
-    const r = await supa.from('client_meetings')
+    const r = pronta ? pronta.r : await supa.from('client_meetings')
       .select('id, client_id, scheduled_at, duration_minutes, observacoes, status, type, created_by, hs_engagement_id')
       .gte('scheduled_at', desde).lte('scheduled_at', ate).limit(1000);
     if (r.error) { console.log('[agenda do app]', r.error.message); return; }
@@ -29843,11 +29846,12 @@ async function carregarAgendaDoApp() {
 
     const lotes = [];
     for (let i = 0; i < idsC.length; i += 150) lotes.push(idsC.slice(i, i + 150));
-    const [cs, p] = await Promise.all([
+    const [cs, p] = pronta ? [pronta.cs, pronta.p] : await Promise.all([
       Promise.all(lotes.map(function (ids) { return supa.from('clients').select('id, nome, id_hubspot').in('id', ids); })),
       idsP.length ? supa.from('profiles').select('id, id_hubspot').in('id', idsP) : Promise.resolve({ data: [] }),
     ]);
     if (cs.some(function (x) { return x.error; })) { console.log('[agenda do app] não li os leads; fica a agenda anterior'); return; }
+    if (!pronta) AGENDA_APP_ULTIMA = { quando: Date.now(), r: r, cs: cs, p: p };
     const cli = {}, dono = {};
     cs.forEach(function (c) { (c.data || []).forEach(function (x) { cli[x.id] = x; }); });
     (p.data || []).forEach(function (x) { if (x.id_hubspot) dono[x.id] = String(x.id_hubspot); });
@@ -29876,7 +29880,7 @@ async function carregarAgendaDoApp() {
     if (typeof tpInvalidarCache === 'function') tpInvalidarCache();
   })();
   try { await AGENDA_APP_VOO; } catch (e) { console.log('[agenda do app]', e && e.message); } finally { AGENDA_APP_VOO = null; }
-  if (AGENDA_APP_DE_NOVO) { AGENDA_APP_DE_NOVO = false; return carregarAgendaDoApp(); }
+  if (AGENDA_APP_DE_NOVO) { const modo = AGENDA_APP_DE_NOVO; AGENDA_APP_DE_NOVO = false; return carregarAgendaDoApp(modo === 'reusar'); }
 }
 
 function v5BotaoMapa(dealId, soIcone) {
