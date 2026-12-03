@@ -92,15 +92,15 @@ const CHAO = { lido_em: '2026-11-17T14:52:00Z', hoje: '2026-11-17', fora: { rj: 
   C('sp|sao paulo|pinheiros', 'Pinheiros', 'São Paulo', 'sp', -23.5670, -46.7020, 12, 2, 33, 6)
 ] };
 /* as portas de cada bairro: uma com Rodrigo (31), duas sem dono e uma sem nome */
-const PORTAS = [{ nome: 'RB CANGUSSU LTDA', endereco: 'R RIO BRANCO, 208', fonte: 'Casa dos Dados', nota: null, tel: null, dono: '31', m: 40, ref: 'Yalla Café', la: -20.3201, lo: -40.3402, rla: -20.3203, rlo: -40.3401 },
-  { nome: 'Bar <b>do</b> Teste', endereco: null, fonte: 'Google Places', nota: 4.6, tel: '27999', dono: null, m: 120, ref: 'Padaria Sol', la: -20.3210, lo: -40.3410, rla: -20.3212, rlo: -40.3404 },
-  { nome: 'Cantina da Ladeira', endereco: null, fonte: 'cadastro de rua', nota: null, tel: null, dono: null, m: 30, ref: 'Yalla Café', la: -20.3199, lo: -40.3399, rla: -20.3203, rlo: -40.3401 },
-  { nome: null, endereco: null, fonte: 'Google Places', nota: null, tel: null, dono: null, m: 10, ref: 'Yalla Café', la: -20.32, lo: -40.34, rla: -20.3203, rlo: -40.3401 }];
+const PORTAS = [{ id: 'lp-1', nome: 'RB CANGUSSU LTDA', endereco: 'R RIO BRANCO, 208', fonte: 'Casa dos Dados', nota: null, tel: null, dono: '31', m: 40, ref: 'Yalla Café', la: -20.3201, lo: -40.3402, rla: -20.3203, rlo: -40.3401 },
+  { id: 'lp-2', nome: 'Bar <b>do</b> Teste', endereco: null, fonte: 'Google Places', nota: 4.6, tel: '27999', dono: null, m: 120, ref: 'Padaria Sol', la: -20.3210, lo: -40.3410, rla: -20.3212, rlo: -40.3404 },
+  { id: 'lp-3', nome: 'Cantina da Ladeira', endereco: null, fonte: 'cadastro de rua', nota: null, tel: null, dono: null, m: 30, ref: 'Yalla Café', la: -20.3199, lo: -40.3399, rla: -20.3203, rlo: -40.3401 },
+  { id: 'lp-4', nome: null, endereco: null, fonte: 'Google Places', nota: null, tel: null, dono: null, m: 10, ref: 'Yalla Café', la: -20.32, lo: -40.34, rla: -20.3203, rlo: -40.3401 }];
 const REFS = [['vv|vitoria|centro', 30, 40], ['vv|vitoria|jardim camburi', 2, 5], ['vv|vitoria|jardim da penha', 1, 3]];
 const CLIENTES = [['vv', -20.3203, -40.3401, 'Yalla Café'], ['vv', -20.3212, -40.3404, 'Padaria Sol'], ['vv', -20.2576, -40.2694, 'Sabor <i>da</i> Ilha'], ['rj', -22.9, -43.3, 'Cliente do Rio'], ['sp', -23.55, -46.63, 'Cliente de SP']];
 const abrir = async (cod, op) => {
   op = op || {};
-  const pedidos = [], enviados = [], toasts = [], guardado = {}, listas = [];
+  const pedidos = [], enviados = [], toasts = [], guardado = {}, listas = [], updates = [];
   /* o banco falso faz o que o real faz: a chave é pessoa + a semana DO SERVIDOR (a segunda-feira do relógio), não a da tela */
   const SEM = '2026-11-16', chaveR = id => String(id) + '|' + SEM;
   const recebidos = new Set((op.avisados || []).map(chaveR));
@@ -135,9 +135,20 @@ const abrir = async (cod, op) => {
     },
     from: (t) => {
       pedidos.push('from:' + t);
-      let filtro = null;
+      let filtro = null, upd = null, ids = null, sts = null;
       const err = t === 'sugestoes_planos' && (op.bancoFora || (op.bancoForaPorPessoa && false)) ? { message: 'fora' } : null;
       const o = { then: (a, b) => {
+        /* o pôr no plano: o update devolve as contas que ainda eram porta; a grade traz a casa que o gatilho do banco põe */
+        if (t === 'leads_prospeccao' && upd) {
+          if (op.planoFora) return Promise.resolve({ data: null, error: { message: 'caiu' } }).then(a, b);
+          updates.push({ vals: upd, ids: ids, sts: sts });
+          const vivos = (ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0);
+          return Promise.resolve({ data: vivos.map(id => ({ id })), error: null }).then(a, b);
+        }
+        if (t === 'planos_semanais') {
+          const casas = op.semGrade ? [] : updates.reduce((x, u) => x.concat((u.ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0).map(id => ({ id: 'n-' + id, origem: 'territorio' }))), []);
+          return Promise.resolve({ data: [{ grade: [[], casas, [], [], []] }], error: null }).then(a, b);
+        }
         const linhas = t === 'sugestoes_planos' ? avisados.map(id => ({ owner_id: id, created_at: '2026-11-16T13:00:00Z' })) : [];
         const data = filtro ? linhas.filter(r => r.owner_id === filtro) : linhas;
         const e2 = t === 'sugestoes_planos' && filtro && op.bancoForaPorPessoa ? { message: 'fora' } : err;
@@ -145,7 +156,9 @@ const abrir = async (cod, op) => {
         if (t === 'sugestoes_planos' && !filtro && op.outraAba && !op.outraAbaFeita) { op.outraAbaFeita = true; setTimeout(() => op.outraAba.forEach(id => avisados.push(String(id))), 0); }
         return Promise.resolve({ data: e2 ? null : data, error: e2 }).then(a, b);
       } };
-      ['select', 'is', 'gte', 'in', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; });
+      ['select', 'is', 'gte', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; });
+      o.in = (c, v) => { if (c === 'id') ids = v; if (c === 'status') sts = v; return o; };
+      o.update = (v) => { upd = v; pedidos.push('update:' + t); return o; };
       o.eq = (c, v) => { if (c === 'owner_id') filtro = String(v); return o; };
       return o;
     }
@@ -172,7 +185,7 @@ const abrir = async (cod, op) => {
   GV2.render.terr(); await espera(); await espera();
   GV2.render.terr(); await espera();
   const h = GV2.render.terr();
-  return { GV2, pedidos, enviados, toasts, guardado, h, espera, listas, pinturas: () => pinturas };
+  return { GV2, pedidos, enviados, toasts, guardado, h, espera, listas, updates, pinturas: () => pinturas };
 };
 const conta = (h, re) => (h.match(re) || []).length;
 const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -247,14 +260,17 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   clicar(G, 'tn:pr:vv'); h = G.render.terr();
 
   /* ── pedir para Fulano ir lá: 6 segundos para desfazer ── */
+  const bp0 = ach.filter(a => a.tipo === 'parada' && a.b.donoId)[0];
+  checar('o achado da oportunidade parada põe as portas no plano, pelo nome da pessoa (não pede mais)', !!bp0 && h.indexOf('data-gv2="ts:pl:abrir:' + bp0.b.k + '">Pôr no plano de ' + G.t4Nome(bp0.b.dono) + '<') > 0 && h.indexOf('data-gv2="ts:pedir:' + bp0.b.k + '"') < 0);
   const b0 = ach.filter(a => (a.tipo === 'parada' || a.tipo === 'cli') && a.b.donoId)[0].b, dono0 = G.t4Nome(b0.dono);
-  checar('o achado de bairro com dono traz o pedido, pelo nome da pessoa', h.indexOf('data-gv2="ts:pedir:' + b0.k + '">Pedir para ' + dono0 + ' ir lá<') > 0);
+  const ped = () => G.tsPedirHTML(G.tn.M, b0, null, false);
+  checar('o pedido segue disponível na lista de todos os bairros, pelo nome da pessoa', ped().indexOf('data-gv2="ts:pedir:' + b0.k + '">Pedir para ' + dono0 + ' ir lá<') > 0);
   clicar(G, 'ts:pedir:' + b0.k); h = G.render.terr();
   checar('clicar em pedir NÃO envia na hora: aparece o aviso com Desfazer', A.enviados.length === 0 && /class="ts-desfaz"/.test(h) && /data-gv2="ts:desfazer">Desfazer</.test(h) && h.indexOf('Pedido enviado para ' + dono0 + ': ir a ' + b0.nome) > 0);
   clicar(G, 'ts:desfazer'); await A.espera(12); h = G.render.terr();
-  checar('Desfazer cancela: nada é enviado e o pedido volta a ficar disponível', A.enviados.length === 0 && !/class="ts-desfaz"/.test(h) && h.indexOf('data-gv2="ts:pedir:' + b0.k + '"') > 0);
+  checar('Desfazer cancela: nada é enviado e o pedido volta a ficar disponível', A.enviados.length === 0 && !/class="ts-desfaz"/.test(h) && ped().indexOf('data-gv2="ts:pedir:' + b0.k + '"') > 0);
   clicar(G, 'ts:pedir:' + b0.k); await A.espera(12); h = G.render.terr();
-  checar('sem desfazer, o pedido sai uma vez, para a pessoa certa, e a tela diz "Pedido enviado para Fulano"', A.enviados.length === 1 && A.enviados[0].id === String(b0.donoId) && A.enviados[0].texto.indexOf(b0.nome) > 0 && h.indexOf('Pedido enviado para ' + dono0) > 0 && h.indexOf('data-gv2="ts:pedir:' + b0.k + '"') < 0, JSON.stringify(A.enviados));
+  checar('sem desfazer, o pedido sai uma vez, para a pessoa certa, e a tela diz "Pedido enviado para Fulano"', A.enviados.length === 1 && A.enviados[0].id === String(b0.donoId) && A.enviados[0].texto.indexOf(b0.nome) > 0 && ped().indexOf('Pedido enviado para ' + dono0) > 0 && ped().indexOf('data-gv2="ts:pedir:' + b0.k + '"') < 0, JSON.stringify(A.enviados));
   clicar(G, 'ts:pedir:' + b0.k); await A.espera(12);
   checar('o mesmo pedido não sai duas vezes', A.enviados.length === 1);
 
@@ -305,7 +321,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
 
   /* ── as outras gavetas ── */
   clicar(G, 'ts:gav:bairros'); g = G.rxGavConteudo();
-  checar('Todos os bairros: a ordem de sempre (GV2.tcAtacar), em frases, com "Como a ordem é feita"', g.rot === 'Todos os bairros' && /Espírito Santo, do que mais vale ao que menos/.test(g.tit) && conta(g.corpo, /class="ts-gl"/g) === Math.min(G.TC.LINHAS, G.tcAtacar(T, 'vv').length) && g.corpo.indexOf(G.tcAtacar(T, 'vv')[0].nome) < g.corpo.indexOf(G.tcAtacar(T, 'vv')[1].nome) && /data-gv2="tn:conta:ordem"/.test(g.corpo) && !/\blead/i.test(texto(g.corpo)));
+  checar('Todos os bairros: a ordem de sempre (GV2.tcAtacar), em frases, com "Como a ordem é feita"', g.rot === 'Todos os bairros' && /Espírito Santo, do que mais vale ao que menos/.test(g.tit) && conta(g.corpo, /class="ts-gl"/g) === Math.min(G.TC.LINHAS, G.tcAtacar(G.tsT(T), 'vv').length) && g.corpo.indexOf(G.tcAtacar(G.tsT(T), 'vv')[0].nome) < g.corpo.indexOf(G.tcAtacar(G.tsT(T), 'vv')[1].nome) && /data-gv2="tn:conta:ordem"/.test(g.corpo) && !/\blead/i.test(texto(g.corpo)));
   clicar(G, 'ts:gav:rende'); g = G.rxGavConteudo();
   checar('Onde rende: a mesma conta de antes, com o "não medido" no pé', g.rot === 'Onde rende' && /chegaram à demonstração/.test(g.tit) && /tn-nm|Nenhum restaurante visitado|lendo as visitas/.test(g.corpo));
   clicar(G, 'ts:gav:pessoa:' + alvo[0].id); g = G.rxGavConteudo();
@@ -484,6 +500,60 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   checar('nenhum texto menor que 10 px (o número do anel)', !(css.match(/font:[^;]*?\b(\d+(?:\.\d+)?)px/g) || []).some(s => Number(/(\d+(?:\.\d+)?)px/.exec(s)[1]) < 10));
   checar('as três cores do mapa são as mesmas no desenho e na legenda', G.TS.COR.cli === '#16A34A' && G.TS.COR.porta === '#EA580C' && /\.ts-lg\.is-cli\{background:#16A34A;\}/.test(css) && /\.ts-lg\.is-porta\{background:#EA580C;\}/.test(css) && /\.ts-cli\.is-nosso\{[^}]*background:#16A34A/.test(css) && /\.ts-pino\{[^}]*border:2px solid #EA580C/.test(css));
 
+  /* ── só as cidades onde o time roda (03/12/26): cidade sem nenhum bairro com dono sai da tela ── */
+  {
+    const F = G.tsT(T), cids = {};
+    G.TN.PK.forEach(pk => T.B[pk].forEach(b => { if (b.donoId) cids[G.tsMun(b.k)] = true; }));
+    const fora = G.TN.PK.reduce((x, pk) => x.concat(T.B[pk].filter(b => !cids[G.tsMun(b.k)])), []);
+    checar('o cenário tem bairro de cidade sem ninguém do time (para a guarda valer)', fora.length > 0, Object.keys(cids).join(', '));
+    checar('cidade sem dono em nenhum bairro sai da tela; as do time ficam inteiras', G.TN.PK.every(pk => F.B[pk].every(b => cids[G.tsMun(b.k)])) && G.TN.PK.every(pk => F.B[pk].length === T.B[pk].filter(b => cids[G.tsMun(b.k)]).length) && fora.every(b => !F.por[b.k]));
+    checar('nenhum achado cita bairro de cidade fora do time', G.tsAchados(M, F, 'vv', null).every(a => !a.k || cids[G.tsMun(a.k)]));
+    checar('o motor do chão segue inteiro para as outras telas', fora.every(b => !!T.por[b.k]));
+  }
+
+  /* ── pôr no plano (03/12/26): clicar na porta ou no bairro e já pôr no planejamento de alguém ── */
+  {
+    const P = await abrir(codigo), GP = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId && GP.tsTemPonto(GP.tc.M.por[k]))[0], bc = GP.tc.M.por[kc], donoC = String(bc.donoId), nomeC = GP.t4Nome(bc.dono);
+    clicar(GP, 'ts:foco:' + kc); let hp = GP.render.terr(); const MpP = GP.tn.mapa;
+    checar('em foco, o bairro tem o botão "Pôr no plano de Fulano" e cada porta da lista e do mapa abre o pôr no plano', hp.indexOf('data-gv2="ts:pl:abrir:' + kc + '">Pôr no plano de ' + nomeC + '<') > 0 && /class="ts-po is-bt" data-gv2="ts:pl:um:lp-2:/.test(hp) && MpP.pts.filter(q => /ts-pino/.test(q.h)).every(q => /^ts:pl:um:lp-\d:/.test(q.cmd)));
+    clicar(GP, 'ts:pl:abrir:' + kc); hp = GP.render.terr();
+    const pl = GP.tsS().tsPl, marcadas = Object.keys(pl.ids).sort().join();
+    checar('o cenário tem bairro com dono, ponto e portas', !!kc);
+    const esperadas = PORTAS.filter(x => x.nome && (!x.dono || String(x.dono) === donoC)).map(x => x.id).sort().join();
+    checar('abre a escolha: quem é o dono do bairro, o dia é o próximo dia útil, e vêm marcadas as portas livres ou já do dono', /class="ts-conf ts-pl"/.test(hp) && pl.quem === donoC && pl.dia === '2026-11-18' && marcadas === esperadas && hp.indexOf('aria-pressed="true" data-gv2="ts:pl:quem:' + donoC + '"') > 0, marcadas + ' / ' + esperadas + ' / ' + pl.dia);
+    checar('os dias vão de hoje à sexta da semana que vem, só os úteis, com a separação da semana que vem', conta(hp, /data-gv2="ts:pl:dia:/g) === 9 && /data-gv2="ts:pl:dia:2026-11-17">hoje</.test(hp) && /semana que vem/.test(hp) && hp.indexOf('ts:pl:dia:2026-11-21') < 0 && hp.indexOf('ts:pl:dia:2026-11-22') < 0 && hp.indexOf('ts:pl:dia:2026-11-27') > 0 && hp.indexOf('ts:pl:dia:2026-11-30') < 0);
+    checar('a porta sem nome não aparece; o texto diz onde entra e o botão diz quantas e para quem', hp.indexOf('lp-4') < 0 && /Entram no Planejamento de [^<]+ na qua 18\/11 e na rota do app nesse dia\./.test(texto(hp)) && hp.indexOf('Pôr ' + Object.keys(pl.ids).length + ' portas no plano de ' + nomeC) > 0);
+    clicar(GP, 'ts:pl:marca:lp-3'); hp = GP.render.terr();
+    checar('desmarcar uma porta tira ela da conta', !GP.tsS().tsPl.ids['lp-3'] && hp.indexOf('Pôr ' + Object.keys(GP.tsS().tsPl.ids).length + ' porta') > 0);
+    clicar(GP, 'ts:pl:ok'); hp = GP.render.terr();
+    checar('confirmar NÃO grava na hora: fecha a escolha e mostra o aviso com Desfazer', P.updates.length === 0 && !GP.tsS().tsPl && /data-gv2="ts:pl:desfazer">Desfazer</.test(hp));
+    clicar(GP, 'ts:pl:desfazer'); await P.espera(12); hp = GP.render.terr();
+    checar('Desfazer: nada é gravado', P.updates.length === 0 && P.pedidos.indexOf('update:leads_prospeccao') < 0 && !/ts:pl:desfazer/.test(hp));
+    clicar(GP, 'ts:pl:abrir:' + kc); const ids0 = Object.keys(GP.tsS().tsPl.ids).sort();
+    clicar(GP, 'ts:pl:dia:2026-11-19'); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera(); hp = GP.render.terr();
+    const u = P.updates[0] || {};
+    checar('sem desfazer, grava uma vez: a conta vai para na_rota, no dia e no nome de quem recebe, só se ainda é porta', P.updates.length === 1 && u.vals.status === 'na_rota' && u.vals.data_rota === '2026-11-19' && u.vals.responsavel_owner_id === donoC && u.ids.slice().sort().join() === ids0.join() && (u.sts || []).join() === 'pendente,atribuido,na_rota', JSON.stringify(P.updates));
+    checar('depois de gravar, confere a grade da semana e diz onde entrou', P.pedidos.indexOf('from:planos_semanais') > P.pedidos.indexOf('update:leads_prospeccao') && P.toasts.some(t => new RegExp(ids0.length + ' portas no plano de ' + nomeC + ' na qui 19/11\\. Já estão no Planejamento e na rota do app\\.').test(t)), P.toasts.join(' | '));
+    checar('a porta posta fica verde, diz de quem e que dia, e não oferece pôr de novo', hp.indexOf('no plano de ' + nomeC + ' · qui 19/11') > 0 && ids0.every(id => hp.indexOf('ts:pl:um:' + id + ':') < 0) && GP.tn.mapa.pts.some(q => /ts-pino is-ok/.test(q.h)));
+    clicar(GP, 'ts:pl:abrir:' + kc);
+    checar('reaberto o bairro, a porta que já foi não vem marcada', ids0.every(id => !GP.tsS().tsPl.ids[id]));
+  }
+  {
+    const P = await abrir(codigo, { viraramNegocio: ['lp-2'] }), GP = P.GV2;
+    clicar(GP, 'ts:pl:abrir:' + REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0]); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    checar('a porta que virou negócio no meio do caminho fica de fora, e a tela diz', P.toasts.some(t => /\(1 mudaram de situação e ficaram de fora\)/.test(t)) && !GP.ts.noPlano['lp-2'], P.toasts.join(' | '));
+  }
+  {
+    const P = await abrir(codigo, { semGrade: true }), GP = P.GV2;
+    clicar(GP, 'ts:pl:abrir:' + REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0]); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    checar('gravou mas a casa não apareceu na grade: a tela não diz "pronto", manda conferir', P.toasts.some(t => /Confira no Planejamento/.test(t)) && !P.toasts.some(t => /Já estão no Planejamento/.test(t)), P.toasts.join(' | '));
+  }
+  {
+    const P = await abrir(codigo, { planoFora: true }), GP = P.GV2;
+    clicar(GP, 'ts:pl:abrir:' + REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0]); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    checar('banco fora: diz que nada mudou e não marca nada como posto', P.toasts.some(t => /Nada mudou/.test(t)) && !Object.keys(GP.ts.noPlano).length, P.toasts.join(' | '));
+  }
+
   /* ── a guarda fica vermelha em quatro cópias sabotadas ── */
   const sab1 = codigo.replace("P.t = setTimeout(function () { GV2.tsPedirSai(P); }, GV2.TS.DESFAZ);", "GV2.tsPedirSai(P);");
   checar('a sabotagem 1 foi aplicada', sab1 !== codigo);
@@ -510,6 +580,15 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   checar('a sabotagem 6 foi aplicada', sab6 !== codigo);
   if (alvo.length >= 2) { const S = await abrir(sab6, { outraAba: [alvo[1].id] }); clicar(S.GV2, 'ts:avisar:ok'); await S.espera(); await S.espera(); await S.espera();
     checar('sabotada (o recado sem a trava do banco), a guarda acusa', S.enviados.some(x => x.id === alvo[1].id)); }
+  const sab7 = codigo.replace("Q.t = setTimeout(function () { GV2.tsPlSai(Q); }, GV2.TS.DESFAZ);", "GV2.tsPlSai(Q);");
+  checar('a sabotagem 7 foi aplicada', sab7 !== codigo);
+  { const S = await abrir(sab7); clicar(S.GV2, 'ts:pl:abrir:' + REFS.map(r => r[0]).filter(k => S.GV2.tc.M.por[k] && S.GV2.tc.M.por[k].donoId)[0]); clicar(S.GV2, 'ts:pl:ok'); await S.espera(1);
+    checar('sabotada (pôr no plano grava na hora, sem os 6 segundos), a guarda acusa', S.updates.length === 1); }
+  const sab8 = codigo.replace("const ok = GV2.tsCidOk(T, b.k); if (!ok) fora++; return ok;", "return true;");
+  checar('a sabotagem 8 foi aplicada', sab8 !== codigo);
+  { const S = await abrir(sab8), GS = S.GV2, cids = {};
+    GS.TN.PK.forEach(pk => GS.tc.M.B[pk].forEach(b => { if (b.donoId) cids[GS.tsMun(b.k)] = true; }));
+    checar('sabotada (as outras cidades voltam), a guarda acusa', GS.TN.PK.some(pk => GS.tsT(GS.tc.M).B[pk].some(b => !cids[GS.tsMun(b.k)]))); }
   global.Date = R0;
   console.log(falhas.length ? '\nFALHOU (' + falhas.length + '):\n  ✗ ' + falhas.join('\n  ✗ ') : '');
   console.log('\n' + ok + ' conferências passaram' + (falhas.length ? ', ' + falhas.length + ' falharam' : ''));
