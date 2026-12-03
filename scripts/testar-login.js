@@ -215,9 +215,43 @@ checar('o briefing de quatro abas decorativas não voltou',
   checar('as duas esperas do login têm prazo',
     /const \{ data \} = await prazoDoLogin\(supa\.auth\.getSession\(\), PRAZO_DA_CARGA/.test(corpoHid) &&
     // 28/09/26: o endereço vem de v5EnderecoDosDados() (visão de executivo); o prazo é o mesmo
-    /const resp = await prazoDoLogin\(\s*\n?\s*fetch\(('\/api\/dados'|v5EnderecoDosDados\(\))/.test(corpoHid),
+    // 03/12/26 (abrir cedo): o pedido sai antes, numa constante, e a ESPERA por ele continua com prazo
+    corpoHid.includes('const pedidoDaCarga = fetch(v5EnderecoDosDados()') &&
+    corpoHid.includes('const resp = await prazoDoLogin(pedidoDaCarga, PRAZO_DA_CARGA'),
     'sem prazo, lentidão do servidor vira tela parada para sempre — sem mensagem, sem '
     + 'botão, e a pessoa passa a duvidar da própria senha');
+
+  /* ABRIR CEDO (03/12/26): a tela nasce com a cópia do aparelho. As travas que impedem mostrar dado errado. */
+  {
+    const iAc = template.indexOf('function abrirCedoServe(');
+    const fimAc = template.indexOf('function abrirCedoBanco(', iAc);
+    const serve = iAc < 0 ? null : new Function('abrirCedoQuem', 'abrirCedoDia',
+      template.slice(iAc, fimAc) + '; return abrirCedoServe;')(
+      (e) => String(e).toLowerCase() + '|/api/dados',
+      (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d || new Date()));
+    const agora = new Date('2026-12-03T19:00:00Z');
+    const copia = (quem, dia) => ({ quem, dia, corpo: { dados: { a: 1 }, sessao: { role: 'rep' } } });
+    checar('abrir cedo: a cópia da mesma pessoa, do mesmo dia, serve',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-12-03'), 'Ana@x', agora) === true, 'sem isto a tela nunca abre cedo');
+    checar('abrir cedo: cópia de ontem não serve',
+      !!serve && serve(copia('ana@x|/api/dados', '2026-12-02'), 'ana@x', agora) === false, 'o número de ontem apareceria hoje');
+    checar('abrir cedo: cópia de outra pessoa não serve',
+      !!serve && serve(copia('bia@x|/api/dados', '2026-12-03'), 'ana@x', agora) === false, 'uma pessoa veria o dado da outra');
+    checar('abrir cedo: cópia sem sessão não serve',
+      !!serve && serve({ quem: 'ana@x|/api/dados', dia: '2026-12-03', corpo: { dados: {} } }, 'ana@x', agora) === false, 'a tela abriria sem papel');
+    const iConf = template.indexOf('async function abrirCedoConferir(');
+    const conf = iConf < 0 ? '' : template.slice(iConf, template.indexOf('function aplicarCargaDaSessao(', iConf));
+    const i401 = conf.indexOf('resp.status === 401 || resp.status === 403');
+    const iApaga = conf.indexOf('await abrirCedoApagar();', i401);
+    const iSai = conf.indexOf("signOut({ scope: 'local' })", iApaga);
+    checar('abrir cedo: 401/403 por trás apaga a cópia e sai',
+      i401 > -1 && iApaga > i401 && iSai > iApaga && iSai - i401 < 400,
+      'quem perdeu o acesso continuaria vendo o dado guardado');
+    const iBtn = template.indexOf("document.getElementById('perfilSairBtn')");
+    const sair = iBtn < 0 ? '' : template.slice(iBtn, template.indexOf('location.reload();', iBtn));
+    checar('abrir cedo: sair da conta apaga a cópia',
+      sair.includes('abrirCedoApagar()'), 'o dado do CRM ficaria no aparelho de quem saiu');
+  }
 
   checar('e o prazo é local, não a função do fim do arquivo',
     template.indexOf('function prazoDoLogin(promessa, ms, rotulo) {') > -1 &&

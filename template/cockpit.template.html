@@ -14376,6 +14376,118 @@ function prazoDoLogin(promessa, ms, rotulo) {
   ]);
 }
 
+/* ══ ABRIR CEDO: A TELA NASCE COM O DADO DA ÚLTIMA VEZ (03/12/26, Julyan: "quero tudo rápido") ══════════
+   Medido na produção: o pacote de /api/dados leva de 1 a 2,3 s (banco em Oregon) e a tela inteira esperava
+   por ele atrás do "Entrando... carregando seus dados". Agora o pacote da última carga fica guardado NESTE
+   aparelho (IndexedDB); ao abrir, a tela nasce com ele e o pedido ao servidor corre por trás, pela mesma
+   máquina do farol (farolAplicar), que já sabe trocar o dado sem atropelar ficha aberta nem campo em edição.
+
+   TRAVAS, para nunca mostrar o que não deve:
+     · só a MESMA PESSOA e a MESMA VISÃO (e-mail + endereço dos dados na chave);
+     · só o MESMO DIA de Brasília: o número de ontem não aparece hoje nem por um segundo;
+     · a sessão continua valendo só o que o SERVIDOR disser: 401/403 por trás apaga a cópia e volta ao login;
+       papel diferente do guardado recarrega a página (uma vez) já com o papel certo;
+     · sair da conta apaga a cópia.
+   Qualquer falha aqui (navegador sem IndexedDB, cópia quebrada) cai no caminho de sempre: esperar o servidor.
+   Desligar sem publicar: localStorage 'cockpit_abrir_cedo' = '0'. */
+const ABRIR_CEDO = { banco: 'cockpit-abrir-cedo', loja: 'carga', chave: 'ultima' };
+function abrirCedoLigado() { try { return localStorage.getItem('cockpit_abrir_cedo') !== '0' && typeof indexedDB !== 'undefined'; } catch (e) { return false; } }
+function abrirCedoDia(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d || new Date()); }
+function abrirCedoQuem(email) { return String(email || '').toLowerCase() + '|' + v5EnderecoDosDados(); }
+/* a cópia serve? mesma pessoa e visão, mesmo dia, e com o miolo inteiro (dados + sessão) */
+function abrirCedoServe(copia, email, agora) {
+  return !!(copia && copia.quem === abrirCedoQuem(email) && copia.dia === abrirCedoDia(agora)
+    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role);
+}
+function abrirCedoBanco() {
+  return new Promise(function (ok, erro) {
+    const p = indexedDB.open(ABRIR_CEDO.banco, 1);
+    p.onupgradeneeded = function () { p.result.createObjectStore(ABRIR_CEDO.loja); };
+    p.onsuccess = function () { ok(p.result); };
+    p.onerror = function () { erro(p.error); };
+    p.onblocked = function () { erro(new Error('bloqueado')); };
+  });
+}
+/* devolve o corpo guardado ou null; nunca espera mais de 400 ms (a leitura não pode virar a nova espera) */
+function abrirCedoLer(email) {
+  if (!abrirCedoLigado()) return Promise.resolve(null);
+  const leitura = abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get(ABRIR_CEDO.chave);
+      r.onsuccess = function () { ok(abrirCedoServe(r.result, email, new Date()) ? r.result.corpo : null); };
+      r.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+  return Promise.race([leitura, new Promise(function (ok) { setTimeout(function () { ok(null); }, 400); })]);
+}
+function abrirCedoGuardar(email, corpo) {
+  if (!abrirCedoLigado() || !corpo || !corpo.dados || !corpo.sessao) return;
+  const quem = abrirCedoQuem(email), dia = abrirCedoDia();
+  abrirCedoBanco().then(function (bd) {
+    bd.transaction(ABRIR_CEDO.loja, 'readwrite').objectStore(ABRIR_CEDO.loja)
+      .put({ quem: quem, dia: dia, corpo: { dados: corpo.dados, sessao: corpo.sessao } }, ABRIR_CEDO.chave);
+  }).catch(function (e) { console.log('[abrir cedo] não guardei a cópia:', e && e.message); });
+}
+function abrirCedoApagar() {
+  try { return abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const tx = bd.transaction(ABRIR_CEDO.loja, 'readwrite'); tx.objectStore(ABRIR_CEDO.loja).clear();
+      tx.oncomplete = function () { ok(); }; tx.onerror = function () { ok(); };
+    });
+  }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+}
+/* O SERVIDOR CONFERE POR TRÁS. A tela já está aberta com a cópia; aqui chega a resposta de verdade. */
+async function abrirCedoConferir(pedido, email) {
+  let resp = null, corpo = null;
+  try { resp = await pedido; corpo = await resp.json().catch(function () { return null; }); }
+  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); return; }
+  if (!resp.ok) {
+    /* a sessão não vale mais (401) ou a pessoa não pode mais (403): a cópia some e o login volta */
+    if (resp.status === 401 || resp.status === 403) {
+      await abrirCedoApagar();
+      if (supa) await supa.auth.signOut({ scope: 'local' }).catch(function () {});
+      location.reload();
+    } else console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.');
+    return;
+  }
+  if (!corpo || !corpo.dados || !corpo.sessao) return;
+  abrirCedoGuardar(email, corpo);
+  if (hidratadoPara !== email) return;
+  /* o papel mudou desde a cópia (virou gestor, saiu do time): a tela montada é a errada. Recarrega UMA vez,
+     já com a cópia nova; a trava no sessionStorage impede o laço se algo voltar diferente de novo. */
+  if (JSON.stringify(sessaoAtual) !== JSON.stringify(corpo.sessao)) {
+    let ja = false;
+    try { ja = sessionStorage.getItem('cockpit_abrir_cedo_recarregou') === '1'; sessionStorage.setItem('cockpit_abrir_cedo_recarregou', '1'); } catch (e) { ja = true; }
+    if (!ja) { location.reload(); return; }
+    sessaoAtual = corpo.sessao;
+  }
+  /* o dado novo entra pela máquina do farol: na hora, se a pessoa não está no meio de um ato; senão espera
+     o clique dela no aviso, como qualquer rodada nova do CRM */
+  if (farolPodeAplicar() && !telaDePlanejarAberta()) farolAplicar(corpo.dados, true);
+  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); }
+}
+
+/* O que acontece quando a carga existe (do servidor ou da cópia): o dado entra, a sessão vale, a tela abre. */
+function aplicarCargaDaSessao(corpo, email) {
+    Object.assign(DATA, corpo.dados);
+    if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
+    sessaoAtual = corpo.sessao;
+    /* 09/10/26: a visão de executivo de quem está fora do time (o Julyan) é a MESMA tela do time */
+    if (typeof repForaDoTimeCosturar === 'function') repForaDoTimeCosturar();
+    hidratadoPara = email;
+    /* A PARTIR DAQUI A ABA ESCUTA O SNAPSHOT (08/09/26). Depois da sessao existir, e
+       nao antes: a politica de leitura do farol e para `authenticated`. */
+    if (typeof farolLigar === 'function') farolLigar();
+    /* e o canal ao vivo do mapa (v5, 28/09/26): mesma condição, sessão existindo */
+    if (typeof aoVivoLigar === 'function') aoVivoLigar();
+    reidratarPosLogin();
+    mostrarApp();
+    /* a página interna de componentes do v5 abre por /gestao#sistema */
+    if (typeof v5AbrirSistemaSePedido === 'function') v5AbrirSistemaSePedido();
+    /* a camada da rua da aba que abriu sozinha (segunda: a Semana) */
+    setTimeout(v5PreencherCamadaDaRua, 400);
+}
+
 async function hidratarSessao(email) {
 
   if (DATA.shellProtegido) {
@@ -14403,9 +14515,16 @@ async function hidratarSessao(email) {
         /* no "Ver como executivo" a tela do gestor não abre: ler o time agora seria carga à toa */
         if (typeof GV2 !== 'undefined' && GV2.preler && data.session.user && !GV2.preLeitura && !v5VisaoExecutivo()) GV2.preler(data.session.user.email);
       } catch (e) {}
-      const resp = await prazoDoLogin(
-        fetch(v5EnderecoDosDados(), { headers: { Authorization: 'Bearer ' + token } }),
-        PRAZO_DA_CARGA, 'a carga dos seus dados');
+      /* o pedido sai JÁ; a cópia do aparelho é lida enquanto ele viaja (ver ABRIR CEDO, acima) */
+      const pedidoDaCarga = fetch(v5EnderecoDosDados(), { headers: { Authorization: 'Bearer ' + token } });
+      const copia = await abrirCedoLer(email);
+      if (copia) {
+        let abriu = false;
+        try { aplicarCargaDaSessao(copia, email); abriu = true; }
+        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; abrirCedoApagar(); }
+        if (abriu) { abrirCedoConferir(pedidoDaCarga, email); return; }
+      }
+      const resp = await prazoDoLogin(pedidoDaCarga, PRAZO_DA_CARGA, 'a carga dos seus dados');
       corpo = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         /* ══ SAIR AQUI É SAIR DESTE APARELHO (11/09/26) ══════════════════════════════
@@ -14445,23 +14564,8 @@ async function hidratarSessao(email) {
     // Fora do try de propósito: um erro de RENDERIZAÇÃO aqui é bug de tela (vai pro
     // console, como sempre foi) — não pode ser confundido com falha de login e jogar
     // o usuário de volta pro gate com os dados já carregados.
-    Object.assign(DATA, corpo.dados);
-    if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
-    sessaoAtual = corpo.sessao;
-    /* 09/10/26: a visão de executivo de quem está fora do time (o Julyan) é a MESMA tela do time */
-    if (typeof repForaDoTimeCosturar === 'function') repForaDoTimeCosturar();
-    hidratadoPara = email;
-    /* A PARTIR DAQUI A ABA ESCUTA O SNAPSHOT (08/09/26). Depois da sessao existir, e
-       nao antes: a politica de leitura do farol e para `authenticated`. */
-    if (typeof farolLigar === 'function') farolLigar();
-    /* e o canal ao vivo do mapa (v5, 28/09/26): mesma condição, sessão existindo */
-    if (typeof aoVivoLigar === 'function') aoVivoLigar();
-    reidratarPosLogin();
-    mostrarApp();
-    /* a página interna de componentes do v5 abre por /gestao#sistema */
-    if (typeof v5AbrirSistemaSePedido === 'function') v5AbrirSistemaSePedido();
-    /* a camada da rua da aba que abriu sozinha (segunda: a Semana) */
-    setTimeout(v5PreencherCamadaDaRua, 400);
+    aplicarCargaDaSessao(corpo, email);
+    abrirCedoGuardar(email, corpo);
     return;
   }
 
@@ -15203,7 +15307,7 @@ async function farolBuscarEAplicar(pedido) {
   if (FAROL_PENDENTE && farolPodeAplicar() && !telaDePlanejarAberta()) { FAROL_PENDENTE = false; farolBuscarEAplicar(); }
 }
 
-function farolAplicar(dados) {
+function farolAplicar(dados, calado) {
   /* Object.assign, e é o MESMO idioma do login (`Object.assign(DATA, corpo.dados)`):
      `DATA` é const e há referências a ele espalhadas pela tela — trocar o objeto deixaria
      metade do cockpit lendo o antigo. */
@@ -15238,7 +15342,8 @@ function farolAplicar(dados) {
     try { preencherCabecalhoRodape(); }
     catch (e) { console.log('[farol] cabeçalho não repintou:', e && e.message); }
   }
-  if (typeof mostrarToast === 'function') {
+  /* calado = a conferência da abertura (abrirCedoConferir): trocar a cópia pelo dado do servidor não é notícia */
+  if (!calado && typeof mostrarToast === 'function') {
     mostrarToast('Dados do CRM atualizados agora — o que você está vendo é desta rodada.', 'sucesso');
   }
 }
@@ -40693,6 +40798,8 @@ document.getElementById('perfilSairBtn').addEventListener('click', async () => {
      no celular. O padrão do supabase-js é global, e era esse padrão que fazia o time
      perder a sessão da rua por causa de um clique no escritório. */
   if (supa) await supa.auth.signOut({ scope: 'local' }).catch(() => {});
+  /* e a cópia da abertura sai junto: quem saiu não deixa dado do CRM guardado neste aparelho */
+  if (typeof abrirCedoApagar === 'function') await abrirCedoApagar();
   location.reload();
 });
 
