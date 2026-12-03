@@ -142,12 +142,27 @@ const abrir = async (cod, op) => {
         if (t === 'leads_prospeccao' && upd) {
           if (op.planoFora) return Promise.resolve({ data: null, error: { message: 'caiu' } }).then(a, b);
           updates.push({ vals: upd, ids: ids, sts: sts });
-          const vivos = (ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0);
+          /* o filtro de situação do update: a conta que já está na rota de alguém (op.naRota) só muda se o filtro aceitar na_rota */
+          const aceitaRota = (sts || []).indexOf('na_rota') >= 0;
+          const vivos = (ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0 && (op.sumiram || []).indexOf(id) < 0 && (aceitaRota || !(op.naRota || {})[id]));
           return Promise.resolve({ data: vivos.map(id => ({ id })), error: null }).then(a, b);
         }
+        /* o porquê de quem não entrou: a leitura da situação das contas */
+        if (t === 'leads_prospeccao' && !upd && ids) {
+          const rows = ids.filter(id => (op.sumiram || []).indexOf(id) < 0).map(id => (op.naRota || {})[id] ? { id, status: 'na_rota', responsavel_owner_id: op.naRota[id], hubspot_deal_id: null }
+            : (op.viraramNegocio || []).indexOf(id) >= 0 ? { id, status: 'pendente', hubspot_deal_id: 'd-' + id } : { id, status: 'pendente', hubspot_deal_id: null });
+          return Promise.resolve({ data: rows, error: null }).then(a, b);
+        }
+        if (t === 'clients' && ids) return Promise.resolve({ data: ids.filter(id => (op.cHub || {})[id]).map(id => ({ lead_prospeccao_id: id, id_hubspot: op.cHub[id] })), error: null }).then(a, b);
         if (t === 'planos_semanais') {
-          const casas = op.semGrade ? [] : updates.reduce((x, u) => x.concat((u.ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0).map(id => ({ id: 'n-' + id, origem: 'territorio' }))), []);
-          return Promise.resolve({ data: [{ grade: [[], casas, [], [], []] }], error: null }).then(a, b);
+          /* a casa entra na coluna do dia (segunda = 0), como o gatilho; op.outroDia: já estava na segunda; op.cHub: c-<hubspot> */
+          const grade = [[], [], [], [], []];
+          if (!op.semGrade) updates.forEach(u => {
+            const w = new Date(u.vals.data_rota + 'T12:00:00Z').getUTCDay() - 1;
+            (u.ids || []).filter(id => (op.viraramNegocio || []).indexOf(id) < 0 && !(op.naRota || {})[id] && (op.sumiram || []).indexOf(id) < 0)
+              .forEach(id => { grade[op.outroDia ? 0 : w].push({ id: (op.cHub || {})[id] ? 'c-' + op.cHub[id] : 'n-' + id, origem: 'territorio' }); });
+          });
+          return Promise.resolve({ data: [{ grade }], error: null }).then(a, b);
         }
         const linhas = t === 'sugestoes_planos' ? avisados.map(id => ({ owner_id: id, created_at: '2026-11-16T13:00:00Z' })) : [];
         const data = filtro ? linhas.filter(r => r.owner_id === filtro) : linhas;
@@ -157,7 +172,7 @@ const abrir = async (cod, op) => {
         return Promise.resolve({ data: e2 ? null : data, error: e2 }).then(a, b);
       } };
       ['select', 'is', 'gte', 'order', 'range', 'not', 'lte', 'limit', 'ilike'].forEach(k => { o[k] = () => o; });
-      o.in = (c, v) => { if (c === 'id') ids = v; if (c === 'status') sts = v; return o; };
+      o.in = (c, v) => { if (c === 'id' || c === 'lead_prospeccao_id') ids = v; if (c === 'status') sts = v; return o; };
       o.update = (v) => { upd = v; pedidos.push('update:' + t); return o; };
       o.eq = (c, v) => { if (c === 'owner_id') filtro = String(v); return o; };
       return o;
@@ -521,8 +536,8 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     checar('o cenário tem bairro com dono, ponto e portas', !!kc);
     const esperadas = PORTAS.filter(x => x.nome && (!x.dono || String(x.dono) === donoC)).map(x => x.id).sort().join();
     checar('abre a escolha: quem é o dono do bairro, o dia é o próximo dia útil, e vêm marcadas as portas livres ou já do dono', /class="ts-conf ts-pl"/.test(hp) && pl.quem === donoC && pl.dia === '2026-11-18' && marcadas === esperadas && hp.indexOf('aria-pressed="true" data-gv2="ts:pl:quem:' + donoC + '"') > 0, marcadas + ' / ' + esperadas + ' / ' + pl.dia);
-    checar('os dias vão de hoje à sexta da semana que vem, só os úteis, com a separação da semana que vem', conta(hp, /data-gv2="ts:pl:dia:/g) === 9 && /data-gv2="ts:pl:dia:2026-11-17">hoje</.test(hp) && /semana que vem/.test(hp) && hp.indexOf('ts:pl:dia:2026-11-21') < 0 && hp.indexOf('ts:pl:dia:2026-11-22') < 0 && hp.indexOf('ts:pl:dia:2026-11-27') > 0 && hp.indexOf('ts:pl:dia:2026-11-30') < 0);
-    checar('a porta sem nome não aparece; o texto diz onde entra e o botão diz quantas e para quem', hp.indexOf('lp-4') < 0 && /Entram no Planejamento de [^<]+ na qua 18\/11 e na rota do app nesse dia\./.test(texto(hp)) && hp.indexOf('Pôr ' + Object.keys(pl.ids).length + ' portas no plano de ' + nomeC) > 0);
+    checar('os dias vão de hoje à sexta da semana que vem, só os úteis, com a separação da semana que vem', conta(hp, /data-gv2="ts:pl:dia:/g) === 9 && /data-gv2="ts:pl:dia:2026-11-17"[^>]*>hoje</.test(hp) && /semana que vem/.test(hp) && hp.indexOf('ts:pl:dia:2026-11-21') < 0 && hp.indexOf('ts:pl:dia:2026-11-22') < 0 && hp.indexOf('ts:pl:dia:2026-11-27') > 0 && hp.indexOf('ts:pl:dia:2026-11-30') < 0);
+    checar('a porta sem nome não aparece; o texto diz onde entra e o botão diz quantas e para quem', hp.indexOf('lp-4') < 0 && /Entram no Planejamento de [^<]+ na qua 18\/11 e vão para a rota do app nesse dia\./.test(texto(hp)) && hp.indexOf('Pôr ' + Object.keys(pl.ids).length + ' portas no plano de ' + nomeC) > 0);
     clicar(GP, 'ts:pl:marca:lp-3'); hp = GP.render.terr();
     checar('desmarcar uma porta tira ela da conta', !GP.tsS().tsPl.ids['lp-3'] && hp.indexOf('Pôr ' + Object.keys(GP.tsS().tsPl.ids).length + ' porta') > 0);
     clicar(GP, 'ts:pl:ok'); hp = GP.render.terr();
@@ -532,8 +547,8 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     clicar(GP, 'ts:pl:abrir:' + kc); const ids0 = Object.keys(GP.tsS().tsPl.ids).sort();
     clicar(GP, 'ts:pl:dia:2026-11-19'); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera(); hp = GP.render.terr();
     const u = P.updates[0] || {};
-    checar('sem desfazer, grava uma vez: a conta vai para na_rota, no dia e no nome de quem recebe, só se ainda é porta', P.updates.length === 1 && u.vals.status === 'na_rota' && u.vals.data_rota === '2026-11-19' && u.vals.responsavel_owner_id === donoC && u.ids.slice().sort().join() === ids0.join() && (u.sts || []).join() === 'pendente,atribuido,na_rota', JSON.stringify(P.updates));
-    checar('depois de gravar, confere a grade da semana e diz onde entrou', P.pedidos.indexOf('from:planos_semanais') > P.pedidos.indexOf('update:leads_prospeccao') && P.toasts.some(t => new RegExp(ids0.length + ' portas no plano de ' + nomeC + ' na qui 19/11\\. Já estão no Planejamento e na rota do app\\.').test(t)), P.toasts.join(' | '));
+    checar('sem desfazer, grava uma vez: a conta vai para na_rota, no dia e no nome de quem recebe, só se ainda é porta', P.updates.length === 1 && u.vals.status === 'na_rota' && u.vals.data_rota === '2026-11-19' && u.vals.responsavel_owner_id === donoC && u.ids.slice().sort().join() === ids0.join() && (u.sts || []).join() === 'pendente,atribuido', JSON.stringify(P.updates));
+    checar('depois de gravar, confere a grade da semana e diz onde entrou', P.pedidos.indexOf('from:planos_semanais') > P.pedidos.indexOf('update:leads_prospeccao') && P.toasts.some(t => new RegExp(ids0.length + ' portas no plano de ' + nomeC + ' na qui 19/11\\. Já estão no Planejamento de ' + nomeC + ' e vão para a rota do app no dia\\.').test(t)), P.toasts.join(' | '));
     checar('a porta posta fica verde, diz de quem e que dia, e não oferece pôr de novo', hp.indexOf('no plano de ' + nomeC + ' · qui 19/11') > 0 && ids0.every(id => hp.indexOf('ts:pl:um:' + id + ':') < 0) && GP.tn.mapa.pts.some(q => /ts-pino is-ok/.test(q.h)));
     clicar(GP, 'ts:pl:abrir:' + kc);
     checar('reaberto o bairro, a porta que já foi não vem marcada', ids0.every(id => !GP.tsS().tsPl.ids[id]));
@@ -541,7 +556,67 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   {
     const P = await abrir(codigo, { viraramNegocio: ['lp-2'] }), GP = P.GV2;
     clicar(GP, 'ts:pl:abrir:' + REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0]); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
-    checar('a porta que virou negócio no meio do caminho fica de fora, e a tela diz', P.toasts.some(t => /\(1 mudaram de situação e ficaram de fora\)/.test(t)) && !GP.ts.noPlano['lp-2'], P.toasts.join(' | '));
+    checar('a porta que virou negócio no meio do caminho fica de fora, e a tela diz', P.toasts.some(t => /Ficaram de fora: 1 virou negócio\./.test(t)) && !GP.ts.noPlano['lp-2'], P.toasts.join(' | '));
+  }
+  {
+    /* a porta que já está na rota de outra pessoa não muda de dono nem de dia; a tela diz com quem está */
+    const P = await abrir(codigo), GP0 = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP0.tc.M.por[k] && GP0.tc.M.por[k].donoId)[0];
+    const outro = Object.keys(GP0.tsPorId()).filter(id => id !== String(GP0.tc.M.por[kc].donoId))[0];
+    const P2 = await abrir(codigo, { naRota: { 'lp-2': outro } }), GP = P2.GV2;
+    clicar(GP, 'ts:pl:abrir:' + kc); clicar(GP, 'ts:pl:ok'); await P2.espera(12); await P2.espera();
+    const nm = GP.t4Nome(GP.tsPorId()[outro].nome);
+    checar('a porta já na rota de outra pessoa não é tirada dela: o update só aceita porta livre, e a tela diz com quem está', (P2.updates[0].sts || []).indexOf('na_rota') < 0 && !GP.ts.noPlano['lp-2'] && P2.toasts.some(t => t.indexOf('Ficaram de fora: 1 já estava na rota de ' + nm) >= 0), P2.toasts.join(' | '));
+  }
+  {
+    /* a conta que já é cliente com HubSpot entra na grade como c-<hubspot>: a conferência não acusa falta */
+    const P = await abrir(codigo, { cHub: { 'lp-1': '777' } }), GP = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0];
+    clicar(GP, 'ts:pl:abrir:' + kc); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    checar('a casa c-<hubspot> conta como posta: sem aviso falso de "não apareceu"', P.toasts.some(t => /Já estão no Planejamento/.test(t)) && !P.toasts.some(t => /não apareceu/.test(t)), P.toasts.join(' | '));
+  }
+  {
+    /* a conta que já estava na semana em outro dia: o gatilho não duplica; a tela diz e guarda o dia verdadeiro */
+    const P = await abrir(codigo, { outroDia: true }), GP = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0];
+    clicar(GP, 'ts:pl:abrir:' + kc); clicar(GP, 'ts:pl:dia:2026-11-19'); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    const id = Object.keys(GP.ts.noPlano)[0];
+    checar('já estava na semana em outro dia: a tela diz, e a porta guarda o dia em que está (segunda 16/11)', P.toasts.some(t => /já estava(m)? na semana em outro dia/.test(t)) && !!id && GP.ts.noPlano[id].iso === '2026-11-16', P.toasts.join(' | ') + ' / ' + JSON.stringify(GP.ts.noPlano));
+  }
+  {
+    /* nenhuma entrou: a tela lê por quê (aqui, as contas sumiram da base) e não supõe */
+    const P = await abrir(codigo, { sumiram: ['lp-1', 'lp-2', 'lp-3'] }), GP = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0];
+    clicar(GP, 'ts:pl:abrir:' + kc); clicar(GP, 'ts:pl:ok'); await P.espera(12); await P.espera();
+    checar('nenhuma porta entrou: a tela diz o motivo lido do banco', P.toasts.some(t => /^Nenhuma porta entrou no plano de .+: \d+ saíram da base\. Nada mudou\.$/.test(t)), P.toasts.join(' | '));
+  }
+  {
+    const P = await abrir(codigo), GP = P.GV2, kc = REFS.map(r => r[0]).filter(k => GP.tc.M.por[k] && GP.tc.M.por[k].donoId)[0], b = GP.tc.M.por[kc];
+    /* oportunidade parada só com 3 portas ou mais */
+    const ach = GP.tsAchados(GP.tn.M, GP.tsT(GP.tc.M), 'todas', null).filter(a => a.tipo === 'parada');
+    checar('"oportunidade parada" só aparece com 3 portas ou mais', ach.every(a => a.b.r500 >= 3), ach.map(a => a.b.nome + ':' + a.b.r500).join());
+    /* as portas do bairro todas com outra pessoa: o botão e a janela já vêm com quem tem as portas */
+    const outro = GP.tsPessoas(GP.tn.M, GP.tsT(GP.tc.M), b.pk).map(p => p.id).filter(id => id !== String(b.donoId))[0];
+    const L = GP.tc.refL[kc], guard = L.itens;
+    L.itens = guard.map(x => Object.assign({}, x, { dono: outro }));
+    const nm = GP.t4Nome(GP.tsPorId()[outro].nome);
+    checar('as portas daqui estão com outra pessoa: o botão diz "Pôr no plano" dela e a janela abre com ela e as portas marcadas', GP.tsPlDe(b) === outro && GP.tsPlBotao(b, 'x').indexOf('Pôr no plano de ' + nm) > 0 && (clicar(GP, 'ts:pl:abrir:' + kc), GP.tsS().tsPl.quem === outro && Object.keys(GP.tsS().tsPl.ids).length > 0));
+    clicar(GP, 'ts:pl:fechar'); L.itens = guard;
+    /* o dia escolhido que já passou (janela aberta antes da meia-noite) não grava */
+    clicar(GP, 'ts:pl:abrir:' + kc); GP.tsS().tsPl.dia = '2026-11-16'; clicar(GP, 'ts:pl:ok');
+    checar('o dia que já passou não segue: nada fica esperando para gravar e a tela avisa', !GP.ts.plPend && P.toasts.some(t => /já passou/.test(t)));
+    /* no fim de semana, a primeira semana é a que vem */
+    if (GP.ts.plPend) { clearTimeout(GP.ts.plPend.t); GP.ts.plPend = null; }
+    if (!GP.tsS().tsPl) clicar(GP, 'ts:pl:abrir:' + kc);
+    const h0 = GP.tsHojeAgora; GP.tsHojeAgora = () => '2026-11-21'; GP.tsS().tsPl.dia = null;
+    const hs = GP.tsPlHTML(GP.tn.M, GP.tsT(GP.tc.M)); GP.tsHojeAgora = h0;
+    checar('no sábado, a semana que começa na segunda é a "semana que vem", e a seguinte é "daqui a duas semanas"', hs.indexOf('semana que vem</span><button') > 0 && hs.indexOf('semana que vem') < hs.indexOf('ts:pl:dia:2026-11-23') && hs.indexOf('daqui a duas semanas') > hs.indexOf('ts:pl:dia:2026-11-27') && hs.indexOf('daqui a duas semanas') < hs.indexOf('ts:pl:dia:2026-11-30'));
+    /* os controles da janela têm chave de foco; o diálogo tem título */
+    const hp = GP.tsPlHTML(GP.tn.M, GP.tsT(GP.tc.M));
+    checar('cada controle da janela tem chave de foco, e o diálogo aponta para o título', /aria-labelledby="ts-pl-tit"/.test(hp) && /data-gv2-acc="ts:pl:dia:/.test(hp) && /data-gv2-acc="ts:pl:quem:/.test(hp) && /data-gv2-acc="ts:pl:marca:/.test(hp));
+    /* o número da porta na janela é o mesmo do pino */
+    const P0 = GP.tsPortas(b, GP.tsPlDe(b));
+    checar('o número de cada porta na janela é o do pino no mapa', (P0.itens || []).every((x, i) => hp.indexOf('<i class="ts-num">' + (i + 1) + '</i><span><b>' + GP.e(x.nome)) > 0), JSON.stringify((P0.itens || []).map(x => x.nome)));
+    /* o Desfazer aparece também fora da aba */
+    clicar(GP, 'ts:pl:ok'); const aba0 = GP.estado.aba; GP.estado.aba = 'pessoas';
+    checar('confirmado o pôr no plano, o Desfazer aparece também fora do Território', /ts:pl:desfazer/.test(GP.tsDesfazFora()));
+    GP.estado.aba = aba0; clicar(GP, 'ts:pl:desfazer');
   }
   {
     const P = await abrir(codigo, { semGrade: true }), GP = P.GV2;
@@ -567,7 +642,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
   checar('a sabotagem 3 foi aplicada', sab3 !== codigo);
   { const S = await abrir(sab3); const c = S.GV2.tc.M.por['vv|vitoria|centro'];
     checar('sabotada (a porta de outra pessoa entra na lista do dono), a guarda acusa', S.GV2.tsPortas(c, '99999').itens.some(i => i.dono && String(i.dono) !== '99999')); }
-  const sab4 = codigo.replace("return b.r500 > 0 && b.vis === 0; }).sort(function (a, b) { return b.r500 - a.r500", "return b.r500 > 0; }).sort(function (a, b) { return b.r500 - a.r500");
+  const sab4 = codigo.replace("return b.r500 >= GV2.TS.PARADA_MIN && b.vis === 0; }).sort(function (a, b) { return b.r500 - a.r500", "return b.r500 > 0; }).sort(function (a, b) { return b.r500 - a.r500");
   checar('a sabotagem 4 foi aplicada', sab4 !== codigo);
   { const S = await abrir(sab4);
     checar('sabotada (oportunidade "parada" em bairro que o time visitou), a guarda acusa', S.GV2.tsAchados(S.GV2.tn.M, S.GV2.tc.M, 'vv', null).some(a => a.tipo === 'parada' && a.b.vis > 0)); }
