@@ -205,6 +205,10 @@ const B = ['b:meier', 'b:tijuca', 'b:madureira', 'b:vila isabel', 'b:penha'];
   const m0 = P.metaDaSemana(6, S1, 0, 0, 3);
   checar('auditoria 02/11 · G7: meta do mês 0 → sem meta (fechamentos null, semMeta), nunca "0 fechamentos"', m0.fechamentos === null && m0.semMeta === true, JSON.stringify(m0));
   checar('semanas que faltam: a de 09/11 tem 09, 16, 23 e 30/11 = 4', P.semanasQueFaltam('2026-11-09') === 4 && P.semanasQueFaltam('2026-11-30') === 1);
+  /* auditoria 03/12/26: em 03/12 a meta é a de dezembro; a semana de 30/11 a 04/12 é a 1ª de 5 (30/11, 07, 14, 21, 28/12), não a última de novembro */
+  checar('semanas que faltam pelo mês da meta: 30/11 em dezembro = 5, em novembro = 1; semana sem dia no mês = 0',
+    P.semanasQueFaltam('2026-11-30', '2026-12') === 5 && P.semanasQueFaltam('2026-11-30', '2026-11') === 1 && P.semanasQueFaltam('2026-12-07', '2026-11') === 0 && P.semanasQueFaltam('2026-12-28', '2026-12') === 1,
+    [P.semanasQueFaltam('2026-11-30', '2026-12'), P.semanasQueFaltam('2026-11-30', '2026-11'), P.semanasQueFaltam('2026-12-07', '2026-11'), P.semanasQueFaltam('2026-12-28', '2026-12')].join());
   const S0 = semana(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'], 2, { 0: 'Finados' });
   const t = P.topo(S0, [[{ feita: true }], [{ feita: true }, {}], [], [{}, {}, {}], [{}]]);
   checar('topo coerente: na grade = soma dos dias úteis (o feriado fora), cobertos = dias úteis com cartão, feitas = com check-in', t.naGrade === 6 && t.cobertos === 3 && t.uteis === 4 && t.feitas === 1, JSON.stringify(t));

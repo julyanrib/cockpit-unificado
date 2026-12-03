@@ -21359,6 +21359,19 @@ async function pl6CarregarPinos() {
   }
 }
 
+function pl6MesclarCasa(b, n, f) {
+  if (n == null) return null;
+  const O = function (v) { return v == null ? null : (typeof v === 'object' ? v : { id: v }); };
+  const ob = O(b), on = O(n), of = O(f);
+  if (!ob || !of || typeof n !== 'object' || !on.id || on.id !== ob.id || on.id !== of.id || typeof f !== 'object') return n;
+  const J = function (x) { return JSON.stringify(x === undefined ? null : x); };
+  const out = {};
+  Object.keys(Object.assign({}, of, on, ob)).forEach(function (k) {
+    const v = J(on[k]) !== J(ob[k]) ? on[k] : of[k];
+    if (v !== undefined) out[k] = v;
+  });
+  return out;
+}
 function pl6MesclarGrade(base, nova, fresca) {
   const J = function (x) { return JSON.stringify(x == null ? null : x); };
   const out = [];
@@ -21368,7 +21381,7 @@ function pl6MesclarGrade(base, nova, fresca) {
     const f = fresca && Array.isArray(fresca[d]) ? fresca[d] : [];
     const col = [];
     const tam = Math.max(PL6_SLOTS, b.length, n.length, f.length);
-    for (let i = 0; i < tam; i++) col.push(J(n[i]) !== J(b[i]) ? (n[i] == null ? null : n[i]) : (f[i] == null ? null : f[i]));
+    for (let i = 0; i < tam; i++) col.push(J(n[i]) !== J(b[i]) ? pl6MesclarCasa(b[i], n[i], f[i]) : (f[i] == null ? null : f[i]));
     const naBase = new Set(b.map(pl6SlotId).filter(Boolean));
     const naCol = new Set(col.map(pl6SlotId).filter(Boolean));
     f.forEach(function (v) {
@@ -21414,34 +21427,54 @@ async function pl6Gravar(rep, campos, segundaPedida) {
   const base = mesmaSemana ? pl6GradeDoPlano() : pl6GradeVazia();
 
   let grade = (campos && Array.isArray(campos.grade)) ? campos.grade : base;
+
+  if (!segundaPedida && campos && Array.isArray(campos.grade) && pl6Plano && pl6Plano.data_segunda && String(pl6Plano.data_segunda) !== String(segunda)) {
+    return { error: new Error('a semana na tela mudou enquanto gravava. Nada foi gravado; confira e faça de novo') };
+  }
+
+  const baseReg = mesmaSemana ? pl6RegioesDoPlano() : null;
+  const novaReg = campos && Array.isArray(campos.regioes) ? campos.regioes : baseReg;
+
+  const fila = pl6Gravar.fila || Promise.resolve();
+  let soltar = function () {};
+  pl6Gravar.fila = new Promise(function (r) { soltar = r; });
+  try { await fila; } catch (e) {   }
+  try {
+  let regioes = null;
   {
-    const agora = await supa.from('planos_semanais').select('grade')
+    const agora = await supa.from('planos_semanais').select('grade, regioes')
       .eq('owner_id', String(rep.ownerId)).eq('data_segunda', segunda).limit(1);
     if (agora.error) { console.error('Plano semanal, releitura:', agora.error.message); return { error: agora.error }; }
     const fresca = agora.data && agora.data[0] ? agora.data[0].grade : null;
     if (Array.isArray(fresca)) grade = pl6MesclarGrade(base, grade, fresca);
     grade = pl6CarimbarQuem(grade, fresca, rep);
+    if (novaReg) {
+      const fr = agora.data && agora.data[0] && Array.isArray(agora.data[0].regioes) ? agora.data[0].regioes : null;
+      regioes = [];
+      for (let d = 0; d < PL6_DIAS_UTEIS; d++) {
+        const nv = novaReg[d] == null ? null : novaReg[d], bv = baseReg && baseReg[d] != null ? baseReg[d] : null;
+        regioes.push(JSON.stringify(nv) !== JSON.stringify(bv) || !fr ? nv : (fr[d] == null ? null : fr[d]));
+      }
+    }
   }
 
   const linha = Object.assign({
     owner_id: String(rep.ownerId),
     data_segunda: segunda,
     atualizado_em: new Date().toISOString()
-  }, mesmaSemana ? {
-    regioes: pl6RegioesDoPlano(),
-    fechado_em: pl6Plano.fechado_em,
-    fechado_por: pl6Plano.fechado_por
-  } : {}, campos, { grade: grade });
+  }, campos, { grade: grade }, regioes ? { regioes: regioes } : {});
   const { data, error } = await supa.from('planos_semanais')
     .upsert(linha, { onConflict: 'owner_id,data_segunda' }).select();
   if (error) { console.error('Plano semanal, escrita:', error.message); return { error }; }
   if (!Array.isArray(data) || !data.length) {
     return { error: new Error('O banco aceitou e não devolveu a linha — não dá para confirmar a gravação.') };
   }
-  pl6Plano = data[0];
+
+  if (!pl6Plano || String(pl6Plano.data_segunda) === String(segunda) || !segundaPedida) pl6Plano = data[0];
 
   if (typeof carregarPlanoDosNegocios === 'function') carregarPlanoDosNegocios();
-  return { error: null, plano: pl6Plano };
+  return { error: null, plano: data[0] };
+  } finally { soltar(); }
 }
 
 let pl6Ficha = null;
@@ -21790,6 +21823,16 @@ function pl6FichaCamposFinal(l) {
   return linhas.filter(Boolean);
 }
 
+function pl6CasaAgora(segunda, di, si, valor) {
+  if (String(pl6SegundaEmFoco()) !== String(segunda) || (pl6Plano && pl6Plano.data_segunda && String(pl6Plano.data_segunda) !== String(segunda))) return null;
+  const g = pl6GradeDoPlano();
+  const id = pl6SlotId(valor);
+  if (id && g[di].some(function (v) { return pl6SlotId(v) === id; })) return g;
+  let k = g[di][si] == null ? si : g[di].findIndex(function (v) { return v == null; });
+  if (k < 0) k = g[di].length;
+  g[di][k] = valor;
+  return g;
+}
 async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
 
   const gk = ganchos || {};
@@ -21821,8 +21864,13 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
       }
       return redesenhar();
     }
-    const dias = pl6Dias(pl6SegundaEmFoco());
+    const segundaDoGesto = pl6SegundaEmFoco();
+    const dias = pl6Dias(segundaDoGesto);
     const diaISO = dias[di].iso;
+    const semanaMudou = function () {
+      if (typeof mostrarToast === 'function') mostrarToast('A semana na tela mudou enquanto a tarefa era criada no HubSpot (' + dias[di].rot + ' ' + dias[di].data + '). O plano não foi gravado: ponha de novo nesse dia.', 'atencao');
+      return redesenhar();
+    };
 
     if (pl6DiaPassou(diaISO)) {
       if (typeof mostrarToast === 'function') {
@@ -21862,12 +21910,14 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
           console.error('Planejamento 6a, agendar conta nova:', e && e.message);
 
           pl6UI.toast = null;
-          const gErro = pl6GradeDoPlano(); gErro[di][si] = valorDoSlot;
+          const gErro = pl6CasaAgora(segundaDoGesto, di, si, valorDoSlot);
+          if (!gErro) return semanaMudou();
           await mutar({ grade: gErro }, l.nome + ' · negócio criado no HubSpot ✓ — mas NAO consegui'
             + ' criar a tarefa na Agenda. O horário ficou reservado aqui; marque a visita no CRM.');
           return;
         }
-        const g2 = pl6GradeDoPlano(); g2[di][si] = valorDoSlot;
+        const g2 = pl6CasaAgora(segundaDoGesto, di, si, valorDoSlot);
+        if (!g2) return semanaMudou();
         await mutar({ grade: g2 }, l.nome + ' · negócio criado no HubSpot ✓ · agendado '
           + dias[di].rot + ' ' + dias[di].data + ' ' + hora);
       });
@@ -21897,10 +21947,11 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
       return;
     }
     pl6UI.pickerDia = null; pl6UI.slotPicker = null;
-    g[di][si] = valorDoSlot;
+    const gAgora = pl6CasaAgora(segundaDoGesto, di, si, valorDoSlot);
+    if (!gAgora) return semanaMudou();
 
     if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
-    return mutar({ grade: g }, l.nome + ' · agendado ' + dias[di].rot + ' ' + dias[di].data + ' ' + hora
+    return mutar({ grade: gAgora }, l.nome + ' · agendado ' + dias[di].rot + ' ' + dias[di].data + ' ' + hora
       + (selo ? ' — ' + selo : '')
       + ' — tarefa no HubSpot ✓ · salvo no plano ✓');
 }
@@ -47764,10 +47815,12 @@ PLV3.mediaVisitas = function (visitas, dono, de, ate, uteisEntre, metaFase) {
 PLV3.limiteCapacidade = function (media) { const m = Number(media); return isFinite(m) && m > 0 ? Math.round(m * PLV3.FATOR_AVISO * 10) / 10 : null; };
 PLV3.acimaDaCapacidade = function (n, media) { const lim = PLV3.limiteCapacidade(media); return lim != null && Number(n) > lim; };
 
-PLV3.semanasQueFaltam = function (segunda) {
-  const mes = String(segunda).slice(0, 7);
+PLV3.semanasQueFaltam = function (segunda, mesDaMeta) {
+  const mes = mesDaMeta ? String(mesDaMeta).slice(0, 7) : String(segunda).slice(0, 7);
+  const toca = function (s) { for (let k = 0; k < 5; k++) { if (GV2.somaDias(s, k).slice(0, 7) === mes) return true; } return false; };
+  if (!toca(String(segunda))) return mesDaMeta ? 0 : 1;
   let n = 0;
-  for (let s = String(segunda); s.slice(0, 7) === mes && n < 6; s = GV2.somaDias(s, 7)) n++;
+  for (let s = String(segunda); toca(s) && n < 6; s = GV2.somaDias(s, 7)) n++;
   return Math.max(1, n);
 };
 PLV3.metaDaSemana = function (metaDia, dias, metaMes, fechadosMes, semanasRestantes) {
@@ -47968,10 +48021,13 @@ PLV3.ic = {
   rota: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 000-7h-7a3.5 3.5 0 010-7H16"/></svg>'
 };
 
+PLV3.hojeDaTela = function () { return (typeof agendaChave === 'function' && typeof agendaAgora === 'function') ? agendaChave(agendaAgora()) : GV2.agoraBR().iso; };
 PLV3.dados = function (rep) {
   const st = PLV3.st;
+  const hojeIso = PLV3.hojeDaTela();
+
+  if ((Number(PL6_SEMANA) || 0) && st.semanaEscolhidaEm && st.semanaEscolhidaEm !== hojeIso) { PL6_SEMANA = 0; st.semanaEscolhidaEm = null; }
   const segunda = pl6SegundaEmFoco();
-  const hojeIso = (typeof agendaChave === 'function' && typeof agendaAgora === 'function') ? agendaChave(agendaAgora()) : GV2.agoraBR().iso;
   const ag = GV2.agoraBR ? GV2.agoraBR() : null;
   const agoraMin = ag ? ag.min : 12 * 60;
   const antesDas10 = agoraMin < 600;
@@ -47984,8 +48040,11 @@ PLV3.dados = function (rep) {
   const nomeB = function (k) { return k ? (nomeReg[k] || (typeof pl6RotuloBairro === 'function' ? pl6RotuloBairro(String(k).replace(/^[a-z]:/, '')) : k)) : ''; };
   const todos = pl6TodasAsContas(rep, regioes);
   const porId = new Map(todos.map(function (l) { return [l.id, l]; }));
-  const grade = pl6GradeDoPlano();
-  const regDia = pl6RegioesDoPlano();
+
+  const outraSemana = !!(typeof pl6Plano !== 'undefined' && pl6Plano && pl6Plano.data_segunda && String(pl6Plano.data_segunda) !== String(segunda));
+  if (outraSemana && !PLV3.relendo && typeof PLV3.reler === 'function') setTimeout(function () { PLV3.reler(); }, 0);
+  const grade = outraSemana ? pl6GradeVazia() : pl6GradeDoPlano();
+  const regDia = outraSemana ? [null, null, null, null, null] : pl6RegioesDoPlano();
   const souDono = !!(typeof sessaoAtual !== 'undefined' && sessaoAtual && String(sessaoAtual.ownerId) === String(rep.ownerId));
   if (souDono && (PL6_ROTA.segunda !== segunda || Date.now() - PL6_ROTA.em > 300000)) pl6CarregarRotaDaSemana(segunda, function () { PLV3.pintarComCalma(); });
   const rota = souDono && PL6_ROTA.segunda === segunda ? PL6_ROTA.dias : null;
@@ -48000,7 +48059,9 @@ PLV3.dados = function (rep) {
       const x = it.tipo === 'orfa' && it.id && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null;
       return x ? Object.assign({}, it, { tipo: 'visita', lead: { id: it.id, tipo: 'app', nome: x.nome, regiao: x.regiao, lat: x.lat, lng: x.lng } }) : it;
     });
-    const itens = todosItens.filter(function (it) { return it.tipo === 'visita' || it.tipo === 'rua'; });
+
+    const doFora = todosItens.filter(function (it) { return it.fora && (it.tipo === 'visita' || it.tipo === 'orfa'); });
+    const itens = todosItens.filter(function (it) { return !it.fora && (it.tipo === 'visita' || it.tipo === 'rua'); });
 
     const outros = todosItens.filter(function (it) { return it.tipo === 'bloqueado' || it.tipo === 'rel'; }).map(function (it) {
       return { outro: true, si: it.si, ref: null, nome: it.tipo === 'rel' ? 'Visita de relacionamento' : 'Bloqueado · compromisso fora da rua', hora: it.hora || null, etapaIdx: 0 };
@@ -48042,7 +48103,17 @@ PLV3.dados = function (rep) {
         lat: l && l.lat != null ? Number(l.lat) : null, lng: l && l.lng != null ? Number(l.lng) : null
       };
     });
+
+    doFora.forEach(function (it) { if (it.id) naGrade[it.id] = true; });
+
+    const nmF = function (t) { return GV2.nomeNorm ? GV2.nomeNorm(t || '') : String(t || '').trim().toLowerCase(); };
     const fora = dv5 && Array.isArray(dv5.fora) ? dv5.fora.map(function (f) { return { fora: true, nome: f.nome || 'cliente', chk: f.hora || null, feita: true, ref: null }; }) : [];
+    doFora.forEach(function (it) {
+      const x = !it.lead && it.id && typeof PL6_DO_APP !== 'undefined' && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null;
+      const nome = (it.lead && it.lead.nome) || (x && x.nome) || 'cliente';
+      if (fora.some(function (o) { return nmF(o.nome) === nmF(nome); })) return;
+      fora.push({ fora: true, nome: nome, chk: null, feita: true, ref: null });
+    });
 
     const horaVelha = !!(d.hoje && avisos && avisos.conflitoDe && avisos.conflitoDe.fixo && PLV3.hhmm() && String(avisos.conflitoDe.fixo) <= PLV3.hhmm());
     return { planejados: lista, fora: fora, dv5: dv5, outros: outros, conflito: avisos && !d.passou && !horaVelha ? avisos.conflito : '', conflitoSi: avisos && !d.passou && !horaVelha && avisos.conflitoDe && avisos.conflitoDe.it ? avisos.conflitoDe.it.si : null };
@@ -48142,9 +48213,12 @@ PLV3.dados = function (rep) {
   if (temBase) {
     const seg0 = GV2.segundaDe(b.agora.iso);
     media = PLV3.mediaVisitas(b.cru ? b.cru.visitas4 : null, p.id, GV2.somaDias(seg0, -21), GV2.somaDias(b.agora.iso, -1), GV2.uteisEntre, metaFase);
+    media.de = GV2.somaDias(seg0, -21);
   }
   const mediaBase = media.v;
-  const metaSem = PLV3.metaDaSemana(meta, dias, p && p.resultado ? p.resultado.meta : null, p && p.resultado ? p.resultado.fechados : 0, PLV3.semanasQueFaltam(segunda));
+  const sqf = PLV3.semanasQueFaltam(segunda, hojeIso.slice(0, 7));
+  const metaSem = PLV3.metaDaSemana(meta, dias, p && p.resultado && sqf ? p.resultado.meta : null, p && p.resultado ? p.resultado.fechados : 0, sqf || 1);
+  if (!sqf) metaSem.outroMes = true;
 
   const bSel = dias.map(function (d, i) { return regDia[i] || null; });
   const comBairro = function (cs) { return cs.filter(function (c) { return c.bairro; }); };
@@ -48227,7 +48301,7 @@ PLV3.faixaHTML = function (D) {
     ? '<b>—</b><span>sem próximo passo</span><em>' + e(D.baseErro ? 'funil do HubSpot fora' : 'lendo o funil do HubSpot') + '</em>'
     : '<b class="' + (n ? '' : 'is-ok') + '">' + n + '</b><span>sem próximo passo</span><em>→ 0</em>';
   const ms = D.metaSem;
-  const metaT = 'semana: ' + ms.visitas + ' visitas com prova · ' + (ms.semMeta ? 'sem meta de fechamentos no mês' : ms.fechamentos == null ? '— fechamentos (meta do mês fora)' : GV2.pl(ms.fechamentos, 'fechamento', 'fechamentos'));
+  const metaT = 'semana: ' + ms.visitas + ' visitas com prova · ' + (ms.outroMes ? '— fechamentos (a meta do mês que vem ainda não chegou)' : ms.semMeta ? 'sem meta de fechamentos no mês' : ms.fechamentos == null ? '— fechamentos (meta do mês fora)' : GV2.pl(ms.fechamentos, 'fechamento', 'fechamentos'));
   const t = D.topo;
   const gradeT = 'na grade ' + t.naGrade + (t.feitas ? ' · ' + t.feitas + ' com prova' : '') + ' · ' + t.cobertos + ' de ' + t.uteis + ' dias cobertos';
   const pend = D.semPendentes.length;
@@ -48256,7 +48330,7 @@ PLV3.chipsCadenciaHTML = function (D) {
   return '<div class="pv3-cad">' + linha(String(hot), 'quentes sem data', 'filtro:quentes') + linha(String(venc), 'passos vencidos ou que ficaram', 'filtro:venc')
     + linha(String(semEnd), 'sem lugar no mapa', 'filtro:mapa')
     + (D.cad ? linha(D.cad.pct + '%', 'da carteira com próximo passo datado · meta 100%', 'filtro:sem') : '')
-    + linha(mv, D.media.fonte === 'fase' ? 'visitas por dia · meta da fase (sem histórico)' : D.media.fonte === 'fora' ? 'média · visitas_com_prova fora' : 'visitas com prova por dia útil · média de 4 semanas', null, 'visitas_com_prova, últimas 4 semanas, dias úteis')
+    + linha(mv, D.media.fonte === 'fase' ? 'visitas por dia · meta da fase (sem histórico)' : D.media.fonte === 'fora' ? 'média · visitas_com_prova fora' : 'visitas com prova por dia útil · média desde ' + (D.media.de ? D.media.de.slice(8, 10) + '/' + D.media.de.slice(5, 7) : '3 semanas atrás'), null, 'visitas_com_prova, de 3 segundas atrás até ontem, dias úteis')
     + linha(ant == null ? '—' : ant + '%', 'semana passada: feitas ÷ plano · meta 70%', null, 'o plano da semana passada contra as visitas com prova') + '</div>';
 };
 
@@ -49210,6 +49284,7 @@ PLV3.porNoDia = async function (ref, di, lote) {
   } finally { delete st.gravando[ref]; }
   const entrou = pl6GradeDoPlano()[di].some(function (v) { return pl6SlotId(v) === ref; });
   if (entrou && gravou) {
+    delete st.hora[ref];
     if (linha && linha.ficou) st.reposto[ref] = PLV3.rotDia(d);
     if (linha) PLV3.marcarFeito(ref, 'passo em ' + PLV3.rotDia(d) + ' · salvo · no app', { dealId: linha.dealId, tipo: 'visita', data: d.iso });
     PLV3.flash(ref, di, 'salvo', 'salvo · no app');
@@ -49221,6 +49296,13 @@ PLV3.porNoDia = async function (ref, di, lote) {
 };
 PLV3.porVarios = async function (pares) {
   const st = PLV3.st;
+
+  const ehAlvo = {};
+  ((PLV3.D && PLV3.D.alvos) || []).forEach(function (a) { ehAlvo[a.ref] = 1; });
+  const ficam = (pares || []).filter(function (p) { return ehAlvo[p[0]]; }).length;
+  pares = (pares || []).filter(function (p) { return !ehAlvo[p[0]]; });
+  const doAlvo = ficam ? ' · ' + GV2.pl(ficam, 'conta-alvo fica', 'contas-alvo ficam') + ' para pôr uma a uma (cada uma cria o negócio)' : '';
+  if (!pares.length && ficam && !st.ocupado) { PLV3.toast(doAlvo.slice(3).replace(/^./, function (c) { return c.toUpperCase(); }), 'atencao'); return; }
   if (!pares.length || st.ocupado) return;
   let n = 0;
   st.ocupado = 'Pondo 0 de ' + pares.length + '…';
@@ -49231,7 +49313,7 @@ PLV3.porVarios = async function (pares) {
   }
   st.ocupado = false;
   PLV3.pintar();
-  PLV3.toast(GV2.pl(n, 'lead posto nos dias sugeridos', 'leads postos nos dias sugeridos') + ' · tarefas criadas no HubSpot' + (n < pares.length ? ' · ' + (pares.length - n) + ' não entraram (veja o aviso)' : ''));
+  PLV3.toast(GV2.pl(n, 'lead posto nos dias sugeridos', 'leads postos nos dias sugeridos') + ' · tarefas criadas no HubSpot' + (n < pares.length ? ' · ' + (pares.length - n) + ' não entraram (veja o aviso)' : '') + doAlvo);
   PLV3.soltarEspera();
 };
 
@@ -49478,7 +49560,15 @@ PLV3.tirar = async function (di, si) {
   }
   const eraRua = ((typeof era === 'object') ? era.id : era) === PL6_RUA;
   g[di][si] = null;
-  if (await PLV3.mutar({ grade: g })) { PLV3.salvo(); PLV3.toast(eraRua ? 'Prospecção de rua saiu do dia' : 'Saiu do dia e voltou para a fila · se a visita já estava marcada no HubSpot, desmarque na Agenda'); }
+  if (await PLV3.mutar({ grade: g })) {
+
+    const st = PLV3.st, idT = pl6SlotId(era);
+    if (idT && !eraRua) {
+      const ln = st.linhas && st.linhas[idT];
+      delete st.feitos[idT]; delete st.sumidos[idT]; delete st.reposto[idT]; delete st.hora[idT];
+      if (typeof EXH4 !== 'undefined' && EXH4.estado && EXH4.estado.marcados) { if (ln && ln.dealId) delete EXH4.estado.marcados[ln.dealId]; delete EXH4.estado.marcados[String(idT).replace(/^[cr]-/, '')]; }
+    }
+    PLV3.salvo(); PLV3.toast(eraRua ? 'Prospecção de rua saiu do dia' : 'Saiu do dia e voltou para a fila · se a visita já estava marcada no HubSpot, desmarque na Agenda'); }
   return PLV3.pintar();
 };
 
@@ -49667,8 +49757,10 @@ PLV3.acao = async function (verbo, arg) {
     st.diaEstreita = i; return PLV3.pintar();
   }
   if (verbo === 'semana') {
+    if (st.ocupado || Object.keys(st.gravando || {}).length || Object.keys(st.movendo || {}).length) { PLV3.toast('Gravando a semana · espere terminar para trocar', 'atencao'); return; }
     st.diaEstreita = null;
     PL6_SEMANA = Number(arg) || 0;
+    st.semanaEscolhidaEm = PLV3.hojeDaTela();
     if (typeof pl6UI !== 'undefined') pl6UI.semanaTocada = true;
     st.prop = null; st.bOpen = null; st.menu = null; st.comoAberto = null;
     await pl6Carregar(PLV3.rep);
@@ -49835,6 +49927,8 @@ function pv3Ligar(box) {
   });
   box.addEventListener('keydown', function (ev) {
     const t = ev.target;
+
+    if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('role') === 'button' && t.getAttribute('data-pv3-acao') && t.tagName !== 'BUTTON') { ev.preventDefault(); t.click(); return; }
     if (ev.key !== 'Enter' || !t || !t.getAttribute) return;
     if (t.getAttribute('data-pv3-btxt') != null) { ev.preventDefault(); PLV3.st.bTxt[t.getAttribute('data-pv3-btxt')] = t.value; PLV3.bairroDigitado(Number(t.getAttribute('data-pv3-btxt'))); }
     else if (t.getAttribute('data-pv3-novo')) { ev.preventDefault(); if (PLV3.st.novo) PLV3.st.novo[t.getAttribute('data-pv3-novo')] = t.value; PLV3.criarLead(); }
@@ -57389,13 +57483,16 @@ TE.vaiParaTrilha = function (etapa) {
 };
 TE.noMenu = function () {
   if (document.getElementById('tabBtnTrilha')) return;
-  const antes = document.getElementById('tabBtnMeuPainel');
-  if (!antes || !antes.parentNode) return;
+
+  const depois = document.getElementById('tabBtnPrecificacao');
+  const antes = depois && depois.parentNode ? depois.nextSibling : document.getElementById('tabBtnMeuPainel');
+  const pai = depois && depois.parentNode ? depois.parentNode : antes && antes.parentNode;
+  if (!pai) return;
   const b = document.createElement('button');
   b.className = 'tab-btn'; b.id = 'tabBtnTrilha'; b.type = 'button';
   b.setAttribute('data-view', 'viewOnboarding'); b.setAttribute('data-te', 'ir');
   b.innerHTML = '<span class="tab-btn-icon" aria-hidden="true">' + TE.ic.bandeira + '</span><span class="tab-btn-label">Trilha</span>';
-  antes.parentNode.insertBefore(b, antes);
+  pai.insertBefore(b, antes || null);
 };
 
 TE.faixaDoHoje = function () {

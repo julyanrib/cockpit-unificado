@@ -35,7 +35,7 @@ const supa = {
 };
 const ctx = {
   supa, DATA: { supabase: true }, sessaoAtual: { email: 'gestor@x' }, console, JSON, Date, Array, Object, String, Set,
-  pl6Plano: null,
+  pl6Plano: null, PL6_DIAS_UTEIS: 5, PL6_SLOTS: 6, Promise,
   pl6SegundaEmFoco: () => '2026-10-12',
   pl6GradeDoPlano: () => JSON.parse(JSON.stringify(ctx.pl6Plano.grade)),
   pl6GradeVazia: () => [[], [], [], [], []],
@@ -46,7 +46,7 @@ vm.createContext(ctx);
 /* pl6CarimbarQuem entra na caixa porque pl6Gravar passou a chamá-la (28/10/26, "quem pôs a
    porta"). A função DE VERDADE, recortada do template como as outras: um dublê aqui faria esta
    suíte continuar verde com o carimbo quebrado, e o carimbo mexe na grade que ela confere. */
-vm.runInContext(fonte('pl6MesclarGrade') + '\n' + fonte('pl6CarimbarQuem') + '\n' + fonte('pl6Gravar') + '\nthis.gravar = pl6Gravar;', ctx);
+vm.runInContext(fonte('pl6MesclarCasa') + String.fromCharCode(10) + fonte('pl6MesclarGrade') + '\n' + fonte('pl6CarimbarQuem') + '\n' + fonte('pl6Gravar') + '\nthis.gravar = pl6Gravar;', ctx);
 
 const tela = (segunda) => { ctx.pl6Plano = { data_segunda: segunda, grade: semanaDaTela, regioes: ['Tijuca'], fechado_em: '2026-10-12T12:00:00Z', fechado_por: 'gestor@x' }; };
 (async () => {
@@ -71,7 +71,39 @@ const tela = (segunda) => { ctx.pl6Plano = { data_segunda: segunda, grade: seman
   await ctx.gravar({ ownerId: '86100506' }, {}, '2026-10-19');
   l = gravados[gravados.length - 1];
   checar('na mesma semana a grade da tela grava', (l.grade[0] || []).some((x) => x && x.id === 'c-1'));
-  checar('e as regiões e o fechado também', Array.isArray(l.regioes) && l.fechado_em === '2026-10-12T12:00:00Z');
+  /* 03/12/26 (auditoria do Planejamento): o "fechado" não é regravado da memória (ninguém o escreve; regravar
+     desfazia o de outra aba) e o bairro vai dia a dia, mesclado com o banco */
+  checar('e as regiões também; o "fechado" fica como está no banco', Array.isArray(l.regioes) && l.regioes[0] === 'Tijuca' && !('fechado_em' in l));
+
+  // 4. a grade montada da semana da tela NÃO vai para outra semana em foco (virada de sexta 17h, 03/12/26)
+  ctx.pl6SegundaEmFoco = () => '2026-10-19';
+  tela('2026-10-12');
+  const n0 = gravados.length;
+  const r4 = await ctx.gravar({ ownerId: '86100506' }, { grade: JSON.parse(JSON.stringify(semanaDaTela)) });
+  checar('grade da semana velha não grava na semana em foco nova', !!r4.error && gravados.length === n0, r4.error && r4.error.message);
+  ctx.pl6SegundaEmFoco = () => '2026-10-12';
+
+  // 5. duas gravações ao mesmo tempo: a segunda espera a primeira e as duas casas ficam (03/12/26)
+  tela('2026-10-12');
+  ctx.pl6Plano.grade = [[], [], [], [], []];
+  noBanco = [[], [], [], [], []];
+  const lento = supa.from;
+  let espera = 0;
+  supa.from = () => {
+    const t = lento();
+    const sel = t.select;
+    t.select = (...a) => { const q = sel(...a); return { eq: () => ({ eq: () => ({ limit: async () => { const foto = JSON.parse(JSON.stringify(noBanco)); await new Promise((r) => setTimeout(r, 20 + (espera++) * 5)); return { data: [{ grade: foto }], error: null }; } }) }) }; };
+    const up = t.upsert;
+    t.upsert = (linha) => { noBanco = linha.grade; return up(linha); };
+    return t;
+  };
+  ctx.supa = supa;
+  const gX = [[{ p: 'funil', id: 'c-111' }], [], [], [], []];
+  const gY = [[{ p: 'funil', id: 'c-222' }], [], [], [], []];
+  await Promise.all([ctx.gravar({ ownerId: '86100506' }, { grade: gX }), ctx.gravar({ ownerId: '86100506' }, { grade: gY })]);
+  const dia0 = (noBanco[0] || []).map((x) => x && x.id).filter(Boolean);
+  checar('duas gravações juntas no mesmo dia: as duas casas ficam', dia0.includes('c-111') && dia0.includes('c-222'), JSON.stringify(noBanco[0]));
+  supa.from = lento;
 
   if (falhas.length) {
     console.error('\nFALHAS (' + falhas.length + '):');
