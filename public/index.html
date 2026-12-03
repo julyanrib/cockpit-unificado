@@ -34723,7 +34723,7 @@ GV2.montar = async function (so, leituraPronta) {
   }
   GV2.preLeitura = null;
   const L = leituraPronta || pre || await GV2.ler(donos, agora);
-  if (!so && !leituraPronta) GV2.guardarTime(donos, L.emails);
+  if (!so && !leituraPronta) { GV2.guardarTime(donos, L.emails); GV2.cedoGuardar(donos, agora.iso, L); }
   GV2.ultimaLeitura = { so: so || null, L: L };
 
   if (!leituraPronta || GV2.novosSemana == null) setTimeout(function () { GV2.lerNovosDaSemana(L).then(function () { if (GV2.estado && GV2.estado.aba === 'rua' && GV2.pintar) GV2.pintar(); }); }, 0);
@@ -35241,12 +35241,69 @@ GV2.ligar = function () {
   if (!GV2.base && !GV2.carregando) GV2.carregar();
   else GV2.pintar();
 };
+
+GV2.cedoQuem = function (donos) {
+  const email = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.email;
+  return email ? String(email).toLowerCase() + '|' + (donos || []).map(String).join(',') : null;
+};
+GV2.cedoServe = function (copia, quem, dia) {
+  return !!(copia && quem && copia.quem === quem && copia.dia === dia && copia.L && typeof copia.L === 'object');
+};
+GV2.cedoLer = function (donos, dia) {
+  if (typeof abrirCedoLigado !== 'function' || !abrirCedoLigado()) return Promise.resolve(null);
+  const quem = GV2.cedoQuem(donos);
+  if (!quem) return Promise.resolve(null);
+  const leitura = abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get('painel-do-gestor');
+      r.onsuccess = function () { ok(GV2.cedoServe(r.result, quem, dia) ? r.result.L : null); };
+      r.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+  return Promise.race([leitura, new Promise(function (ok) { setTimeout(function () { ok(null); }, 400); })]);
+};
+
+GV2.cedoGuardar = function (donos, dia, L) {
+  if (typeof abrirCedoLigado !== 'function' || !abrirCedoLigado() || !L) return;
+  const quem = GV2.cedoQuem(donos);
+  if (!quem) return;
+  setTimeout(function () {
+    abrirCedoBanco().then(function (bd) {
+      bd.transaction(ABRIR_CEDO.loja, 'readwrite').objectStore(ABRIR_CEDO.loja).put({ quem: quem, dia: dia, L: L }, 'painel-do-gestor');
+    }).catch(function (e) { console.log('[gv2 cedo] não guardei a leitura:', e && e.message); });
+  }, 2500);
+};
+
+GV2.cedoAbrir = async function () {
+  try {
+    if (typeof DATA === 'undefined' || !DATA || !DATA.reps) return false;
+    const donos = DATA.reps.filter(function (r) { return r && r.ownerId && !/DESATIVADO/i.test(r.name || ''); }).map(function (r) { return String(r.ownerId); });
+    const Lc = await GV2.cedoLer(donos, GV2.agoraBR().iso);
+    if (!Lc || GV2.base) return false;
+
+    const pre0 = GV2.preLeitura;
+    const b0 = await GV2.montar(undefined, Lc);
+    GV2.preLeitura = pre0;
+    GV2.playbookAtrasado = null;
+    if (GV2.base) return false;
+    if (GV2.pessoasMontar) GV2.pessoasMontar(b0);
+    GV2.base = b0;
+    GV2.pintar();
+    return true;
+  } catch (e) {
+    console.error('[gv2 cedo] a leitura guardada não montou o painel; espero o banco:', e);
+    if (!GV2.telaOk) GV2.base = null;
+    return false;
+  }
+};
 GV2.carregar = async function (manual) {
   if (GV2.carregando) return GV2.carregando;
   if (!GV2.base) GV2.pintarLendo();
   GV2.carregando = (async function () {
     try {
       if (typeof supa === 'undefined' || !supa) throw new Error('sem conexão com o banco');
+
+      if (!GV2.base && !manual) await GV2.cedoAbrir();
       const nova = await GV2.montar();
       if (GV2.pessoasMontar) GV2.pessoasMontar(nova);
 
