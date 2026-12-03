@@ -48111,8 +48111,10 @@ PLV3.dados = function (rep) {
     doFora.forEach(function (it) {
       const x = !it.lead && it.id && typeof PL6_DO_APP !== 'undefined' && PL6_DO_APP ? PL6_DO_APP.get(String(it.id)) : null;
       const nome = (it.lead && it.lead.nome) || (x && x.nome) || 'cliente';
-      if (fora.some(function (o) { return nmF(o.nome) === nmF(nome); })) return;
-      fora.push({ fora: true, nome: nome, chk: null, feita: true, ref: null });
+      const bairro = (it.lead && it.lead.regiao) || (x && x.regiao) || null;
+      const ja = fora.filter(function (o) { return nmF(o.nome) === nmF(nome); })[0];
+      if (ja) { if (!ja.bairro) ja.bairro = bairro; return; }
+      fora.push({ fora: true, nome: nome, chk: null, feita: true, ref: null, bairro: bairro });
     });
 
     const horaVelha = !!(d.hoje && avisos && avisos.conflitoDe && avisos.conflitoDe.fixo && PLV3.hhmm() && String(avisos.conflitoDe.fixo) <= PLV3.hhmm());
@@ -48222,8 +48224,10 @@ PLV3.dados = function (rep) {
 
   const bSel = dias.map(function (d, i) { return regDia[i] || null; });
   const comBairro = function (cs) { return cs.filter(function (c) { return c.bairro; }); };
+
+  const doDia = function (c) { const pl = comBairro(c.planejados); return pl.length ? pl : comBairro(c.fora || []); };
   const usadosB = {};
-  dias.forEach(function (d, i) { const k = bSel[i] || PLV3.bairroMaisComum(comBairro(cartoes[i].planejados)); if (k) usadosB[k] = 1; });
+  dias.forEach(function (d, i) { const k = bSel[i] || PLV3.bairroMaisComum(doDia(cartoes[i])); if (k) usadosB[k] = 1; });
 
   const placar = {};
   semPendentes.concat(alvos).forEach(function (l) { if (!l.bairro || l.semEnd) return; placar[l.bairro] = (placar[l.bairro] || 0) + (l.quente || l.gestor ? 3 : 1); });
@@ -48232,12 +48236,13 @@ PLV3.dados = function (rep) {
 
   const memo = (st.bAuto[segunda] = st.bAuto[segunda] || {});
   dias.forEach(function (d, i) {
-    if (d.feriado || bSel[i] || comBairro(cartoes[i].planejados).length) return;
+
+    if (d.feriado || d.passou || bSel[i] || doDia(cartoes[i]).length) return;
     let k = memo[i] && !usadosB[memo[i]] && placar[memo[i]] ? memo[i] : null;
     if (!k) k = ranking.filter(function (x) { return !usadosB[x]; })[0];
     if (k) { bRota[i] = k; usadosB[k] = 1; memo[i] = k; }
   });
-  const bDia = dias.map(function (d, i) { return PLV3.bairroDoDia(bSel[i], comBairro(cartoes[i].planejados), bRota[i]); });
+  const bDia = dias.map(function (d, i) { return PLV3.bairroDoDia(bSel[i], doDia(cartoes[i]), bRota[i]); });
 
   const contPlan = cartoes.map(function (c) { return c.planejados.length; });
   const cont = st.prop ? PLV3.contComProposta(contPlan, st.prop.itens) : contPlan;
@@ -48898,7 +48903,7 @@ PLV3.bairroPopHTML = function (D) {
   const lab = PLV3.rotDia(D.dias[i]);
   const C = D.cartoes[i];
   const escolhido = D.bSel[i];
-  const auto = PLV3.bairroDoDia(null, C.planejados.filter(function (c) { return c.bairro; }), D.bRota[i]);
+  const auto = PLV3.bairroDoDia(null, (C.planejados.some(function (c) { return c.bairro; }) ? C.planejados : (C.fora || [])).filter(function (c) { return c.bairro; }), D.bRota[i]);
   const stats = {};
   const soma = function (k, campo) { if (!k) return; if (!stats[k]) stats[k] = { k: k, q: 0, s: 0, a: 0, d: 0 }; stats[k][campo]++; };
   D.semPendentes.forEach(function (l) { if (!l.semEnd) soma(l.bairro, l.quente ? 'q' : 's'); });
