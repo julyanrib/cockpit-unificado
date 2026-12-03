@@ -177,8 +177,11 @@ checar('a observação da perda é exigida onde a opção não explica',
   'sem isso os 42% de "Outros" seguem sem uma palavra de explicação');
 
 /* ── 4. as isenções da regra de pulo: Perdido e Reciclagem, nos dois sentidos ─────── */
-checar('servidor: Reciclagem isenta da regra de pulo nos dois sentidos',
-  /if \(String\(novaEtapa\) === ETAPA_RECICLAGEM \|\| atual === ETAPA_RECICLAGEM\) return null;/.test(servidor));
+checar('servidor: qualquer etapa pode ir para a Reciclagem',
+  servidor.indexOf('if (String(novaEtapa) === ETAPA_RECICLAGEM) return null;') >= 0);
+/* 03/12/26: da Reciclagem só se volta para Prospecção ou Visita (a regra em si: testar-saida-da-reciclagem.js) */
+checar('servidor: a saída da Reciclagem não é mais livre',
+  servidor.indexOf('|| atual === ETAPA_RECICLAGEM) return null;') < 0 && servidor.indexOf('SAIDAS_DA_RECICLAGEM.indexOf(String(novaEtapa)) >= 0 ? null') >= 0);
 checar('servidor: Perdido isento da regra de pulo nos dois sentidos',
   /if \(String\(novaEtapa\) === ETAPA_PERDIDO \|\| atual === ETAPA_PERDIDO\) return null;/.test(servidor));
 checar('template: o menu isenta Perdido E Reciclagem (o bug de 17/08 a 01/09 era este)',
