@@ -7667,7 +7667,7 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-veu{position:fixed;inset:0;z-index:9500;background:var(--veu);display:flex;align-items:center;
     justify-content:center;padding:16px;}
   .kb7-janela{background:var(--card);border-radius:22px;box-shadow:var(--shadow-lg);width:min(440px, 100%);
-    max-height:calc(100vh - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;}
+    max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;}
   .kb7-janela.is-larga{width:min(560px, 100%);}
   .kb7-kicker{font:800 10.5px var(--font-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted2);}
   .kb7-janela h4{margin:-6px 0 0;font:800 17px/1.25 var(--font-body);color:var(--ink);overflow-wrap:anywhere;}
@@ -7680,7 +7680,8 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .kb7-chips{display:flex;flex-wrap:wrap;gap:6px;}
   .kb7-chip{min-height:34px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);
     padding:0 12px;font:700 12px var(--font-body);color:var(--ink);cursor:pointer;}
-  .kb7-chip[aria-pressed="true"]{background:var(--dark);border-color:var(--dark);color:#FFFDF8;}
+  .kb7-chip[aria-pressed="true"]{background:var(--inv);border-color:var(--inv);color:var(--inv-fg);}
+  :root[data-tema="escuro"] .kb7-reat{background:rgba(240,168,119,.16);color:#F0A877;}
   /* "Qual bônus?" (18/11/26): 46 opções com nome de parceiro e oferta — em linha virariam um
      muro de pílulas. Lista vertical com rolagem, texto à esquerda, quebra de linha. */
   .kb7-chips.is-lista{flex-direction:column;flex-wrap:nowrap;max-height:240px;overflow-y:auto;padding-right:2px;}
@@ -19283,7 +19284,7 @@ function fn3AbrirRegistro(lead, para, redesenhar) {
       } else if (!exigePasso) {
         /* PERDIDO: sem passo, entao o ramo de baixo diria "proximo passo em Invalid Date"
            — foi o que aconteceu quando a regra passou a isentar o Perdido tambem. */
-        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${esc(coleta.propriedades.motivo_do_perdido || '—')}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
+        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
       } else if (r.demorou) {
         /* A ESPERA ESTOUROU E A CONFIRMAÇÃO PROVOU QUE GRAVOU. Dizer "está em Perdido" sem
            mais nada deixaria o executivo — que viu a tela travar — sem saber se o que ele
@@ -19674,7 +19675,8 @@ function kb7QuadroHTML(r, todos, acesos, laterais, opts) {
     const p = KB7.pendente[String(x.lead.id)];
     if (p) return Object.assign({}, x, { stageId: p.para, pendente: true });
     const q = kb7NaFila(x.lead.id);
-    return q ? Object.assign({}, x, { stageId: q.para, naFila: true }) : x;
+    /* Perdido não tem coluna (auditoria 03/12/26): sem sinal, o cartão sumia do quadro. Fica onde está, com o selo. */
+    return q ? Object.assign({}, x, { stageId: String(q.para) === FN2_ETAPA_PERDIDO ? x.stageId : q.para, naFila: true, filaPara: String(q.para) }) : x;
   });
   if (!KB7.filaTentou && !kb7SemSinal() && kb7LerFila().length) { KB7.filaTentou = true; setTimeout(kb7SubirFila, 0); }
   /* NO FUNIL DO EXECUTIVO O TOPO É UMA LINHA (30/11/26): os três números que acendem os cartões,
@@ -19770,7 +19772,9 @@ function kb7Coluna(col, itens, acesos) {
     if (KB7.filtro === 'regua') return regua != null && Number(x.lead.dias || 0) > regua;
     if (KB7.filtro === 'toque') { const d = v5DiasSemToque(x.lead); return d != null && d >= 7; }
     return true;
-  }).sort((a, b) => kb7Recente(b) - kb7Recente(a) || kb7MaisNovo(a, b) || fn2PorRisco(a, b));
+  /* com a pílula ligada, os acesos sobem (auditoria 03/12/26): ficavam atrás do "+ N cartões" */
+  }).sort((a, b) => (acesos ? (acesos.has(String(b.lead.id)) ? 1 : 0) - (acesos.has(String(a.lead.id)) ? 1 : 0) : 0)
+    || kb7Recente(b) - kb7Recente(a) || kb7MaisNovo(a, b) || fn2PorRisco(a, b));
   const num = KB7_ESCADA.indexOf(col.id) >= 0 ? String(KB7_ESCADA.indexOf(col.id) + 1)
     : col.ganho ? '7' : col.onb ? '8' : '↺';
   /* COLUNA QUASE TODA FORA DA RÉGUA (01/12/26): com 80% ou mais atrasados, repetir o vermelho em cada
@@ -19906,7 +19910,7 @@ function kb7Card(item, acesos, opts) {
       : podeAvancar ? '<button type="button" class="kb7-avanca" data-kb7-avanca="' + esc(id) + '" title="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '" aria-label="Avançar para ' + esc(STAGE_LABELS[prox] || '') + '">→</button>' : '')
     + '</div>'
     + (item.pendente ? '<span class="kb7-selo">a gravar · Desfazer no alto da tela</span>' : '')
-    + (item.naFila ? '<span class="kb7-selo is-fila">na fila · sobe quando o sinal voltar <button type="button" data-kb7-desfila="' + esc(id) + '">cancelar</button></span>' : '')
+    + (item.naFila ? '<span class="kb7-selo is-fila">na fila · ' + (item.filaPara === FN2_ETAPA_PERDIDO ? 'vai para Perdido' : 'sobe') + ' quando o sinal voltar <button type="button" data-kb7-desfila="' + esc(id) + '">cancelar</button></span>' : '')
     + '</article>';
 }
 
@@ -20141,6 +20145,9 @@ document.addEventListener('click', function (ev) {
   const av = ev.target.closest('[data-kb7-avanca]');
   if (av) {
     ev.stopPropagation();
+    /* clique duplo (auditoria 03/12/26): o 1º redesenha, o cartão de baixo sobe para o mesmo lugar e o 2º o avançava */
+    if (Date.now() - (KB7.ultimoAvanco || 0) < 700) return;
+    KB7.ultimoAvanco = Date.now();
     const id = av.getAttribute('data-kb7-avanca');
     const l = KB7.itens[id];
     const cartao = av.closest('[data-kb7-card]');
@@ -20266,14 +20273,18 @@ function kb7Janela(lead, de, para) {
   const ok = veu.querySelector('[data-kb7-j="ok"]');
   const pronto = function () {
     return campos.every((c, i) => !c.obrigatorio || kb7Preenchido(valores[i]))
+      && campos.every((c, i) => c.tipo !== 'volta' || !kb7Preenchido(valores[i]) || String(valores[i]) >= kb7DataDaqui(1))
       && !(para === FN2_ETAPA_PERDIDO && MOTIVOS_QUE_EXIGEM_TEXTO.indexOf(valores[0]) >= 0 && !kb7Preenchido(valores[1]));
   };
   const atualizar = function () { ok.disabled = !pronto(); };
   const fechar = function () { veu.remove(); document.removeEventListener('keydown', aoEsc); };
   const aoEsc = function (e) { if (e.key === 'Escape') fechar(); };
   document.addEventListener('keydown', aoEsc);
+  /* selecionar texto e soltar fora da janela não fecha (auditoria 03/12/26): só o clique que começou no véu */
+  let noVeu = false;
+  veu.addEventListener('mousedown', function (e) { noVeu = e.target === veu; });
   veu.addEventListener('click', function (e) {
-    if (e.target === veu || e.target.closest('[data-kb7-j="cancelar"]')) { fechar(); return; }
+    if ((e.target === veu && noVeu) || e.target.closest('[data-kb7-j="cancelar"]')) { fechar(); return; }
     const chip = e.target.closest('[data-kb7-chip]');
     if (chip) {
       const i = Number(chip.closest('[data-kb7-campo]').getAttribute('data-kb7-campo'));
@@ -20416,7 +20427,8 @@ const KB7_ONB_CAMPOS = [
   { p: 'bonus_escolhido', r: 'Qual bônus?', t: 'varios', ob: true, se: ['indicou_bonus_cliente', 'true'], op: KB7_BONUS.map(function (b) { return [b, b]; }) },
   { p: 'observacoes', r: 'Observações', t: 'area', ph: 'detalhes do onboarding' }
 ];
-const KB7_ANEXO_MAX = 6 * 1024 * 1024;
+/* 3 MB (auditoria 03/12/26): o arquivo vai em base64 no corpo (cresce 1/3) e a função recusa corpo acima de 4,5 MB */
+const KB7_ANEXO_MAX = 3 * 1024 * 1024, KB7_ANEXO_QTD = 5;
 function kb7LerArquivo(arq) {
   return new Promise(function (ok, erro) {
     const fr = new FileReader();
@@ -20438,6 +20450,9 @@ function kb7TamanhoDica(lead) {
   return partes.join(' ');
 }
 function kb7JanelaOnboarding(lead) {
+  /* o que ele já tinha preenchido volta (auditoria 03/12/26): fechar sem querer, ou o envio falhar, apagava os ~15 campos */
+  const rasc = (KB7.rascunhoOnb && KB7.rascunhoOnb[String(lead.id)]) || {};
+  const lv = Object.assign({}, lead, rasc);
   const valor = typeof fn2Valor === 'function' ? fn2Valor(lead) : 0;
   const leitura = function (rot, v, vazio) {
     return '<div class="kb7-ler"><span>' + esc(rot) + '</span><b' + (kb7Preenchido(v) ? '' : ' class="is-vazio"') + '>'
@@ -20445,7 +20460,7 @@ function kb7JanelaOnboarding(lead) {
   };
   const campoHTML = function (c) {
     const rot = '<b class="kb7-falta' + (c.ob ? '' : ' is-livre') + '" data-kb7-ob="' + c.p + '">' + esc(c.r) + (c.ob ? ' · obrigatório' : ' (opcional)') + '</b>';
-    const atual = c.semPre ? '' : lead[c.p];
+    const atual = c.semPre ? (rasc[c.p] || '') : lv[c.p];
     // condicional: nasce escondido; atualizar() mostra quando o campo de que depende pede
     const abre = '<div class="kb7-campo"' + (c.se ? ' data-kb7-se="' + c.p + '" hidden' : '') + '>';
     if (c.t === 'varios') {
@@ -20477,19 +20492,19 @@ function kb7JanelaOnboarding(lead) {
     + '<span class="kb7-secao">O que o onboarding precisa · vai para o negócio no HubSpot</span>'
     + KB7_ONB_CAMPOS.map(campoHTML).join('')
     + '<span class="kb7-secao">Cardápio</span>'
-    + '<div class="kb7-campo"><b class="kb7-falta is-livre">Anexar o cardápio (opcional · .zip, .rar, .pdf ou imagem, até 6 MB)</b>'
+    + '<div class="kb7-campo"><b class="kb7-falta is-livre">Anexar o cardápio (opcional · .zip, .rar, .pdf ou imagem, até 3 MB)</b>'
     +   '<input type="file" class="kb7-input is-arquivo" data-kb7-anexo multiple accept=".zip,.rar,.pdf,.png,.jpg,.jpeg,.webp">'
     +   '<span class="kb7-dica-campo" data-kb7-anexo-info>De preferência uma pasta compactada só. Arquivo maior: mande o link abaixo.</span></div>'
     + '<div class="kb7-campo"><b class="kb7-falta is-livre">Link(s) do cardápio (opcional)</b>'
-    +   '<input type="text" class="kb7-input" data-kb7-onb-campo="links_dos_cardapios" placeholder="https://… (iFood, Drive, site)" value="' + esc(lead.links_dos_cardapios || '') + '"></div>'
+    +   '<input type="text" class="kb7-input" data-kb7-onb-campo="links_dos_cardapios" placeholder="https://… (iFood, Drive, site)" value="' + esc(lv.links_dos_cardapios || '') + '"></div>'
     + '<p class="kb7-faltam" data-kb7-faltam></p>'
     + '<div class="kb7-janela-acoes"><button type="button" class="kb7-btn" data-kb7-j="cancelar">Cancelar</button>'
     + '<button type="button" class="kb7-btn is-acao" data-kb7-j="ok" disabled>Enviar para onboarding</button></div></div>';
   document.body.appendChild(veu);
   const escolha = {};
-  KB7_ONB_CAMPOS.forEach(function (c) { if (c.t === 'chips' && !c.semPre && c.op.some(function (o) { return o[0] === String(lead[c.p]); })) escolha[c.p] = String(lead[c.p]); });
+  KB7_ONB_CAMPOS.forEach(function (c) { const v = c.semPre ? rasc[c.p] : lv[c.p]; if (c.t === 'chips' && c.op.some(function (o) { return o[0] === String(v); })) escolha[c.p] = String(v); });
   KB7_ONB_CAMPOS.forEach(function (c) {
-    if (c.t === 'varios') escolha[c.p] = String(lead[c.p] || '').split(';').filter(function (v) { return c.op.some(function (o) { return o[0] === v; }); });
+    if (c.t === 'varios') escolha[c.p] = String(lv[c.p] || '').split(';').filter(function (v) { return c.op.some(function (o) { return o[0] === v; }); });
   });
   // campo condicional vale (aparece, é exigido e é enviado) só com o valor que o justifica
   const aplica = function (c) { return !c.se || escolha[c.se[0]] === c.se[1]; };
@@ -20512,7 +20527,14 @@ function kb7JanelaOnboarding(lead) {
     veu.querySelector('[data-kb7-faltam]').textContent = f.length ? 'Falta: ' + f.map(x => x[1]).join(', ') + '.' : '';
     veu.querySelector('[data-kb7-j="ok"]').disabled = f.length > 0;
   };
-  const fechar = function () { veu.remove(); document.removeEventListener('keydown', aoEsc); };
+  const guardar = function () {
+    const g = {};
+    KB7_ONB_CAMPOS.forEach(function (c) { const v = valorDe(c); if (v) g[c.p] = v; });
+    const lk = campo('links_dos_cardapios'); if (lk) g.links_dos_cardapios = lk;
+    if (!KB7.rascunhoOnb) KB7.rascunhoOnb = {};
+    KB7.rascunhoOnb[String(lead.id)] = g;
+  };
+  const fechar = function () { try { guardar(); } catch (e) { /* sem rascunho, fecha igual */ } veu.remove(); document.removeEventListener('keydown', aoEsc); };
   const aoEsc = function (e) { if (e.key === 'Escape') fechar(); };
   document.addEventListener('keydown', aoEsc);
   veu.addEventListener('input', atualizar);
@@ -20522,9 +20544,10 @@ function kb7JanelaOnboarding(lead) {
     const info = veu.querySelector('[data-kb7-anexo-info]');
     const arqs = Array.from(inp.files || []);
     const total = arqs.reduce(function (t, a) { return t + a.size; }, 0);
-    if (total > KB7_ANEXO_MAX) {
+    if (total > KB7_ANEXO_MAX || arqs.length > KB7_ANEXO_QTD) {
       anexos = []; inp.value = '';
-      info.textContent = 'Os arquivos somam ' + (total / 1048576).toFixed(1) + ' MB e o limite é 6 MB. Compacte, ou mande o link abaixo.';
+      info.textContent = arqs.length > KB7_ANEXO_QTD ? 'São ' + arqs.length + ' arquivos e o limite é ' + KB7_ANEXO_QTD + '. Junte numa pasta compactada, ou mande o link abaixo.'
+        : 'Os arquivos somam ' + (total / 1048576).toFixed(1) + ' MB e o limite é 3 MB. Compacte, ou mande o link abaixo.';
       info.classList.add('is-erro');
       return;
     }
@@ -20536,8 +20559,11 @@ function kb7JanelaOnboarding(lead) {
       anexos = []; info.textContent = (err && err.message) || 'não consegui ler o arquivo'; info.classList.add('is-erro');
     }
   });
+  /* selecionar texto e soltar fora da janela não fecha (auditoria 03/12/26): só o clique que começou no véu */
+  let noVeu = false;
+  veu.addEventListener('mousedown', function (e) { noVeu = e.target === veu; });
   veu.addEventListener('click', function (e) {
-    if (e.target === veu || e.target.closest('[data-kb7-j="cancelar"]')) { fechar(); return; }
+    if ((e.target === veu && noVeu) || e.target.closest('[data-kb7-j="cancelar"]')) { fechar(); return; }
     const chip = e.target.closest('[data-kb7-chip]');
     if (chip) {
       const grupo = chip.closest('[data-kb7-grupo]').getAttribute('data-kb7-grupo');
@@ -20646,6 +20672,13 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', kb7FirmarPendentes);
 }
 
+function kb7AvisoDoQueFaltou(r, lead, extra) {
+  if (!r || !r.ok || !extra) return null;
+  const nome = '"' + ((lead && lead.name) || 'O negócio') + '"';
+  if (extra.passoAcao && extra.passoData && !r.passoOk) return [nome + ' mudou de etapa, mas o retorno NÃO foi marcado (' + (r.erroPasso || 'sem resposta do HubSpot') + '). Marque o próximo passo no cartão.', 'erro'];
+  if (extra.nota && r.notaOk === false) return [nome + ' mudou de etapa, mas a anotação não foi gravada no HubSpot.', 'atencao'];
+  return null;
+}
 async function kb7Gravar(lead, de, para, props, extra) {
   if (KB7.ultimo) KB7.ultimo.set(String(lead.id), String(para));
   const r = await gravarPassagemOtimista({
@@ -20655,6 +20688,10 @@ async function kb7Gravar(lead, de, para, props, extra) {
   });
   /* a recusa e o conflito já têm aviso: o motor diz o motivo e põe o cartão no lugar */
   if (r && r.ok) kb7RegistrarHistorico(lead, de, para, extra.motivo || null);
+  if (r && r.ok && para === KB7_ONB && KB7.rascunhoOnb) delete KB7.rascunhoOnb[String(lead.id)];
+  /* a etapa gravou mas o retorno ou a nota não (auditoria 03/12/26): passava calado */
+  const aviso = kb7AvisoDoQueFaltou(r, lead, extra);
+  if (aviso && typeof mostrarToast === 'function') mostrarToast(aviso[0], aviso[1]);
   kb7Redesenhar();
   return r;
 }
@@ -20710,8 +20747,21 @@ async function kb7SubirFila() {
           + ' saiu da fila sem gravar: o negócio não está mais no seu funil.', 'atencao');
         continue;
       }
-      if (String(lead.stageId) === String(item.para)) continue;
-      await kb7Gravar(lead, item.de, item.para, item.props || {}, item.extra || {});
+      if (!item.incerto && String(lead.stageId) === String(item.para)) continue;
+      /* nova tentativa: o cartão volta à etapa de saída antes, para o motor ter o "antes" certo se o HubSpot recusar */
+      if (item.incerto && item.de && String(lead.stageId) === String(item.para)) {
+        if (typeof aplicarEtapaNoDataLocal === 'function') aplicarEtapaNoDataLocal(String(item.id), String(item.de), {});
+        lead.stageId = String(item.de);
+      }
+      const r = await kb7Gravar(lead, item.de, item.para, item.props || {}, item.extra || {});
+      /* a rede voltou pela metade (auditoria 03/12/26): "não consegui confirmar" deixava o cartão na etapa nova e
+         ninguém tentava de novo. Volta para a fila (até 3 vezes); se a 1ª tinha ido, o servidor responde com o
+         conflito na própria etapa e nada é escrito duas vezes. */
+      if (r && r.naoSei && (item.tentativas || 0) < 3) {
+        kb7Enfileirar(Object.assign({}, item, { incerto: true, tentativas: (item.tentativas || 0) + 1 }));
+        setTimeout(kb7SubirFila, 30000);
+        break;
+      }
     }
   } finally {
     KB7.subindo = false;
@@ -20719,6 +20769,10 @@ async function kb7SubirFila() {
   }
 }
 if (typeof window !== 'undefined') window.addEventListener('online', function () { kb7SubirFila(); });
+/* fechar a aba com mudança de etapa ainda indo ao HubSpot (auditoria 03/12/26): a seguinte da fila só parte quando a
+   anterior responde, e fechar no meio perdia o movimento calado. O navegador pergunta antes de sair. */
+function kb7TemGravacaoEmCurso() { return (typeof FN_FILA !== 'undefined' && FN_FILA.size > 0) || (typeof FN_GRAVANDO !== 'undefined' && FN_GRAVANDO.size > 0); }
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', function (ev) { if (kb7TemGravacaoEmCurso()) { ev.preventDefault(); ev.returnValue = ''; } });
 
 /* client_stage_changes com a origem e o motivo (0148). Complemento: se falhar, a etapa
    já mudou no HubSpot e o espelho já leva — o histórico do app só fica sem esta linha. */
@@ -35216,7 +35270,9 @@ function passagemNaVez(opts) {
       if (ra && ra.ok) return gravarPassagemOtimista(naVez);
       /* a anterior já devolveu o cartão e já avisou; se ela não soube dizer ("não consegui
          confirmar"), o cartão fica onde ela deixou, e não onde este gesto pôs */
-      if (etapaLocalDoNegocio(id) === para && base.stageId && base.stageId !== para && typeof aplicarEtapaNoDataLocal === 'function') {
+      /* auditoria 03/12/26: só no "não sei". Na recusa a anterior já devolveu o cartão; se a etapa de volta
+         coincidia com a deste gesto (ida e volta), este if o empurrava para a etapa que o HubSpot recusou. */
+      if (ra && ra.naoSei && etapaLocalDoNegocio(id) === para && base.stageId && base.stageId !== para && typeof aplicarEtapaNoDataLocal === 'function') {
         aplicarEtapaNoDataLocal(id, base.stageId, base.props);
       }
       pintar();
@@ -35342,6 +35398,11 @@ async function gravarPassagemOtimista(opts) {
     Object.keys(antes.props).forEach(function (k) { lead[k] = antes.props[k]; });
     redesenhar();
     if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
+    /* o negócio já está onde este gesto queria (a 1ª tentativa tinha gravado): não é conflito a avisar como erro */
+    if (real === para) {
+      if (typeof mostrarToast === 'function') mostrarToast('"' + (lead.name || 'O negócio') + '" já está em ' + ((typeof STAGE_LABELS !== 'undefined' && STAGE_LABELS[real]) || real) + ' no HubSpot.', 'sucesso');
+      return r;
+    }
     if (typeof mostrarToast === 'function') {
       const quem = r.conflito.por ? String(r.conflito.por).split(' ')[0] : 'Alguém';
       mostrarToast(quem + ' já moveu "' + (lead.name || 'o negócio') + '" para '
@@ -35352,6 +35413,7 @@ async function gravarPassagemOtimista(opts) {
   }
   const naoSei = /não consegui confirmar|nao consegui confirmar/i.test(String(r.erro || ''));
   if (naoSei) {
+    r.naoSei = true;
     if (typeof mostrarToast === 'function') {
       mostrarToast('"' + (lead.name || 'O negócio') + '": ' + r.erro
         + ' Deixei o card na etapa nova porque apagar da tela uma mudança que talvez'
@@ -35451,7 +35513,7 @@ async function gravarPassagemDeEtapa(opts) {
   } else {
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok || !data.ok) {
-      saida.erro = (data && data.erro) || 'O HubSpot recusou a mudança.';
+      saida.erro = (data && data.erro) || (resp.status === 413 ? 'O arquivo anexado é grande demais para subir por aqui. Mande o link do cardápio no lugar do anexo.' : 'O HubSpot recusou a mudança.');
       if (resp.status === 409 && data && data.conflito && data.conflito.etapa) saida.conflito = data.conflito;
       return saida;
     }
@@ -35771,7 +35833,7 @@ function abrirPassagemDeEtapa(lead, novaEtapaId, aoConcluir) {
       const passoOk = r.passoOk, erroPasso = r.erroPasso;
       const quantos = Object.keys(coleta.propriedades).length;
       if (!exigePasso) {
-        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${esc(coleta.propriedades.motivo_do_perdido || '—')}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
+        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
       } else if (r.demorou) {
         /* A ESPERA ESTOUROU E A CONFIRMAÇÃO PROVOU QUE GRAVOU. Dizer "está em Perdido" sem
            mais nada deixaria o executivo — que viu a tela travar — sem saber se o que ele
@@ -40918,9 +40980,11 @@ function mostrarToast(mensagem, tipo) {
   const toast = document.createElement('div');
   toast.setAttribute('role', 'status');
   toast.className = 'v5-toast' + (tipo === 'sucesso' ? '' : tipo === 'atencao' ? ' is-atencao' : ' is-erro');
+  /* a mensagem entra como TEXTO (auditoria 03/12/26): nome de negócio com < ou & quebrava o aviso, e marcação vinda do CRM rodava */
   toast.innerHTML = (tipo === 'sucesso' ? v5Icone('check', 16) : '')
-    + '<span style="flex:1;">' + mensagem + '</span>'
+    + '<span style="flex:1;"></span>'
     + '<button type="button" aria-label="Fechar aviso">' + v5Icone('x', 14) + '</button>';
+  toast.querySelector('span').textContent = String(mensagem == null ? '' : mensagem);
   toast.querySelector('button').addEventListener('click', () => toast.remove());
   host.appendChild(toast);
   setTimeout(() => { if (toast.isConnected) toast.remove(); }, tipo === 'sucesso' ? 3400 : 6000);
@@ -41339,6 +41403,8 @@ function v5BarraEtapa(stageId, dias, opcoes) {
 function v5DiasSemToque(lead) {
   const t = lead && lead.ultimaInteracao ? Date.parse(lead.ultimaInteracao) : NaN;
   if (!Number.isFinite(t)) return null;
+  /* dia de calendário em Brasília (auditoria 03/12/26): por janelas de 24 h, o toque de ontem às 18h saía "tocado hoje" às 10h */
+  if (typeof dataBRT === 'function') return Math.max(0, Math.round((Date.parse(dataBRT(new Date()) + 'T12:00:00Z') - Date.parse(dataBRT(new Date(t)) + 'T12:00:00Z')) / 86400000));
   return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 /* O "TOQUE" QUE ERA A TAREFA (16/11/26). ultimaInteracao é a "última atividade" do HubSpot, e uma
