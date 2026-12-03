@@ -49,7 +49,7 @@ checar('servidor: o "não pula fase" segue valendo fora da Reciclagem', typeof s
 
 /* ── a tela: o arrasto (fn2PodeMover) e a regra do quadro (kb7Pode, kb7Proxima) ── */
 const tela = vm.runInNewContext([
-  constante(T, 'FN2_ETAPA_PERDIDO'), constante(T, 'FN2_SAIDAS_DA_RECICLAGEM'), constante(T, 'FN2_FRASE_DA_RECICLAGEM'),
+  constante(T, 'FN2_ETAPA_PERDIDO'), constante(T, 'FN2_SAIDAS_DA_RECICLAGEM'), constante(T, 'FN2_FRASE_DA_RECICLAGEM'), constante(T, 'FN2_FRASE_DO_PERDIDO'),
   constante(T, 'KB7_RECIC'), constante(T, 'KB7_GANHO'), constante(T, 'KB7_ONB'), constante(T, 'KB7_PAGTO'), constante(T, 'KB7_ESCADA'),
   constante(T, 'ORDEM_ETAPAS_FUNIL'),
   funcao(T, 'fn2PodeMover'), funcao(T, 'kb7Pode'), funcao(T, 'kb7Proxima'),
@@ -77,14 +77,40 @@ checar('a seta do cartão na Reciclagem leva a um destino permitido', PERMITIDAS
   checar('tela e servidor concordam em Reciclagem → ' + NOME[p], tela.fn2PodeMover(RECIC, p) === s && (tela.kb7Pode(RECIC, p) === null) === s);
 });
 
+/* ── o Perdido (03/12/26): a volta livre era o atalho Reciclagem → Perdido → etapa adiantada ── */
+const DO_PERDIDO_PODE = [PROSP, VISITA, RECIC];
+DO_PERDIDO_PODE.forEach(p => {
+  checar('servidor: Perdido → ' + NOME[p] + ' passa (o desfazer da perda)', srv(PERDIDO, p) === null, String(srv(PERDIDO, p)));
+  checar('arrasto: Perdido → ' + NOME[p] + ' passa', tela.fn2PodeMover(PERDIDO, p) === true);
+  checar('quadro: Perdido → ' + NOME[p] + ' passa', tela.kb7Pode(PERDIDO, p) === null, String(tela.kb7Pode(PERDIDO, p)));
+});
+PROIBIDAS.concat([ONB]).forEach(p => {
+  checar('servidor: Perdido → ' + NOME[p] + ' é recusado', typeof srv(PERDIDO, p) === 'string', String(srv(PERDIDO, p)));
+  checar('arrasto: Perdido → ' + NOME[p] + ' é recusado', tela.fn2PodeMover(PERDIDO, p) === false);
+  checar('quadro: Perdido → ' + NOME[p] + ' é recusado', typeof tela.kb7Pode(PERDIDO, p) === 'string', String(tela.kb7Pode(PERDIDO, p)));
+});
+PROIBIDAS.forEach(p => checar('quadro e servidor dizem para onde o Perdido pode ir (' + NOME[p] + ')',
+  srv(PERDIDO, p).indexOf('Prospecção, Visita ou Reciclagem') >= 0 && tela.kb7Pode(PERDIDO, p).indexOf('Prospecção, Visita ou Reciclagem') >= 0));
+[PROSP, VISITA, DECISOR, DEMO, NEGOC, PAGTO, RECIC].forEach(d => {
+  checar('servidor: ' + NOME[d] + ' → Perdido continua livre', srv(d, PERDIDO) === null);
+  checar('tela: ' + NOME[d] + ' → Perdido continua livre', tela.fn2PodeMover(d, PERDIDO) === true && tela.kb7Pode(d, PERDIDO) === null);
+});
+/* o atalho inteiro, passo a passo: nenhum caminho por Reciclagem ou Perdido chega adiante de Visita em um gesto */
+[RECIC, PERDIDO].forEach(lateral => PROIBIDAS.forEach(p => {
+  checar('sem atalho: ' + NOME[lateral] + ' → ' + NOME[p], srv(lateral, p) !== null && !tela.fn2PodeMover(lateral, p) && tela.kb7Pode(lateral, p) !== null);
+}));
+checar('menu de etapa: do Perdido os outros destinos ficam desligados', T.indexOf('const bloqueadoPulo = presoNaReciclagem || presoNoPerdido || (') >= 0 && T.indexOf('do Perdido, só Prospecção, Visita ou Reciclagem') >= 0);
+checar('nenhuma frase da tela promete mais que o Perdido volta para qualquer etapa', !/Perdido (volta|devolve) para qualquer etapa|volta para qualquer etapa por aqui/.test(T));
+
 /* ── os dois outros caminhos da tela: o menu de etapa do cartão e a janela de passagem ── */
 checar('menu de etapa: da Reciclagem os outros destinos ficam desligados', /presoNaReciclagem/.test(T) && T.indexOf('da Reciclagem, só Prospecção ou Visita') >= 0);
 const abrir = funcao(T, 'abrirPassagemDeEtapa');
-checar('janela de passagem: recusa antes de abrir', abrir.indexOf('FN2_SAIDAS_DA_RECICLAGEM.indexOf(para) < 0') >= 0 && abrir.indexOf('FN2_FRASE_DA_RECICLAGEM') >= 0);
+checar('janela de passagem: recusa antes de abrir', abrir.indexOf("if (de === '1398311191' && !ehPerdido && FN2_SAIDAS_DA_RECICLAGEM.indexOf(para) < 0) {") >= 0 && abrir.indexOf('FN2_FRASE_DA_RECICLAGEM') >= 0);
+checar('janela de passagem: recusa a saída do Perdido antes de abrir', abrir.indexOf("if (de === ETAPA_PERDIDO_ID && para !== '1398311191' && FN2_SAIDAS_DA_RECICLAGEM.indexOf(para) < 0) {") >= 0 && abrir.indexOf('FN2_FRASE_DO_PERDIDO') >= 0);
 
 if (falhas.length) {
   console.error('FALHAS (' + falhas.length + ' de ' + (ok + falhas.length) + '):');
   falhas.forEach(f => console.error('  ✗ ' + f));
   process.exit(1);
 }
-console.log('Saída da Reciclagem: ' + ok + ' conferências passaram');
+console.log('Saída da Reciclagem e do Perdido: ' + ok + ' conferências passaram');

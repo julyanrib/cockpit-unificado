@@ -182,8 +182,11 @@ checar('servidor: qualquer etapa pode ir para a Reciclagem',
 /* 03/12/26: da Reciclagem só se volta para Prospecção ou Visita (a regra em si: testar-saida-da-reciclagem.js) */
 checar('servidor: a saída da Reciclagem não é mais livre',
   servidor.indexOf('|| atual === ETAPA_RECICLAGEM) return null;') < 0 && servidor.indexOf('SAIDAS_DA_RECICLAGEM.indexOf(String(novaEtapa)) >= 0 ? null') >= 0);
-checar('servidor: Perdido isento da regra de pulo nos dois sentidos',
-  /if \(String\(novaEtapa\) === ETAPA_PERDIDO \|\| atual === ETAPA_PERDIDO\) return null;/.test(servidor));
+checar('servidor: qualquer etapa pode ir para o Perdido',
+  servidor.indexOf('if (String(novaEtapa) === ETAPA_PERDIDO) return null;') >= 0);
+/* 03/12/26: do Perdido só se volta para Prospecção, Visita ou Reciclagem (a regra em si: testar-saida-da-reciclagem.js) */
+checar('servidor: a saída do Perdido não é mais livre',
+  servidor.indexOf('|| atual === ETAPA_PERDIDO) return null;') < 0 && servidor.indexOf('if (atual === ETAPA_PERDIDO) {') >= 0);
 checar('template: o menu isenta Perdido E Reciclagem (o bug de 17/08 a 01/09 era este)',
   /const foraDaEscada = sid === ETAPA_PERDIDO_ID \|\| lead\.stageId === ETAPA_PERDIDO_ID[\s\S]{0,120}?'1398311191'/.test(template));
 checar('template: a passagem de etapa isenta Perdido',
@@ -192,8 +195,8 @@ checar('template: a passagem de etapa isenta Perdido',
 /* ── 5. o arrasto recusa exatamente o que o servidor recusaria ────────────────────── */
 checar('template: fn2PodeMover existe e é o espelho de validarMovimentoEtapa',
   /function fn2PodeMover\(de, para\) \{/.test(template));
-checar('fn2PodeMover libera Perdido nos dois sentidos',
-  /if \(pr === FN2_ETAPA_PERDIDO \|\| d === FN2_ETAPA_PERDIDO\) return true;/.test(template));
+checar('fn2PodeMover libera a ida para o Perdido e restringe a volta',
+  template.indexOf('if (pr === FN2_ETAPA_PERDIDO) return true;') >= 0 && template.indexOf('|| d === FN2_ETAPA_PERDIDO) return true;') < 0);
 checar('fn2PodeMover permite avançar só um degrau (e voltar para qualquer anterior)',
   /return iPara <= iDe \+ 1;/.test(template));
 /* 20/11/26: saíram as checagens do kanban v3 do Meu funil (colunas .fn3-col, cabeçalho, arraste, registro rápido, recém-movido, gavetas de data e valor): o kanban v6 (kb7) o substituiu em 01/10 e a faxina final tirou o v3 morto. */

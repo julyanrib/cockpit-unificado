@@ -12699,6 +12699,8 @@ const FN2_ETAPAS_ABERTAS = FN2_ETAPAS.filter(e => !e.saiu);
 
 const FN2_SAIDAS_DA_RECICLAGEM = ['1395880469', '1396005401'];
 const FN2_FRASE_DA_RECICLAGEM = 'Da Reciclagem o negócio volta para Prospecção ou Visita';
+
+const FN2_FRASE_DO_PERDIDO = 'Do Perdido o negócio volta para Prospecção, Visita ou Reciclagem';
 function fn2PodeMover(de, para) {
   const d = String(de || ''), pr = String(para || '');
   if (!d || !pr || d === pr) return false;
@@ -12706,7 +12708,9 @@ function fn2PodeMover(de, para) {
   if (pr === '1396006162') return false;
 
   if (d === '1395880473') return pr === FN2_ETAPA_PERDIDO || pr === '1398311191';
-  if (pr === FN2_ETAPA_PERDIDO || d === FN2_ETAPA_PERDIDO) return true;
+  if (pr === FN2_ETAPA_PERDIDO) return true;
+
+  if (d === FN2_ETAPA_PERDIDO) return pr === '1398311191' || FN2_SAIDAS_DA_RECICLAGEM.indexOf(pr) >= 0;
 
   if (pr === '1398311191') return true;
 
@@ -13626,7 +13630,7 @@ function fn3AbrirRegistro(lead, para, redesenhar) {
 
     ${exigePasso ? '' : `<div class="fn3-reg-aviso">${para === ETAPA_PERDIDO_ID
       ? 'Perdido não pede próximo passo — o negócio saiu do funil. Se ele voltar a esquentar,'
-        + ' o card na coluna Perdido devolve para qualquer etapa.'
+        + ' o card na coluna Perdido volta para Prospecção, Visita ou Reciclagem.'
       : 'Onboarding não pede próximo passo — o acompanhamento passa a ser da entrega, e'
         + ' tarefa datada aqui seria lixo na sua agenda.'}</div>`}
 
@@ -13739,7 +13743,7 @@ function fn3AbrirRegistro(lead, para, redesenhar) {
         mostrarToast(`"${lead.name}" foi para Enviado Onboarding. O WhatsApp e o card no pipe de entrega são disparados pelo HubSpot agora — o Cockpit gravou só a etapa.`, 'sucesso');
       } else if (!exigePasso) {
 
-        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
+        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para Prospecção, Visita ou Reciclagem.`, 'sucesso');
       } else if (r.demorou) {
 
         mostrarToast(`"${lead.name}" está em ${STAGE_LABELS[para]} ✓ — a resposta do HubSpot demorou`
@@ -13992,7 +13996,7 @@ function kb7Pode(de, para) {
   if (p === FN2_ETAPA_PERDIDO || p === KB7_RECIC) return null;
   if (d === KB7_PAGTO) return 'Travado até o Asaas confirmar · sai só para Reciclagem ou Perdido';
   if (d === KB7_RECIC) return FN2_SAIDAS_DA_RECICLAGEM.indexOf(p) >= 0 ? null : FN2_FRASE_DA_RECICLAGEM;
-  if (d === FN2_ETAPA_PERDIDO) return null;
+  if (d === FN2_ETAPA_PERDIDO) return FN2_SAIDAS_DA_RECICLAGEM.indexOf(p) >= 0 ? null : FN2_FRASE_DO_PERDIDO;
   const iDe = KB7_ESCADA.indexOf(d), iPara = KB7_ESCADA.indexOf(p);
   if (iDe < 0 || iPara < 0) return 'etapa fora do funil';
   if (iPara === iDe + 1) return null;
@@ -25328,7 +25332,8 @@ function abrirEscolhaDeEtapa(lead, aoConcluir) {
         || sid === '1398311191' || lead.stageId === '1398311191';
 
       const presoNaReciclagem = lead.stageId === '1398311191' && sid !== ETAPA_PERDIDO_ID && sid !== '1398311191' && FN2_SAIDAS_DA_RECICLAGEM.indexOf(sid) < 0;
-      const bloqueadoPulo = presoNaReciclagem || (!foraDaEscada && iAtual >= 0 && iDestino > iAtual + 1);
+      const presoNoPerdido = lead.stageId === ETAPA_PERDIDO_ID && sid !== ETAPA_PERDIDO_ID && sid !== '1398311191' && FN2_SAIDAS_DA_RECICLAGEM.indexOf(sid) < 0;
+      const bloqueadoPulo = presoNaReciclagem || presoNoPerdido || (!foraDaEscada && iAtual >= 0 && iDestino > iAtual + 1);
       const campos = CAMPOS_POR_ETAPA[sid] || [];
       const exige = campos.filter(c => c.obrigatorio).length;
       const cor = stageColor(sid);
@@ -25339,6 +25344,7 @@ function abrirEscolhaDeEtapa(lead, aoConcluir) {
         <b style="font-size:12px;flex:1;">${esc(STAGE_LABELS[sid])}</b>
         <span style="font-size:10px;color:var(--ter);">${atual ? 'etapa atual'
           : presoNaReciclagem ? 'da Reciclagem, só Prospecção ou Visita'
+          : presoNoPerdido ? 'do Perdido, só Prospecção, Visita ou Reciclagem'
           : bloqueadoPulo ? 'conclua a etapa anterior'
           : sid === ETAPA_PERDIDO_ID ? 'sai do funil · exige o motivo'
           : sid === '1398311191' ? 'resgate · volta ao funil quando esquentar'
@@ -25390,6 +25396,10 @@ function abrirPassagemDeEtapa(lead, novaEtapaId, aoConcluir) {
     mostrarToast(FN2_FRASE_DA_RECICLAGEM + '. De lá ele avança etapa por etapa.', 'atencao');
     return;
   }
+  if (de === ETAPA_PERDIDO_ID && para !== '1398311191' && FN2_SAIDAS_DA_RECICLAGEM.indexOf(para) < 0) {
+    mostrarToast(FN2_FRASE_DO_PERDIDO + '. De lá ele avança etapa por etapa.', 'atencao');
+    return;
+  }
   if (!ehReciclagem && !ehPerdido && iDe >= 0 && iPara > iDe + 1) {
     mostrarToast('O HubSpot não permite pular fases neste pipeline. Conclua a próxima etapa primeiro.', 'atencao');
     return;
@@ -25422,7 +25432,7 @@ function abrirPassagemDeEtapa(lead, novaEtapaId, aoConcluir) {
       <span class="pe-pulso" style="background:${corPara};color:${corPara};"></span>
     </div>
     ${(para === ETAPA_PERDIDO_ID || para === '1398311191') ? avisoDoMinimoHTML(lead) : ''}
-    ${para === ETAPA_PERDIDO_ID ? `<div style="background:var(--red-soft);color:var(--red);border-radius:var(--r-md);padding:11px 13px;font-size:12px;font-weight:700;line-height:1.5;margin-bottom:14px;">Sai do funil e entra na sua assinatura de perda — é assim que "Preço" e "Sem retorno" deixam de ser palpite na Daily. Perda por engano se desfaz: o negócio volta para qualquer etapa por aqui mesmo.</div>`
+    ${para === ETAPA_PERDIDO_ID ? `<div style="background:var(--red-soft);color:var(--red);border-radius:var(--r-md);padding:11px 13px;font-size:12px;font-weight:700;line-height:1.5;margin-bottom:14px;">Sai do funil e entra na sua assinatura de perda — é assim que "Preço" e "Sem retorno" deixam de ser palpite na Daily. Perda por engano se desfaz: o negócio volta para Prospecção, Visita ou Reciclagem por aqui mesmo.</div>`
       : voltando ? `<div style="background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r-md);padding:11px 13px;font-size:12px;font-weight:700;line-height:1.5;margin-bottom:14px;">Voltar etapa é registro de realidade, não erro — mas o gestor vê o movimento na Semana. Se foi engano, feche aqui mesmo.</div>` : ''}
     ${campos.length ? `
       <div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted2);margin-bottom:9px;">O que ${esc(STAGE_LABELS[para])} exige</div>
@@ -25521,7 +25531,7 @@ function abrirPassagemDeEtapa(lead, novaEtapaId, aoConcluir) {
       const passoOk = r.passoOk, erroPasso = r.erroPasso;
       const quantos = Object.keys(coleta.propriedades).length;
       if (!exigePasso) {
-        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para qualquer etapa.`, 'sucesso');
+        mostrarToast(`"${lead.name}" saiu do funil como PERDIDO no HubSpot · motivo: ${coleta.propriedades.motivo_do_perdido || '—'}. Entra na sua assinatura de perda; se foi engano, o card na coluna Perdido volta para Prospecção, Visita ou Reciclagem.`, 'sucesso');
       } else if (r.demorou) {
 
         mostrarToast(`"${lead.name}" está em ${STAGE_LABELS[para]} ✓ — a resposta do HubSpot demorou`
