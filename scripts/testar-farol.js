@@ -91,7 +91,8 @@ conferir('dado que esperou entra no clique, sem buscar de novo',
   'ele já está na mão; buscar outra vez são 933 kB e um segundo de espera por nada');
 
 /* ── 4. DEPOIS DE APLICAR, A TELA INTEIRA CONTA A MESMA HISTÓRIA ─────────────────── */
-const aplicar = tpl.slice(tpl.indexOf('function farolAplicar(dados)'),
+// 03/12/26: ganhou o segundo argumento `calado` (a conferência da abertura não avisa); o corpo é o mesmo
+const aplicar = tpl.slice(tpl.indexOf('function farolAplicar(dados, calado)'),
   tpl.indexOf('function farolAviso(mostrar)'));
 
 conferir('o dado novo entra no MESMO objeto DATA',

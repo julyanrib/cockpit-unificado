@@ -10707,6 +10707,100 @@ function prazoDoLogin(promessa, ms, rotulo) {
   ]);
 }
 
+const ABRIR_CEDO = { banco: 'cockpit-abrir-cedo', loja: 'carga', chave: 'ultima' };
+function abrirCedoLigado() { try { return localStorage.getItem('cockpit_abrir_cedo') !== '0' && typeof indexedDB !== 'undefined'; } catch (e) { return false; } }
+function abrirCedoDia(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d || new Date()); }
+function abrirCedoQuem(email) { return String(email || '').toLowerCase() + '|' + v5EnderecoDosDados(); }
+
+function abrirCedoServe(copia, email, agora) {
+  return !!(copia && copia.quem === abrirCedoQuem(email) && copia.dia === abrirCedoDia(agora)
+    && copia.corpo && copia.corpo.dados && copia.corpo.sessao && copia.corpo.sessao.role);
+}
+function abrirCedoBanco() {
+  return new Promise(function (ok, erro) {
+    const p = indexedDB.open(ABRIR_CEDO.banco, 1);
+    p.onupgradeneeded = function () { p.result.createObjectStore(ABRIR_CEDO.loja); };
+    p.onsuccess = function () { ok(p.result); };
+    p.onerror = function () { erro(p.error); };
+    p.onblocked = function () { erro(new Error('bloqueado')); };
+  });
+}
+
+function abrirCedoLer(email) {
+  if (!abrirCedoLigado()) return Promise.resolve(null);
+  const leitura = abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const r = bd.transaction(ABRIR_CEDO.loja).objectStore(ABRIR_CEDO.loja).get(ABRIR_CEDO.chave);
+      r.onsuccess = function () { ok(abrirCedoServe(r.result, email, new Date()) ? r.result.corpo : null); };
+      r.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+  return Promise.race([leitura, new Promise(function (ok) { setTimeout(function () { ok(null); }, 400); })]);
+}
+function abrirCedoGuardar(email, corpo) {
+  if (!abrirCedoLigado() || !corpo || !corpo.dados || !corpo.sessao) return;
+  const quem = abrirCedoQuem(email), dia = abrirCedoDia();
+  abrirCedoBanco().then(function (bd) {
+    bd.transaction(ABRIR_CEDO.loja, 'readwrite').objectStore(ABRIR_CEDO.loja)
+      .put({ quem: quem, dia: dia, corpo: { dados: corpo.dados, sessao: corpo.sessao } }, ABRIR_CEDO.chave);
+  }).catch(function (e) { console.log('[abrir cedo] não guardei a cópia:', e && e.message); });
+}
+function abrirCedoApagar() {
+  try { return abrirCedoBanco().then(function (bd) {
+    return new Promise(function (ok) {
+      const tx = bd.transaction(ABRIR_CEDO.loja, 'readwrite'); tx.objectStore(ABRIR_CEDO.loja).clear();
+      tx.oncomplete = function () { ok(); }; tx.onerror = function () { ok(); };
+    });
+  }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+}
+
+async function abrirCedoConferir(pedido, email) {
+  let resp = null, corpo = null;
+  try { resp = await pedido; corpo = await resp.json().catch(function () { return null; }); }
+  catch (e) { console.log('[abrir cedo] sem resposta do servidor; sigo com o dado guardado:', e && e.message); return; }
+  if (!resp.ok) {
+
+    if (resp.status === 401 || resp.status === 403) {
+      await abrirCedoApagar();
+      if (supa) await supa.auth.signOut({ scope: 'local' }).catch(function () {});
+      location.reload();
+    } else console.log('[abrir cedo] /api/dados respondeu ' + resp.status + '; sigo com o dado guardado.');
+    return;
+  }
+  if (!corpo || !corpo.dados || !corpo.sessao) return;
+  abrirCedoGuardar(email, corpo);
+  if (hidratadoPara !== email) return;
+
+  if (JSON.stringify(sessaoAtual) !== JSON.stringify(corpo.sessao)) {
+    let ja = false;
+    try { ja = sessionStorage.getItem('cockpit_abrir_cedo_recarregou') === '1'; sessionStorage.setItem('cockpit_abrir_cedo_recarregou', '1'); } catch (e) { ja = true; }
+    if (!ja) { location.reload(); return; }
+    sessaoAtual = corpo.sessao;
+  }
+
+  if (farolPodeAplicar() && !telaDePlanejarAberta()) farolAplicar(corpo.dados, true);
+  else { FAROL_DADO_ESPERANDO = corpo.dados; FAROL_PENDENTE = true; farolAviso(true); }
+}
+
+function aplicarCargaDaSessao(corpo, email) {
+    Object.assign(DATA, corpo.dados);
+    if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
+    sessaoAtual = corpo.sessao;
+
+    if (typeof repForaDoTimeCosturar === 'function') repForaDoTimeCosturar();
+    hidratadoPara = email;
+
+    if (typeof farolLigar === 'function') farolLigar();
+
+    if (typeof aoVivoLigar === 'function') aoVivoLigar();
+    reidratarPosLogin();
+    mostrarApp();
+
+    if (typeof v5AbrirSistemaSePedido === 'function') v5AbrirSistemaSePedido();
+
+    setTimeout(v5PreencherCamadaDaRua, 400);
+}
+
 async function hidratarSessao(email) {
 
   if (DATA.shellProtegido) {
@@ -10726,9 +10820,16 @@ async function hidratarSessao(email) {
 
         if (typeof GV2 !== 'undefined' && GV2.preler && data.session.user && !GV2.preLeitura && !v5VisaoExecutivo()) GV2.preler(data.session.user.email);
       } catch (e) {}
-      const resp = await prazoDoLogin(
-        fetch(v5EnderecoDosDados(), { headers: { Authorization: 'Bearer ' + token } }),
-        PRAZO_DA_CARGA, 'a carga dos seus dados');
+
+      const pedidoDaCarga = fetch(v5EnderecoDosDados(), { headers: { Authorization: 'Bearer ' + token } });
+      const copia = await abrirCedoLer(email);
+      if (copia) {
+        let abriu = false;
+        try { aplicarCargaDaSessao(copia, email); abriu = true; }
+        catch (e) { console.error('[abrir cedo] a cópia não montou a tela; espero o servidor:', e); hidratadoPara = null; abrirCedoApagar(); }
+        if (abriu) { abrirCedoConferir(pedidoDaCarga, email); return; }
+      }
+      const resp = await prazoDoLogin(pedidoDaCarga, PRAZO_DA_CARGA, 'a carga dos seus dados');
       corpo = await resp.json().catch(() => ({}));
       if (!resp.ok) {
 
@@ -10751,22 +10852,8 @@ async function hidratarSessao(email) {
       return;
     }
 
-    Object.assign(DATA, corpo.dados);
-    if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
-    sessaoAtual = corpo.sessao;
-
-    if (typeof repForaDoTimeCosturar === 'function') repForaDoTimeCosturar();
-    hidratadoPara = email;
-
-    if (typeof farolLigar === 'function') farolLigar();
-
-    if (typeof aoVivoLigar === 'function') aoVivoLigar();
-    reidratarPosLogin();
-    mostrarApp();
-
-    if (typeof v5AbrirSistemaSePedido === 'function') v5AbrirSistemaSePedido();
-
-    setTimeout(v5PreencherCamadaDaRua, 400);
+    aplicarCargaDaSessao(corpo, email);
+    abrirCedoGuardar(email, corpo);
     return;
   }
 
@@ -11268,7 +11355,7 @@ async function farolBuscarEAplicar(pedido) {
   if (FAROL_PENDENTE && farolPodeAplicar() && !telaDePlanejarAberta()) { FAROL_PENDENTE = false; farolBuscarEAplicar(); }
 }
 
-function farolAplicar(dados) {
+function farolAplicar(dados, calado) {
 
   Object.assign(DATA, dados);
   if (typeof repsSemMetaInventada === 'function') repsSemMetaInventada();
@@ -11293,7 +11380,8 @@ function farolAplicar(dados) {
     try { preencherCabecalhoRodape(); }
     catch (e) { console.log('[farol] cabeçalho não repintou:', e && e.message); }
   }
-  if (typeof mostrarToast === 'function') {
+
+  if (!calado && typeof mostrarToast === 'function') {
     mostrarToast('Dados do CRM atualizados agora — o que você está vendo é desta rodada.', 'sucesso');
   }
 }
@@ -28307,6 +28395,8 @@ function abrirPerfilDrawer() {
 document.getElementById('perfilSairBtn').addEventListener('click', async () => {
 
   if (supa) await supa.auth.signOut({ scope: 'local' }).catch(() => {});
+
+  if (typeof abrirCedoApagar === 'function') await abrirCedoApagar();
   location.reload();
 });
 
