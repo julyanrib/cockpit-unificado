@@ -188,9 +188,12 @@ async function conferir() {
       const vistos = new Set();
       const slots = (Array.isArray(dia) ? dia : []).filter((s) => s && typeof s === 'object' && s.fora !== true && /^(c|n|r|m|l)-/.test(String(s.id || '')))
         .filter((s) => { const k = /^(c|r)-/.test(s.id) ? s.id.slice(2) : s.id; if (vistos.has(k)) return false; vistos.add(k); return true; });
-      doDia.push({ owner: String(p.owner_id), slots: slots });
+      /* a visita fora do plano não é plano, mas a parada dela existe na rota: ela consome a própria parada, senão sobra
+         como "parada sem negócio" (o que a conferência das 13h de 03/12/26 acusou para Sandro, André e Rodrigo) */
+      const fora = (Array.isArray(dia) ? dia : []).filter((s) => s && typeof s === 'object' && s.fora === true && /^(c|r)-/.test(String(s.id || ''))).map((s) => s.id.slice(2));
+      doDia.push({ owner: String(p.owner_id), slots: slots, fora: fora });
     });
-    const deals = [...new Set([].concat(...doDia.map((x) => x.slots)).filter((s) => /^(c|r)-/.test(s.id)).map((s) => s.id.slice(2)))];
+    const deals = [...new Set([].concat(...doDia.map((x) => x.slots)).filter((s) => /^(c|r)-/.test(s.id)).map((s) => s.id.slice(2)).concat(...doDia.map((x) => x.fora)))];
     const pinos = {};
     const negocios = {};
     for (let i = 0; i < deals.length; i += 100) {
@@ -226,6 +229,8 @@ async function conferir() {
         const semEndereco = !n.latitude && !n.logradouro;
         if (!novo && !semEndereco) itens.push({ tipo: 'plano', texto: nomeDe(x.owner) + ': ' + nome(deal) + ' tem endereço no HubSpot, mas não virou ponto no mapa (fica fora da rota).' });
       });
+      /* depois do plano: só o que sobrou na rota pode ser a parada de uma visita fora do plano */
+      x.fora.forEach((deal) => { const pino = pinos[deal]; const k = pino ? livres.indexOf(pino.id) : -1; if (k >= 0) livres.splice(k, 1); });
       if (novas !== livres.length) itens.push({ tipo: 'plano', texto: nomeDe(x.owner) + ': ' + novas + ' contas novas hoje no Planejamento e ' + livres.length + ' paradas sem negócio na rota do app.' });
     });
     checado.planos = doDia.length;
