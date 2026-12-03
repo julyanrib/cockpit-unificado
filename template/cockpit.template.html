@@ -49020,7 +49020,7 @@ GV2.montar = async function (so, leituraPronta) {
      não espera por ela); quando chega, repinta se a Rua estiver aberta */
   /* 07/11/26: a remontagem do playbook atrasado (leituraPronta) usa a MESMA leitura: a conta já foi feita na
      primeira montagem e daria o mesmo número; refazer eram 2 idas ao banco a mais em toda abertura do gestor. */
-  if (!leituraPronta || GV2.novosSemana == null) setTimeout(function () { GV2.lerNovosDaSemana(L).then(function () { if (GV2.estado && GV2.estado.aba === 'rua' && GV2.pintar) GV2.pintar(); }); }, 0);
+  if ((!leituraPronta || GV2.novosSemana == null) && !GV2.cedoMontando) setTimeout(function () { GV2.lerNovosDaSemana(L).then(function () { if (GV2.estado && GV2.estado.aba === 'rua' && GV2.pintar) GV2.pintar(); }); }, 0);
   if (L.rotaSem && !L.rotaSem.erro && L.visSem && !L.visSem.erro && GV2.rota) {
     const segL = GV2.segundaDe(agora.iso);
     GV2.rota.cache[segL] = { estado: 'ok', itens: L.rotaSem.data || [], visitas: (L.visSem && L.visSem.data) || [] };
@@ -49654,7 +49654,9 @@ GV2.cedoAbrir = async function () {
     /* GV2.montar zera a pré-leitura do login e pode marcar o playbook como atrasado: os dois são da leitura
        de verdade, que ainda vem. Guarda e devolve, para ela não sair duas vezes ao banco. */
     const pre0 = GV2.preLeitura;
-    const b0 = await GV2.montar(undefined, Lc);
+    GV2.cedoMontando = true; /* a montagem com a cópia não vai ao banco: os recém-abertos saem na de verdade */
+    let b0 = null;
+    try { b0 = await GV2.montar(undefined, Lc); } finally { GV2.cedoMontando = false; }
     GV2.preLeitura = pre0;
     GV2.playbookAtrasado = null;
     if (GV2.base) return false;

@@ -264,7 +264,7 @@ checar('o briefing de quatro abas decorativas não voltou',
     const iAb = template.indexOf('GV2.cedoAbrir = async function');
     const abrir = iAb < 0 ? '' : template.slice(iAb, template.indexOf('GV2.carregar = async function', iAb));
     checar('gestor cedo: a pré-leitura do login volta ao lugar depois da montagem com a cópia',
-      abrir.indexOf('const pre0 = GV2.preLeitura;') > -1 && abrir.indexOf('GV2.preLeitura = pre0;') > abrir.indexOf('await GV2.montar(undefined, Lc)'),
+      abrir.indexOf('const pre0 = GV2.preLeitura;') > -1 && abrir.indexOf('GV2.preLeitura = pre0;') > abrir.indexOf('await GV2.montar(undefined, Lc);'),
       'a leitura de verdade sairia duas vezes ao banco em toda abertura');
     checar('abrir cedo: sair da conta apaga a cópia',
       sair.includes('abrirCedoApagar()'), 'o dado do CRM ficaria no aparelho de quem saiu');
