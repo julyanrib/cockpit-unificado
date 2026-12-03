@@ -611,7 +611,7 @@ const clicar = (GV2, a) => { const p = a.split(':'); return GV2.v8Comando(p[0], 
     const hp = GP.tsPlHTML(GP.tn.M, GP.tsT(GP.tc.M));
     checar('cada controle da janela tem chave de foco, e o diálogo aponta para o título', /aria-labelledby="ts-pl-tit"/.test(hp) && /data-gv2-acc="ts:pl:dia:/.test(hp) && /data-gv2-acc="ts:pl:quem:/.test(hp) && /data-gv2-acc="ts:pl:marca:/.test(hp));
     /* o número da porta na janela é o mesmo do pino */
-    const P0 = GP.tsPortas(b, b.donoId);
+    const P0 = GP.tsPortas(b, GP.tsPlDe(b));
     checar('o número de cada porta na janela é o do pino no mapa', (P0.itens || []).every((x, i) => hp.indexOf('<i class="ts-num">' + (i + 1) + '</i><span><b>' + GP.e(x.nome)) > 0), JSON.stringify((P0.itens || []).map(x => x.nome)));
     /* o Desfazer aparece também fora da aba */
     clicar(GP, 'ts:pl:ok'); const aba0 = GP.estado.aba; GP.estado.aba = 'pessoas';
