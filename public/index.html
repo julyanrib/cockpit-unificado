@@ -19485,10 +19485,23 @@ let agendaAgendadosLocal = [];
 
 let agwNovoAberto = null;
 
+async function pl6GradeDaSemana(rep, semana) {
+  if (!DATA.supabase || !supa) return null;
+  const r = await supa.from('planos_semanais').select('grade')
+    .eq('owner_id', String(rep.ownerId)).eq('data_segunda', String(semana)).limit(1);
+  if (r.error) { console.error('Plano semanal, leitura do espelho:', r.error.message); return null; }
+  const g = r.data && r.data[0] && Array.isArray(r.data[0].grade) ? r.data[0].grade : null;
+  if (!g || g.length !== PL6_DIAS_UTEIS) return pl6GradeVazia();
+  return g.map(function (col) {
+    const arr = Array.isArray(col) ? col.slice() : [];
+    while (arr.length < PL6_SLOTS) arr.push(null);
+    return arr;
+  });
+}
+
 async function pl6TirarDaSemana(rep, semana, idNaGrade) {
-  const leu = await pl6Carregar(rep, semana);
-  if (!leu || leu.ok === false) return false;
-  const g = pl6GradeDoPlano();
+  const g = await pl6GradeDaSemana(rep, semana);
+  if (!g) return false;
   let tirou = false;
   for (let d = 0; d < g.length; d++) {
     for (let sl = 0; sl < g[d].length; sl++) {
@@ -19546,7 +19559,9 @@ async function espelharPassoNoPlanoSemanal(lead, dataISO, hora, ownerId) {
   if (leu && leu.ok === false) {
     return { erro: 'não consegui ler seu plano da semana (' + (leu.motivo || 'motivo não informado') + ')' };
   }
-  const grade = pl6GradeDoPlano();
+
+  const grade = await pl6GradeDaSemana(rep, semanaDaTarefa);
+  if (!grade) return { erro: 'não consegui ler seu plano da semana' };
 
   let tirouDe = null;
   for (let d = 0; d < grade.length; d++) {

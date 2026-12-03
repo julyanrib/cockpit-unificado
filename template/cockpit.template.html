@@ -27179,10 +27179,30 @@ let agwNovoAberto = null;
 
    So le e so grava quando ACHA: uma remarcacao dentro da mesma semana nao paga leitura
    nenhuma a mais, e semana sem o negocio nao e reescrita a toa. */
+/* ══ A GRADE DA SEMANA QUE VAI SER ESCRITA, LIDA DO BANCO (03/12/26) ═════════════════
+   O espelho lia a semana pelo pl6Plano do módulo, e esse pl6Plano é o MESMO que a tela usa.
+   Uma recarga da tela no meio (o "ao vivo" dispara quando o próprio espelho grava a outra
+   semana) trocava o pl6Plano de volta para a semana da tela, e a semana inteira dela, com
+   as visitas já feitas, era gravada por cima da semana do passo. Medido na produção: o
+   Júlio marcou um passo para 02/12 em 27/11, e a quinta 03/12 nasceu com as três visitas
+   "fora do plano, feitas" da quinta 26/11. Aqui a leitura é local: ninguém troca no meio. */
+async function pl6GradeDaSemana(rep, semana) {
+  if (!DATA.supabase || !supa) return null;
+  const r = await supa.from('planos_semanais').select('grade')
+    .eq('owner_id', String(rep.ownerId)).eq('data_segunda', String(semana)).limit(1);
+  if (r.error) { console.error('Plano semanal, leitura do espelho:', r.error.message); return null; }
+  const g = r.data && r.data[0] && Array.isArray(r.data[0].grade) ? r.data[0].grade : null;
+  if (!g || g.length !== PL6_DIAS_UTEIS) return pl6GradeVazia();
+  return g.map(function (col) {
+    const arr = Array.isArray(col) ? col.slice() : [];
+    while (arr.length < PL6_SLOTS) arr.push(null);
+    return arr;
+  });
+}
+
 async function pl6TirarDaSemana(rep, semana, idNaGrade) {
-  const leu = await pl6Carregar(rep, semana);
-  if (!leu || leu.ok === false) return false;
-  const g = pl6GradeDoPlano();
+  const g = await pl6GradeDaSemana(rep, semana);
+  if (!g) return false;
   let tirou = false;
   for (let d = 0; d < g.length; d++) {
     for (let sl = 0; sl < g[d].length; sl++) {
@@ -27275,7 +27295,9 @@ async function espelharPassoNoPlanoSemanal(lead, dataISO, hora, ownerId) {
   if (leu && leu.ok === false) {
     return { erro: 'não consegui ler seu plano da semana (' + (leu.motivo || 'motivo não informado') + ')' };
   }
-  const grade = pl6GradeDoPlano();
+  /* a grade vem do banco, da semana do passo, e não do pl6Plano que a tela pode ter trocado */
+  const grade = await pl6GradeDaSemana(rep, semanaDaTarefa);
+  if (!grade) return { erro: 'não consegui ler seu plano da semana' };
 
   /* SAI DE ONDE ESTAVA: a data do passo é o plano novo, então ele MUDA de lugar em vez
      de aparecer duas vezes na mesma semana. */

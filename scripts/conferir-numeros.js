@@ -182,7 +182,13 @@ async function conferir() {
     planos.forEach((p) => {
       if (donos.indexOf(String(p.owner_id)) < 0) return;
       const dia = Array.isArray(p.grade) ? p.grade[di] : null;
-      doDia.push({ owner: String(p.owner_id), slots: (Array.isArray(dia) ? dia : []).filter((s) => s && typeof s === 'object' && /^(c|n|r|m|l)-/.test(String(s.id || ''))) });
+      /* 03/12/26: a visita feita fora do plano (fora: true) não é plano (a mesma regra do itens_do_plano, 0290), e o
+         mesmo lugar duas vezes no dia (follow às 16h e de novo às 18h) é UMA parada na rota. Contar os dois dava
+         "está no Planejamento e não está na rota" para quem estava nos dois. */
+      const vistos = new Set();
+      const slots = (Array.isArray(dia) ? dia : []).filter((s) => s && typeof s === 'object' && s.fora !== true && /^(c|n|r|m|l)-/.test(String(s.id || '')))
+        .filter((s) => { const k = /^(c|r)-/.test(s.id) ? s.id.slice(2) : s.id; if (vistos.has(k)) return false; vistos.add(k); return true; });
+      doDia.push({ owner: String(p.owner_id), slots: slots });
     });
     const deals = [...new Set([].concat(...doDia.map((x) => x.slots)).filter((s) => /^(c|r)-/.test(s.id)).map((s) => s.id.slice(2)))];
     const pinos = {};
