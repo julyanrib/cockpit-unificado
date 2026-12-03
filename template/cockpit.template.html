@@ -11386,6 +11386,8 @@ button.pl7-regra:hover{box-shadow:inset 0 0 0 1.5px #E51A31;}
 .pv3 *::-webkit-scrollbar-thumb{background:transparent;border-radius:6px;}
 .pv3 *:hover::-webkit-scrollbar-thumb{background:var(--gv2-line-btn);}
 .pv3-ellip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 03/12/26 (auditoria visual): na grade, contexto e nome de quem ficou para trás quebram linha em vez de cortar */
+.pv3-c-ctx .pv3-ellip,.pv3-atras .pv3-ellip{white-space:normal;overflow-wrap:anywhere;}
 /* o título */
 .pv3-tit{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none;min-height:30px;padding-top:4px;}
 .pv3-tit-sem{font:500 12.5px var(--gv2-font);color:var(--gv2-dim);}
@@ -11601,7 +11603,7 @@ button.pl7-regra:hover{box-shadow:inset 0 0 0 1.5px #E51A31;}
 .pv3-c.is-saiu .pv3-c-nome{text-decoration:line-through;}
 .pv3-c-1{display:flex;align-items:flex-start;gap:6px;width:100%;}
 .pv3-c-ord{flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:var(--gv2-chip);color:var(--gv2-mute);display:grid;place-items:center;font:700 9.5px/1 var(--gv2-font);font-style:normal;}
-.pv3-c-nome{flex:1;min-width:0;font:600 12.5px/1.3 var(--gv2-font);color:var(--gv2-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal;hyphens:none;}
+.pv3-c-nome{flex:1;min-width:0;font:600 12.5px/1.3 var(--gv2-font);color:var(--gv2-ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal;hyphens:none;}
 .pv3-c-acts{flex:none;display:none;gap:2px;margin:-3px -2px 0 0;}
 .pv3-c:hover .pv3-c-acts,.pv3-c:focus-within .pv3-c-acts,.pv3-c-acts.is-sempre{display:flex;}
 .pv3-c-ic{width:22px;height:22px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--gv2-mute);font:600 12px/1 var(--gv2-font);}
@@ -13570,7 +13572,8 @@ button.gv2-t4-gl{cursor:pointer;} button.gv2-t4-gl:hover{background:var(--gv2-ho
   .gv2 .gv2-nav-pe .gv2-nav-conf{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;}
   .gv2 .gv2-nav-pe button.gv2-quem{width:auto;flex:none;}
   /* a página inteira rola (o cabeçalho sobe junto) e termina acima da barra de baixo */
-  .gv2 > .gv2-main{padding:12px 12px calc(70px + env(safe-area-inset-bottom,0px));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;gap:12px;}
+  /* 03/12/26 (auditoria visual): +40 px para o fim da página passar da bolha da Hubia (60 px, presa no canto) */
+  .gv2 > .gv2-main{padding:12px 12px calc(110px + env(safe-area-inset-bottom,0px));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;gap:12px;}
   .gv2 > .gv2-main > .gv2-corpo{overflow:visible;flex:none;min-height:0;}
   .gv2-cab h1{font-size:22px;}
   .gv2-corpo > *,.gv2-corpo > * > *{min-width:0;max-width:100%;}
@@ -17847,6 +17850,8 @@ function reciclagemEm(lead) {
   const reps = Array.isArray(DATA.reps) ? DATA.reps : Object.values(DATA.reps || {});
   const dono = reps.find(function (r) { return r && String(r.ownerId) === String(lead.ownerId); });
   if (!dono || dono.foraDoTime) return null;
+  /* 03/12/26: a carteira do gestor não entra no servidor (só papel rep ou quem conta no time) — o aviso também não */
+  if (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.role === 'manager' && String(sessaoAtual.ownerId) === String(lead.ownerId)) return null;
   if (typeof leadTemProximoPasso === 'function' && leadTemProximoPasso(lead)) return null;
   return Math.max(1, RECICLA_DIAS + 1 - dias);
 }
@@ -49482,6 +49487,20 @@ GV2.mapa = {
       + (mostraRot ? '<span class="gv2-mapa-rot is-v5"><b>' + GV2.e(GV2.prim(p.nome) + ' · ' + (GV2.temRua(p) ? GV2.visHoje(p) + ' da meta' : 'sem rota')) + '</b></span>' : '');
     return b;
   },
+  desempilhar: function (el) {
+    const rots = Array.prototype.slice.call(el.querySelectorAll('.gv2-mapa-pin .gv2-mapa-rot'));
+    rots.forEach(function (r) { r.style.visibility = ''; });
+    /* o destacado (opacidade cheia quando há destaque) fica por cima; depois a ordem da lista */
+    const peso = function (r) { const b = r.closest('.gv2-mapa-pin'); return b && b.style.opacity === '1' ? 0 : 1; };
+    const ordem = rots.map(function (r, i) { return { r: r, i: i, p: peso(r) }; }).sort(function (a, b) { return a.p - b.p || a.i - b.i; });
+    const ficam = [];
+    ordem.forEach(function (o) {
+      const c = o.r.getBoundingClientRect();
+      if (!c.width) return;
+      const bate = ficam.some(function (k) { return c.left < k.right + 2 && c.right > k.left - 2 && c.top < k.bottom + 2 && c.bottom > k.top - 2; });
+      if (bate) o.r.style.visibility = 'hidden'; else ficam.push(c);
+    });
+  },
   /* sem Google (fora do PWA, sem chave): projeção simples dos pontos na caixa */
   simples: function (el, pessoas) {
     const pts = [];
@@ -49578,6 +49597,10 @@ GV2.mapa = {
       pin.style.transform = 'none';
       g.itens.push(new maps.marker.AdvancedMarkerElement({ map: g.mapa, position: pos, content: pin, zIndex: d === p.id ? 5 : 3 }));
     });
+    /* 03/12/26 (auditoria visual): pinos colados não empilham rótulo. A cada parada do mapa o rótulo de trás
+       some (o pino e as iniciais ficam, o nome segue no title e na lista ao lado). */
+    if (!g.desempilhaOuvido) { g.desempilhaOuvido = true; g.mapa.addListener('idle', function () { GV2.mapa.desempilhar(el); }); }
+    setTimeout(function () { GV2.mapa.desempilhar(el); }, 300);
     /* ENQUADRA a praça, ou só a pessoa destacada: clicar no executivo leva o mapa até ele */
     const praca = GV2.estado.praca || GV2.base.pracaPrincipal;
     const chaveEnq = praca + '|' + (d || '');
@@ -67973,7 +67996,11 @@ GV2.MC = (function () {
     const f = [meu && meu.p != null ? Number(meu.p) || 0 : null, pmOk ? lista(F.me, 'decisor').length : null, pmOk ? lista(F.me, 'demo').length : null, pmOk ? lista(F.me, 'proposta').length : null, cli];
     const soma = function (k) { return F.reps.reduce(function (a, o) { return a + lista(o, k).length; }, 0); };
     const t = [null, pmOk ? soma('decisor') : null, pmOk ? soma('demo') : null, pmOk ? soma('proposta') : null, por ? F.reps.reduce(function (a, o) { return a + vendaDe(o); }, 0) : null];
-    const meta = Number(V.meta) || 0;
+    /* 03/12/26 (auditoria visual): quem o Hoje mostra 'sem meta' (fora da planilha de metas, como o gestor) não ganha
+       uma meta aqui vinda do quadro: as duas telas dizem a mesma coisa */
+    const repMeu = (Array.isArray(DATA.reps) ? DATA.reps : []).filter(function (r) { return r && String(r.ownerId) === String(F.me); })[0];
+    const semMetaNoHoje = !!(repMeu && repMeu.patamarMeta === 'sem meta');
+    const meta = semMetaNoHoje ? 0 : Number(V.meta) || 0;
     const J = cli == null ? null : GV2.cvProjecao({ portas: f[0] || 0, demo: f[2] || 0, fechado: cli }, meta);
     /* o passo em que ele fica mais abaixo do time (10 pontos ou mais, com 3 ou mais atrás dos dois lados) */
     let pior = null;

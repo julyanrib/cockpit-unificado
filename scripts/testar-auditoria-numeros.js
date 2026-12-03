@@ -151,7 +151,7 @@ GV2.pintar = function () {};
   const cel = tpl.slice(tpl.indexOf('O GESTOR NO CELULAR'), tpl.indexOf('</style><!-- /gv2-css -->'));
   checar('celular: o bloco do gestor existe e fecha a folha gv2', cel.length > 3000 && cel.length < 12000 && cel.includes('@media (max-width:640px){'));
   checar('celular: as abas viram a barra de baixo, com o nome à mostra', cel.includes('.gv2 .gv2-nav-lista{position:fixed;left:0;right:0;bottom:0;') && cel.includes('.gv2-nav-rot{display:block;'));
-  checar('celular: a página inteira rola e termina acima da barra', cel.includes('.gv2 > .gv2-main{padding:12px 12px calc(70px + env(safe-area-inset-bottom,0px));overflow-y:auto;') && cel.includes('.gv2 > .gv2-main > .gv2-corpo{overflow:visible;flex:none;'));
+  checar('celular: a página inteira rola e termina acima da barra', cel.includes('.gv2 > .gv2-main{padding:12px 12px calc(110px + env(safe-area-inset-bottom,0px));overflow-y:auto;') && cel.includes('.gv2 > .gv2-main > .gv2-corpo{overflow:visible;flex:none;'));
   checar('celular: Pessoas, Propostas e tabela larga têm regra própria', cel.includes('.pv2-placa .pv2-lin.is-th{display:none;}') && cel.includes('.gv2-prop{grid-template-columns:minmax(0,1fr);') && cel.includes('.gv2-tab{overflow-x:auto;'));
   checar('celular: nada do bloco vale no computador (uma media só, sem regra solta)', (cel.match(/@media/g) || []).length === 1 && cel.trim().endsWith('}'));
   /* 13/11/26 · volta marcada e não feita, no Hoje do gestor */
