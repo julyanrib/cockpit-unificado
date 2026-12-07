@@ -20,14 +20,15 @@ for (const [b, quem] of [
   /* 06/11/26: o Allef ficou só com Moema, Tatuapé e Guarulhos; a zona leste (Penha, Carrão, Mooca…) ficou sem
      dono e foi para a lista de baixo. A normalização segue provada nos bairros que têm dono. */
   ['Tatuape', 'Allef'], ['TATUAPE', 'Allef'], ['Tatuapé', 'Allef'], ['MOEMA', 'Allef'],
-  ['Vila Maria Baixa', 'Sérgio'], ['Parque Mandaqui', 'Sérgio'], ['Casa Verde Alta', 'Sérgio'], ['Jardim Cidade Pirituba', 'Sérgio'],
-  ['Jardim Sao Paulo(Zona Norte)', 'Sérgio'],
+  /* 07/12/26: o Julyan deu ao Sérgio a rota Lapa/Barra Funda/Pompeia/Perdizes/Freguesia do Ó/Casa Verde; a zona norte de cima (Santana, Vila Maria, Brasilândia...) ficou sem dono. O par vivo do mesmo defeito agora é Lapa (Sérgio) × Alto da Lapa (sem dono). */
+  ['CASA VERDE ALTA', 'Sérgio'], ['Casa Verde Média', 'Sérgio'], ['Freguesia do O', 'Sérgio'], ['LIMAO', 'Sérgio'],
+  ['Agua Branca', 'Sérgio'], ['Várzea da Barra Funda', 'Sérgio'],
 ]) ok((dono(b) || '').startsWith(quem), `${b} → ${quem} (veio ${dono(b)})`);
 
 /* 'Alto do Pari' mudou de lado em 28/10/26: era da Renata, que saiu do time, e o CENTRO de São
    Paulo ficou SEM EXECUTIVO. Ele desce para a lista de baixo de propósito — enquanto estiver
    aqui, este teste é o lembrete de que o centro não tem dono. */
-for (const b of ['Chacara Santana', 'CHACARA SANTANA', 'Jardim Sao Paulo(Zona Leste)', 'Vila Santana', 'Jardim Belem', 'Alto do Pari', 'Penha de Franca', 'Vila Carrao']) {
+for (const b of ['Vila Maria Baixa', 'Parque Mandaqui', 'Alto da Lapa', 'Chacara Santana', 'CHACARA SANTANA', 'Jardim Sao Paulo(Zona Leste)', 'Vila Santana', 'Jardim Belem', 'Alto do Pari', 'Penha de Franca', 'Vila Carrao']) {
   ok(dono(b) === null, `${b} continua sem dono (fora dos bairros declarados)`);
 }
 
