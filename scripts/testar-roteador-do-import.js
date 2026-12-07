@@ -219,10 +219,11 @@ conferir('todo executivo declarado e ativo tem id no roteador',
    leste) e não foi para ninguém. Sem dono e VISÍVEL, nunca com o dono antigo. */
 /* 06/11/26: Guarulhos voltou SÓ nos 5 bairros onde o Allef mais visita (semSobra: o resto da cidade continua sem
    dono, não vira dele por ele ser o único dono declarado lá). */
-conferir('Guarulhos: só os 5 bairros do Allef têm dono; o resto da cidade continua sem',
-  quem('guarulhos', 'vila augusta') === null && quem('guarulhos', 'macedo') === 'Allef'
-  && quem('guarulhos', 'itapegica') === 'Allef' && quem('guarulhos', 'jardim cumbica') === null,
-  'o Allef ficou com os bairros onde atua; a cidade inteira (~140 bairros) seria uma fila que ele não roda');
+/* 07/12/26: o Julyan deu ao Allef Itaim Bibi, Vila Olímpia, Vila Nova Conceição, Moema e Indianópolis; Tatuapé e Guarulhos ficaram sem dono. */
+conferir('Guarulhos ficou sem dono e nenhum bairro dela cai em alguém',
+  quem('guarulhos', 'vila augusta') === null && quem('guarulhos', 'macedo') === null
+  && quem('guarulhos', 'itapegica') === null && quem('guarulhos', 'jardim cumbica') === null,
+  'lead de Guarulhos com dono antigo iria para quem não roda mais lá');
 
 /* 11/09/26, Julyan: "do Luiz Pimentel, coloca só nova iguaçu por enquanto". As outras
    quatro cidades da Baixada saíram do território dele e não foram para ninguém — saem
@@ -565,11 +566,12 @@ conferir('o roteador lê data/territorios.json',
    agora são bairros em que a lista antiga de 01/09 diz OUTRA pessoa: Mooca (lista:
    Renata; declaração: Fabio) e Anil (lista: Bruno; declaração: André). */
 /* 07/11/26: a Mooca ficou sem dono (06/11); o caso de SP passou a ser o Tatuapé (lista antiga: Renata; declaração: Allef). */
+/* 07/12/26: o Tatuapé ficou sem dono; o caso de SP passou a ser Moema (lista antiga: Wericles; declaração: Allef). */
 conferir('e a declaração é consultada ANTES das listas antigas',
-  via('sao paulo', 'tatuape') === 'declarado' && quem('sao paulo', 'tatuape') === donoDeclarado('sao paulo', 'tatuape')
+  via('sao paulo', 'moema') === 'declarado' && quem('sao paulo', 'moema') === donoDeclarado('sao paulo', 'moema')
   && via('rio de janeiro', 'anil') === 'declarado' && quem('rio de janeiro', 'anil') === donoDeclarado('rio de janeiro', 'anil')
-  && donoDeclarado('sao paulo', 'tatuape') !== null && donoDeclarado('rio de janeiro', 'anil') !== null
-  && terr.TERRITORIOS.some(x => !x.sobra && x.teste('sao paulo tatuape'))
+  && donoDeclarado('sao paulo', 'moema') !== null && donoDeclarado('rio de janeiro', 'anil') !== null
+  && terr.TERRITORIOS.some(x => !x.sobra && x.teste('sao paulo moema'))
   && terr.TERRITORIOS.some(x => !x.sobra && x.teste('rio de janeiro anil')),
   'se a lista antiga vier primeiro, a decisão de hoje não chega ao lead');
 

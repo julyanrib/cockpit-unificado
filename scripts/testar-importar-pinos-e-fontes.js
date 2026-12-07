@@ -42,9 +42,9 @@ checar('pino: sem telefone e sem coordenada não casa por nome',
 /* 3 · quem saiu não recebe nem pela declaração */
 /* a regra declarada de São Paulo que cobre um bairro conhecido (lida de data/territorios.json, não cravada) */
 const declarado = T.DECLARADOS.find(d => !d.sobraDeclarada && !d.todoOMunicipioDeclarado && d.cidade === 'sao paulo'
-  && ['mooca', 'tatuape', 'bras'].some(b => d.teste('sao paulo ' + b)));
+  && ['mooca', 'tatuape', 'bras', 'moema', 'lapa'].some(b => d.teste('sao paulo ' + b)));
 if (declarado) {
-  const bairro = ['mooca', 'tatuape', 'bras', 'vila prudente', 'penha de franca'].find(b => declarado.teste('sao paulo ' + b)) || null;
+  const bairro = ['mooca', 'tatuape', 'bras', 'vila prudente', 'penha de franca', 'moema', 'lapa'].find(b => declarado.teste('sao paulo ' + b)) || null;
   if (bairro) {
     T.definirDesligados([]);
     const antes = T.regraDoTerritorio('São Paulo', bairro, null, null);
@@ -58,7 +58,7 @@ if (declarado) {
 
 /* 4 · a carteira de quem saiu */
 const dono = declarado ? declarado.owner : '1';
-const bairroDeclarado = declarado ? (['mooca', 'tatuape', 'bras'].find(b => declarado.teste('sao paulo ' + b)) || 'mooca') : 'mooca';
+const bairroDeclarado = declarado ? (['mooca', 'tatuape', 'bras', 'moema', 'lapa'].find(b => declarado.teste('sao paulo ' + b)) || 'mooca') : 'mooca';
 const plano = T.planejarRedistribuicao([
   { id: 'a', cidade: 'São Paulo', bairro: bairroDeclarado, responsavel_owner_id: 'saiu', status: 'atribuido' },
   { id: 'b', cidade: 'São Paulo', bairro: 'Bairro Que Ninguém Declarou', responsavel_owner_id: 'saiu', status: 'na_rota' },
