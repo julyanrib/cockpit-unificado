@@ -215,7 +215,8 @@ conferir('bairro de nome parecido não cai em quem tem o outro',
    continua o mesmo tipo de lixo digitado à mão no CRM. */
 conferir('e o bairro com apêndice do CRM continua casando',
   donosDe('Rio de Janeiro', 'taquara shopping 45').join() === 'Bruno Martins' &&
-  donosDe('São Paulo', 'tatuape zona leste').join() === 'Allef Costa da Silva' &&
+  /* 07/12/26: o Julyan deu ao Allef Itaim Bibi, Vila Olímpia, Vila Nova Conceição, Moema e Indianópolis; Tatuapé e Guarulhos ficaram sem dono. */
+  donosDe('São Paulo', 'itaim bibi zona sul').join() === 'Allef Costa da Silva' &&
   donosDe('Rio de Janeiro', 'anil entorno imediato de taquara').join() === 'Júlio Pinto da Silva',
   'o CRM guarda bairro com contexto digitado à mão; igualdade pura perderia esses leads');
 
@@ -236,7 +237,7 @@ conferir('nenhum bairro conta para dois donos',
   /* 06/11/26: 'mooca' trocou por 'tatuape zona leste' — o Julyan deixou o Allef só com Moema, Tatuapé e
      Guarulhos, e o resto da zona leste (Mooca inclusive) ficou sem dono. */
   /* 07/12/26: o Julyan deu ao Sérgio a rota Lapa/Barra Funda/Pompeia/Perdizes/Freguesia do Ó/Casa Verde; a zona norte de cima (Santana, Vila Maria, Brasilândia...) ficou sem dono. O par vivo do mesmo defeito agora é Lapa (Sérgio) × Alto da Lapa (sem dono). */
-  ['lapa', 'tatuape zona leste', 'casa verde'].every(b => donosDe('São Paulo', b).length === 1),
+  ['lapa', 'itaim bibi zona sul', 'casa verde'].every(b => donosDe('São Paulo', b).length === 1),
   'lead contado em duas sub-cotas faz as duas parecerem cheias e a busca para antes de trazer o que falta');
 
 /* 15/10/26: território refeito pelo Julyan. Curicica ficou sem dono; o par de donos
