@@ -12092,13 +12092,13 @@ body:has(#viewAgenda.active) .app-main > div:has(> #updatedLine),body:has(#viewM
 .gv2 .cm-barra i.is-ok{background:var(--gv2-ok-barra);}
 .gv2 .cm-meta small{flex:none;font:600 12px/1 var(--gv2-font);color:var(--gv2-mute);}
 .gv2 .cm-conta{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--gv2-line-soft);display:flex;flex-direction:column;gap:4px;}
-.gv2 .cm-conta li{display:flex;justify-content:space-between;gap:8px;font:500 13px/1.35 var(--gv2-font);color:var(--gv2-sub);}
+.gv2 .cm-conta li{display:flex;justify-content:space-between;gap:8px;font:500 13px/1.35 var(--gv2-font);color:var(--gv2-mute);}
 .gv2 .cm-conta li b{font-weight:700;color:var(--gv2-ink);}
 .gv2 .cm-conta li.is-riscado span,.gv2 .cm-conta li.is-riscado b{color:var(--gv2-faint);text-decoration:line-through;font-weight:500;}
 .gv2 .cm-conta li.is-gar b,.gv2 .cm-conta li.is-bon b{color:var(--gv2-ok);}
 .gv2 .cm-vendas small{display:block;font:700 11px/1.3 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-dim);margin:0 0 4px;}
 .gv2 .cm-vendas p{margin:0;display:flex;flex-wrap:wrap;gap:4px;}
-.gv2 .cm-vendas p span{font:500 11.5px/1.2 var(--gv2-font);padding:3px 7px;border-radius:var(--gv2-r-pill);background:var(--gv2-chip);color:var(--gv2-sub);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.gv2 .cm-vendas p span{font:500 11.5px/1.2 var(--gv2-font);padding:3px 7px;border-radius:var(--gv2-r-pill);background:var(--gv2-chip);color:var(--gv2-mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .gv2 .cm-vendas p span.is-nada{background:none;padding:3px 0;color:var(--gv2-faint);}
 .gv2 .cm-nota,.gv2 .cm-vazio{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-dim);margin:14px 0 0;}
 @media (max-width:1050px){.gv2 .cm-grade{grid-template-columns:repeat(2,minmax(0,1fr));}.gv2 .cm-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
@@ -68595,7 +68595,8 @@ GV2.CM.html = function () {
     + kpi('Clientes novos', String(T.clientes), T.meta ? 'de ' + T.meta + ' na meta · ' + T.pct + '%' : 'sem meta declarada')
     + kpi('Variável', T.base == null ? '—' : rs(T.base), 'pela tabela de comissão' + (R.linhas.some(function (x) { return x.usaGarantia; }) ? ' e garantias' : ''))
     + kpi('Bônus da semana', T.bonus == null ? '—' : rs(T.bonus), T.bonus == null ? 'não li o bônus agora' : GV2.pl(T.semanas, 'semana ganha', 'semanas ganhas'))
-    + kpi(aberto ? 'Total até aqui' : 'Total do time', T.total == null ? '—' : rs(T.total), 'MRR novo ' + rs(T.mrr)) + '</div>';
+    /* sem MRR na folha: o MRR do Cockpit vem de outra fonte e não bate com o da planilha, e a comissão não depende dele */
+    + kpi(aberto ? 'Total até aqui' : 'Total do time', T.total == null ? '—' : rs(T.total), 'variável + bônus · sem o fixo') + '</div>';
   const cartao = function (x, i) {
     const conta = [];
     conta.push('<li' + (x.usaGarantia ? ' class="is-riscado"' : '') + '><span>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente != null && x.clientes ? ' × ' + rs(x.porCliente) : '')) + '</span><b class="num">' + e(x.variavel == null ? '—' : rs(x.variavel)) + '</b></li>');
@@ -68603,12 +68604,12 @@ GV2.CM.html = function () {
     (x.semanas || []).forEach(function (s) { conta.push('<li class="is-bon"><span>' + e('Bônus · semana de ' + GV2.CM.dataCurta(s)) + '</span><b class="num">' + e(rs(GV2.CM.PREMIO)) + '</b></li>'); });
     const larg = x.meta ? Math.min(100, Math.round(x.clientes / x.meta * 100)) : (x.clientes ? 100 : 0);
     const metaTxt = x.meta ? x.clientes + ' de ' + x.meta + ' · ' + x.pct + '%' : x.meta === 0 ? 'sem meta no mês' : 'meta não declarada';
-    const vendas = x.vendas.length ? x.vendas.map(function (v) { return '<span title="' + e(GV2.CM.dataCurta(v.dia) + (v.valor ? ' · MRR ' + rs(v.valor) : '')) + '">' + e(v.nome) + '</span>'; }).join('') : '<span class="is-nada">' + e('nenhuma venda no mês') + '</span>';
+    const vendas = x.vendas.length ? x.vendas.map(function (v) { return '<span title="' + e(GV2.CM.dataCurta(v.dia)) + '">' + e(v.nome) + '</span>'; }).join('') : '<span class="is-nada">' + e('nenhuma venda no mês') + '</span>';
     return '<article class="cm-c' + (i < 3 && x.total ? ' is-top' : '') + '"><header><i>' + e(x.iniciais) + '</i><span><b class="gv2-ellip">' + e(x.nome) + '</b><small class="gv2-ellip">' + e(x.papel) + '</small></span>'
       + '<strong class="num">' + e(x.total != null ? rs(x.total) : x.base != null ? rs(x.base) : '—') + '</strong></header>'
       + '<div class="cm-meta"><div class="cm-barra"><i class="' + (x.meta && x.clientes >= x.meta ? 'is-ok' : '') + '" style="width:' + larg + '%"></i></div><small>' + e(metaTxt) + '</small></div>'
       + '<ul class="cm-conta">' + conta.join('') + '</ul>'
-      + '<div class="cm-vendas"><small>' + e(GV2.pl(x.clientes, 'venda', 'vendas') + (x.upsells ? ' + ' + GV2.pl(x.upsells, 'upsell', 'upsells') : '') + ' · MRR ' + rs(x.mrr)) + '</small><p>' + vendas + '</p></div></article>';
+      + '<div class="cm-vendas"><small>' + e(GV2.pl(x.clientes, 'venda', 'vendas') + (x.upsells ? ' + ' + GV2.pl(x.upsells, 'upsell', 'upsells') : '')) + '</small><p>' + vendas + '</p></div></article>';
   };
   const nota = '<p class="cm-nota">' + e('Pela data de cada venda; o fechamento oficial pode mover uma venda de mês. Variável pela tabela de comissão (retroativa: a faixa vale para todos os clientes do mês). '
     + 'Bônus de ' + rs(GV2.CM.PREMIO) + ' para o 1º do placar de cada semana; a semana conta no mês em que caiu a maior parte dela' + (aberto ? ', e só entra depois de fechada' : '') + '. Sem o salário fixo.'
