@@ -204,9 +204,11 @@ function donosDe(municipio, bairro) {
    protegida é a mesma (substring 'vila maria' casa 'vila mariana'); sem dono, o erro
    seria a sub-cota do Sérgio contando lead de um bairro que ninguém cobre. */
 conferir('bairro de nome parecido não cai em quem tem o outro',
-  donosDe('São Paulo', 'vila maria').join() === 'Sérgio Caetano' &&
-  donosDe('São Paulo', 'vila mariana').length === 0,
-  'Vila Maria é do Sérgio e Vila Mariana não é de ninguém; substring manda as duas para o Sérgio e a sub-cota dele infla com bairro que ele não cobre');
+  /* 07/12/26: Vila Maria saiu do Sérgio. Aqui a conta da sub-cota casa por PALAVRA inteira, então 'alto da lapa' conta na Lapa de propósito; o filtro que importa é exato e o par Lapa × Alto da Lapa é cobrado em testar-roteador-do-import. Aqui fica o par de prefixo. */
+  donosDe('São Paulo', 'lapa').join() === 'Sérgio Caetano' &&
+  donosDe('São Paulo', 'vila romana').join() === 'Sérgio Caetano' &&
+  donosDe('São Paulo', 'vila mariana').length === 0 && donosDe('São Paulo', 'vila maria').length === 0,
+  'Lapa e Vila Romana são do Sérgio e Vila Maria/Mariana não são de ninguém; substring manda as duas para o Sérgio e a sub-cota dele infla com bairro que ele não cobre');
 
 /* 15/10/26: território refeito pelo Julyan. Tijuca e Curicica ficaram sem dono; o par
    de donos DIFERENTES no mesmo texto é Anil (Júlio, desde 28/10/26) e Taquara (Bruno). O apêndice
@@ -233,7 +235,8 @@ conferir('nenhum bairro conta para dois donos',
      exige dono é 'santana' (Sérgio). */
   /* 06/11/26: 'mooca' trocou por 'tatuape zona leste' — o Julyan deixou o Allef só com Moema, Tatuapé e
      Guarulhos, e o resto da zona leste (Mooca inclusive) ficou sem dono. */
-  ['vila maria', 'tatuape zona leste', 'santana'].every(b => donosDe('São Paulo', b).length === 1),
+  /* 07/12/26: o Julyan deu ao Sérgio a rota Lapa/Barra Funda/Pompeia/Perdizes/Freguesia do Ó/Casa Verde; a zona norte de cima (Santana, Vila Maria, Brasilândia...) ficou sem dono. O par vivo do mesmo defeito agora é Lapa (Sérgio) × Alto da Lapa (sem dono). */
+  ['lapa', 'tatuape zona leste', 'casa verde'].every(b => donosDe('São Paulo', b).length === 1),
   'lead contado em duas sub-cotas faz as duas parecerem cheias e a busca para antes de trazer o que falta');
 
 /* 15/10/26: território refeito pelo Julyan. Curicica ficou sem dono; o par de donos

@@ -337,9 +337,9 @@ const regraAndreSint = (sint.DECLARADOS || []).find(r =>
 conferir('bairro não casa por pedaço do nome de outro',
   quem('rio de janeiro', 'freguesia (jacarepagua)') === donoDeclarado('rio de janeiro', 'freguesia (jacarepagua)')
   && donoDeclarado('rio de janeiro', 'freguesia (jacarepagua)') !== null
-  && quem('sao paulo', 'brasilandia') === donoDeclarado('sao paulo', 'brasilandia')
-  && quem('sao paulo', 'bras') === donoDeclarado('sao paulo', 'bras')
-  && donoDeclarado('sao paulo', 'brasilandia') !== donoDeclarado('sao paulo', 'bras')
+  && quem('sao paulo', 'lapa') === donoDeclarado('sao paulo', 'lapa')
+  && quem('sao paulo', 'alto da lapa') === donoDeclarado('sao paulo', 'alto da lapa')
+  && donoDeclarado('sao paulo', 'lapa') !== donoDeclarado('sao paulo', 'alto da lapa')
   && quemSint('rio de janeiro', 'jacarepagua') === 'André'
   && quemSint('rio de janeiro', 'freguesia (jacarepagua)') === 'Bruno'
   && !!regraAndreSint && regraAndreSint.teste('rio de janeiro jacarepagua') === true
@@ -486,8 +486,9 @@ conferir('e a sobra do município continua existindo onde há um dono só',
    caindo em quem tem 'Vila Maria'. As duas são declaradas e são de pessoas diferentes. */
 /* 15/10/26: território refeito pelo Julyan. A Vila Mariana saiu da Renata e ficou sem
    dono; a regra protegida continua: ela não pode cair no Sérgio, que tem a Vila Maria. */
-conferir('Vila Maria é do Sérgio e Vila Mariana não cai nele',
-  quem('sao paulo', 'vila maria') === 'Sérgio' && quem('sao paulo', 'vila mariana') === null,
+/* 07/12/26: o Julyan deu ao Sérgio a rota Lapa/Barra Funda/Pompeia/Perdizes/Freguesia do Ó/Casa Verde; a zona norte de cima (Santana, Vila Maria, Brasilândia...) ficou sem dono. O par vivo do mesmo defeito agora é Lapa (Sérgio) × Alto da Lapa (sem dono). */
+conferir('Lapa é do Sérgio e Alto da Lapa não cai nele',
+  quem('sao paulo', 'lapa') === 'Sérgio' && quem('sao paulo', 'alto da lapa') === null && quem('sao paulo', 'vila mariana') === null,
   'substring manda as duas para o Sérgio, e ele recebe lead de um bairro que ninguém lhe deu');
 
 /* E ISSO NÃO PODE DEPENDER DA ORDEM DA DECLARAÇÃO. Medido: com substring o par acima
@@ -497,9 +498,10 @@ conferir('Vila Maria é do Sérgio e Vila Mariana não cai nele',
    RECUSE 'vila mariana' — isso é a borda de palavra, e não a sorte. */
 const regraSergioSP = (terr.DECLARADOS || []).find(r =>
   r.nome === 'Sérgio Caetano' && r.cidade === 'sao paulo');
-conferir('a regra do Sérgio recusa "vila mariana" por si só',
-  !!regraSergioSP && regraSergioSP.teste('sao paulo vila mariana') === false
-    && regraSergioSP.teste('sao paulo vila maria') === true,
+conferir('a regra do Sérgio recusa "alto da lapa" por si só',
+  !!regraSergioSP && regraSergioSP.teste('sao paulo alto da lapa') === false
+    && regraSergioSP.teste('sao paulo vila mariana') === false
+    && regraSergioSP.teste('sao paulo lapa') === true,
   'sem borda de palavra a regra dele captura a rua da Renata, e a ordem do JSON é que decide quem perde');
 
 /* ── 6 · A EXCLUSÃO DO RICARDO VALE ─────────────────────────────────────────────────── */
