@@ -25,7 +25,7 @@ const GV2 = { render: {} };
 let codigo = "GV2.FMT = { dia: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }) };\n";
 ['GV2.diaDe', 'GV2.CM', 'GV2.somaDias'].forEach(function (n) { codigo += linha(n) + '\n'; });
 codigo += bloco('GV2.C27') + '\n';
-['GV2.cvMontar', 'GV2.CM.mesDaSemana', 'GV2.CM.garantia', 'GV2.CM.montar', 'GV2.C27.pode', 'GV2.C27.faixa', 'GV2.C27.termo', 'GV2.C27.termometros', 'GV2.C27.montar']
+['GV2.cvMontar', 'GV2.CM.mesDaSemana', 'GV2.CM.garantia', 'GV2.CM.montar', 'GV2.C27.pode', 'GV2.C27.faixa', 'GV2.C27.termo', 'GV2.C27.termometros', 'GV2.C27.montar', 'GV2.C27.vendas']
   .forEach(function (n) { codigo += pega(n) + '\n'; });
 codigo += linha('GV2.C27.termoDe') + '\n';
 const TAB = JSON.parse(fs.readFileSync('data/comissionamento.json', 'utf8'));
@@ -57,6 +57,19 @@ const T = GV2.C27.termometros(L, hoje);
 ok(T.ate === '2026-09-09' && T.porDono['1'].n === 3, 'a janela fecha em hoje − 90 dias e o não achado não conta');
 ok(T.porDono['1'].ficou === 2 && T.porDono['1'].pct === 67 && T.porDono['1'].m === 1, 'pessoa 1: 2 de 3 = 67%, menos de 5: × 1,0');
 ok(T.fora === 1 && T.time.n === 4 && T.time.ficou === 3, 'time: 3 de 4 e uma venda fora da conta');
+const T2 = GV2.C27.termometros(L.concat([{ dono: '7', fechou: '2026-08-01', fica: false }, { dono: '1', fechou: '2026-06-10', fica: false }]), hoje, { '1': 1, '2': 1 });
+ok(T2.time.n === 4 && !T2.porDono['7'], 'o total do Field ignora quem não é do Field (o Inside também vende)');
+ok(T2.porDono['1'].n === 3, 'a janela abre em hoje − 180 dias: a venda de 10/06 já ficou de fora');
+const rob = fs.readFileSync('scripts/fetch-hubspot.js', 'utf8');
+ok(rob.includes("PIPELINES: ['87106112', '87367429'], CHURN: '1122729590', ESTORNO: '1154518702'") && rob.includes("properties: ['vendedor', 'createdate', 'dealstage', 'pipeline', 'data_do_cancelamento']"), 'o robô lê o pós-venda (Onboarding e Sucesso) pelo vendedor, com a data do cancelamento');
+ok(/clienteQueFica.posVenda = pv/.test(rob) && /GV2.C27.posVenda = function/.test(s), 'o pós-venda viaja em DATA.clienteQueFica.posVenda e a tela lê de lá');
+const VV = GV2.C27.vendas({ vendas: [
+  { dono: '1', entrou: '2026-07-01', churn: true, cancelou: '2026-09-29' },   // dia 90: saiu
+  { dono: '1', entrou: '2026-07-01', churn: true, cancelou: '2026-09-30' },   // dia 91: chegou ao dia 90, ficou
+  { dono: '1', entrou: '2026-07-01', churn: true, cancelou: null },           // churn sem data: saiu
+  { dono: '1', entrou: '2026-07-01', estorno: true },                         // estorno: fora da conta
+  { dono: '1', entrou: '2026-07-01' }] });
+ok(VV.map(function (v) { return v.fica; }).join() === 'false,true,false,,true', 'régua do Projeto: cancelou até o dia 90 saiu; depois do dia 90 conta como ficou; estorno fica fora');
 ok(GV2.C27.termoDe(T, '9').m === 1 && GV2.C27.termoDe(T, '9').n === 0, 'quem não tem venda na janela fica em × 1,0');
 
 /* 3 · a folha nova em cima da folha de hoje */

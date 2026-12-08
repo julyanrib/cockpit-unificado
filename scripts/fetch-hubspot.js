@@ -1395,6 +1395,33 @@ async function vendasQueJaFizeram60Dias() {
   return { de: dia(de), ate: dia(ate), dias: CLIENTE_FICA.DIAS, vendas: vendas, lidoEm: new Date().toISOString() };
 }
 
+/* O TERMÔMETRO DA COMISSÃO 2027 (08/12/26). Fonte oficial, decisão do Julyan: o pós-venda do HubSpot, que é onde o CS
+   atualiza o cliente. Cada cliente é um negócio nos pipelines Onboarding ou Sucesso; o vendedor é a propriedade
+   "vendedor" (dono da venda, não do pós-venda) e a entrada é a data de criação do negócio. A régua (Projeto Field 2027):
+   saiu = foi para Churn com cancelamento até o dia 90. Estorno vem marcado à parte (a tela deixa fora da conta).
+   Traz uma folga de 10 dias de cada lado da janela de 90 a 180 dias; a tela recorta pelo dia de hoje. */
+const TERMOMETRO = { PIPELINES: ['87106112', '87367429'], CHURN: '1122729590', ESTORNO: '1154518702', DE: 190, ATE: 80 };
+async function posVendaDoTermometro() {
+  const agora = Date.now();
+  const de = agora - TERMOMETRO.DE * 86400000, ate = agora - TERMOMETRO.ATE * 86400000;
+  const results = await hsSearchAll({
+    filterGroups: [{ filters: [
+      { propertyName: 'pipeline', operator: 'IN', values: TERMOMETRO.PIPELINES },
+      { propertyName: 'createdate', operator: 'BETWEEN', value: String(de), highValue: String(ate) }
+    ] }],
+    properties: ['vendedor', 'createdate', 'dealstage', 'pipeline', 'data_do_cancelamento']
+  });
+  const dia = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+  const vendas = results.map(d => {
+    const p = d.properties || {};
+    const etapa = String(p.dealstage || ''), c = String(p.data_do_cancelamento || '').trim();
+    const cms = !c ? NaN : /^[0-9]+$/.test(c) ? Number(c) : Date.parse(c);
+    return { id: String(d.id), dono: p.vendedor ? String(p.vendedor) : null, entrou: p.createdate ? dia(Date.parse(p.createdate)) : null,
+      churn: etapa === TERMOMETRO.CHURN, estorno: etapa === TERMOMETRO.ESTORNO, cancelou: isNaN(cms) ? null : new Date(cms).toISOString().slice(0, 10) };
+  }).filter(v => v.entrou);
+  return { de: dia(de), ate: dia(ate), vendas: vendas, lidoEm: new Date().toISOString() };
+}
+
 async function motivosDePerda() {
   const noventaDias = Date.now() - 90 * 24 * 60 * 60 * 1000;
   const results = await hsSearchAll({
@@ -2390,6 +2417,13 @@ async function main() {
     clienteQueFica = await vendasQueJaFizeram60Dias();
   } catch (e) {
     console.error('AVISO: as vendas de 60 dias (o cliente que fica) não vieram nesta rodada (' + e.message + '). O resto do refresh segue.');
+  }
+  /* o termômetro viaja dentro do clienteQueFica: o app (cockpit-dados) já repassa esse objeto inteiro, sem deploy novo */
+  try {
+    const pv = await posVendaDoTermometro();
+    if (clienteQueFica) clienteQueFica.posVenda = pv;
+  } catch (e) {
+    console.error('AVISO: o pós-venda do termômetro não veio nesta rodada (' + e.message + '). O resto do refresh segue.');
   }
   let historicoEtapas = null;
   try {
