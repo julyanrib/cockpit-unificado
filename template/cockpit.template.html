@@ -68687,7 +68687,8 @@ GV2.CM.html = function () {
    Termômetro = dos clientes que entraram no pós-venda de 90 a 180 dias atrás (fizeram 90 dias nos últimos 90), quantos
    NÃO cancelaram até o dia 90 (Churn com data de cancelamento até 90 dias depois da entrada; Churn sem data conta como saída).
    Estorno fica fora da conta: a venda já saiu do mês dela, não pune duas vezes.
-   Sem venda na janela: × 1,0. Com menos de 5 na janela, o termômetro só conta se for para subir.
+   Sem venda na janela (ainda sem termômetro): recebe pela REGRA DE HOJE (tabela cheia), decisão do Julyan 08/12/26, para o
+   novato não perder só por ser novo. Com menos de 5 na janela, o termômetro só conta se for para subir.
    Fonte do termômetro (08/12/26, decisão do Julyan): o pós-venda do HubSpot, onde o CS atualiza o cliente
    (Onboarding e Sucesso, pela propriedade "vendedor"). O robô traz em DATA.clienteQueFica.posVenda; só leitura.
    O total do time conta só os vendedores do Field (DATA.reps e o time da tela): o Inside também vende pelo pós-venda.
@@ -68703,7 +68704,7 @@ GV2.C27.faixa = function (pct) {
 GV2.C27.vezes = function (m) { return '× ' + String(m).replace('.', ','); };
 /* o termômetro de um grupo de vendas: { n, ficou, pct, m, bruto, regra } */
 GV2.C27.termo = function (n, ficou) {
-  if (!n) return { n: 0, ficou: 0, pct: null, m: 1, bruto: null, regra: 'sem cliente no dia 90 ainda' };
+  if (!n) return { n: 0, ficou: 0, pct: null, m: 1, bruto: null, regra: 'sem cliente no dia 90 ainda: regra de hoje' };
   const pct = Math.round(ficou / n * 100), bruto = GV2.C27.faixa(pct).m;
   const m = n < GV2.C27.MIN ? Math.max(1, bruto) : bruto;
   return { n: n, ficou: ficou, pct: pct, m: m, bruto: bruto, regra: m !== bruto ? 'menos de ' + GV2.C27.MIN + ' na janela: só conta para subir' : '' };
@@ -68734,12 +68735,14 @@ GV2.C27.montar = function (R, T) {
     const t = C.termoDe(T, x.id);
     const cli = x.variavel == null ? null : Math.round(x.variavel * C.PESO);
     const mrr = Math.round((Number(x.mrr) || 0) * C.MRR);
-    const nova = cli == null ? null : Math.round((cli + mrr) * t.m);
+    /* sem termômetro ainda: a regra de hoje, inteira (a tabela cheia), até ter cliente no dia 90 */
+    const semTermo = !t.n;
+    const nova = cli == null ? null : semTermo ? x.variavel : Math.round((cli + mrr) * t.m);
     const usaGar = nova != null && x.garantia > nova;
     const base = nova == null ? null : Math.max(nova, x.garantia || 0);
     const total = base == null ? null : base + (x.bonus || 0);
     const hoje = x.total != null ? x.total : x.base != null ? x.base + (x.bonus || 0) : null;
-    return Object.assign({}, x, { t: t, parteCli: cli, parteMrr: mrr, nova: nova, usaGarNova: usaGar, baseNova: base, totalNovo: total, hoje: hoje,
+    return Object.assign({}, x, { t: t, semTermo: semTermo, parteCli: cli, parteMrr: mrr, nova: nova, usaGarNova: usaGar, baseNova: base, totalNovo: total, hoje: hoje,
       dif: total == null || hoje == null ? null : total - hoje });
   }).sort(function (a, b) { return ((b.totalNovo || 0) - (a.totalNovo || 0)) || (b.clientes - a.clientes) || String(a.nome).localeCompare(String(b.nome)); });
   const soma = function (k) { return linhas.reduce(function (a, x) { return a + (Number(x[k]) || 0); }, 0); };
@@ -68787,7 +68790,7 @@ GV2.C27.html = function () {
       return '<div class="c27-f is-f' + (i + 1) + (on ? ' is-on' : '') + '"><b>' + e(C.vezes(f.m)) + '</b><small>' + e(f.t) + '</small>' + (on ? '<em>' + e('time hoje · ' + tTime.pct + '%') + '</em>' : '') + '</div>';
     }).join('') + '</div>';
   };
-  const regras = '<p class="c27-regras">' + e('Duas regras para ser justo: quem ainda não tem venda no dia 90 fica em × 1,0. Com menos de ' + C.MIN + ' vendas na janela, o termômetro só conta se for para subir.') + '</p>';
+  const regras = '<p class="c27-regras">' + e('Duas regras para ser justo: quem ainda não tem cliente no dia 90 recebe pela regra de hoje. Com menos de ' + C.MIN + ' vendas na janela, o termômetro só conta se for para subir.') + '</p>';
   const nav = '<nav class="cm-meses" aria-label="mês da simulação">' + [3, 2, 1, 0].map(function (k) { return k ? GV2.cvMesAnterior(atual, k) : atual; }).map(function (m) {
     return '<button type="button" class="' + (m === mes ? 'is-on' : '') + '" aria-pressed="' + (m === mes) + '" data-gv2="cv:c27:' + m + '">' + e(GV2.cvMesNomeM(m) + (m === atual ? ' · até aqui' : '')) + '</button>';
   }).join('') + '</nav>';
@@ -68803,7 +68806,7 @@ GV2.C27.html = function () {
   const porque = '<h3 class="c27-h">' + e('4 · Por que muda') + '</h3><ul class="c27-pq">'
     + '<li><b>' + e('Paga o cliente que fica.') + '</b>' + e(' Hoje a comissão paga igual pelo cliente que fica e pelo que sai no 2º mês. A maior parte das saídas acontece antes do dia 90.') + '</li>'
     + '<li><b>' + e('Plano maior paga mais.') + '</b>' + e(' 15% da mensalidade entra na conta: vender o plano certo vale mais que vender barato.') + '</li>'
-    + '<li><b>' + e('Ninguém perde por ser novo.') + '</b>' + e(' Sem venda no dia 90, × 1,0; com poucas vendas, só sobe. Garantia e bônus continuam.') + '</li>'
+    + '<li><b>' + e('Ninguém perde por ser novo.') + '</b>' + e(' Sem cliente no dia 90, vale a regra de hoje; com poucas vendas, o termômetro só sobe. Garantia e bônus continuam.') + '</li>'
     + '<li><b>' + e('A Takeat ganha junto.') + '</b>' + e(' Cada ponto de termômetro é cliente pagando todo mês. O time inteiro custa um pouco mais e quem segura cliente leva a diferença.') + '</li></ul>';
   if (!T) return topo + blocoTermo + '<h3 class="c27-h">' + e('3 · Hoje × regra nova') + '</h3>' + nav + '<p class="cm-vazio">' + e(aviso) + '</p>' + porque;
   if (!GV2.cv.d) return topo + blocoTermo + '<h3 class="c27-h">' + e('3 · Hoje × regra nova') + '</h3>' + nav + '<p class="cm-vazio">' + e(GV2.cv.erro ? 'Não li as vendas agora (' + GV2.cv.erro + ').' : 'Lendo as vendas de ' + GV2.cvMesNome(mes) + '…') + '</p>' + porque;
@@ -68823,9 +68826,14 @@ GV2.C27.html = function () {
   const cartao = function (x) {
     const t = x.t, k = C.sinal(t), larg = t.pct == null ? 0 : t.pct;
     const conta = [];
-    conta.push('<li><span>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente != null && x.clientes ? ' × ' + rs(x.porCliente) : '') + ' × 0,8') + '</span><b class="num">' + e(x.parteCli == null ? '—' : rs(x.parteCli)) + '</b></li>');
-    conta.push('<li><span>' + e('15% de ' + rs(x.mrr) + ' de mensalidade') + '</span><b class="num">' + e(rs(x.parteMrr)) + '</b></li>');
-    conta.push('<li class="is-termo' + (k ? ' is-' + k : '') + '"><span>' + e(C.vezes(t.m) + ' · termômetro') + '</span><b class="num">' + e(x.nova == null ? '—' : rs(x.nova)) + '</b></li>');
+    if (x.semTermo) {
+      conta.push('<li><span>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente != null && x.clientes ? ' × ' + rs(x.porCliente) : '')) + '</span><b class="num">' + e(x.nova == null ? '—' : rs(x.nova)) + '</b></li>');
+      conta.push('<li class="is-termo"><span>' + e('Regra de hoje · ainda sem termômetro') + '</span><b class="num">' + e(x.nova == null ? '—' : rs(x.nova)) + '</b></li>');
+    } else {
+      conta.push('<li><span>' + e(GV2.pl(x.clientes, 'cliente', 'clientes') + (x.porCliente != null && x.clientes ? ' × ' + rs(x.porCliente) : '') + ' × 0,8') + '</span><b class="num">' + e(x.parteCli == null ? '—' : rs(x.parteCli)) + '</b></li>');
+      conta.push('<li><span>' + e('15% de ' + rs(x.mrr) + ' de mensalidade') + '</span><b class="num">' + e(rs(x.parteMrr)) + '</b></li>');
+      conta.push('<li class="is-termo' + (k ? ' is-' + k : '') + '"><span>' + e(C.vezes(t.m) + ' · termômetro') + '</span><b class="num">' + e(x.nova == null ? '—' : rs(x.nova)) + '</b></li>');
+    }
     if (x.usaGarNova) conta.push('<li class="is-gar"><span>' + e('Garantia de novato') + '</span><b class="num">' + e(rs(x.garantia)) + '</b></li>');
     if (x.bonus) conta.push('<li class="is-bon"><span>' + e('Bônus · ' + GV2.pl(x.semanas.length, 'semana', 'semanas')) + '</span><b class="num">' + e(rs(x.bonus)) + '</b></li>');
     const termoTxt = t.pct == null ? t.regra : t.ficou + ' de ' + t.n + ' ficaram · ' + t.pct + '%' + (t.regra ? ' · ' + t.regra : '');
