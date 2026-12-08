@@ -53019,12 +53019,13 @@ GV2.C27.termo = function (n, ficou) {
   return { n: n, ficou: ficou, pct: pct, m: m, bruto: bruto, regra: m !== bruto ? 'menos de ' + GV2.C27.MIN + ' na janela: só conta para subir' : '' };
 };
 
-GV2.C27.termometros = function (L, hoje) {
-  const ate = GV2.somaDias(hoje, -GV2.C27.DIAS), por = {};
+GV2.C27.termometros = function (L, hoje, time) {
+  const ate = GV2.somaDias(hoje, -GV2.C27.DIAS), ini = GV2.somaDias(hoje, -2 * GV2.C27.DIAS), por = {};
   let n = 0, ficou = 0, fora = 0, de = null;
   (L || []).forEach(function (l) {
-    if (!l || !l.fechou || l.fechou > ate) return;
+    if (!l || !l.fechou || l.fechou > ate || l.fechou < ini) return;
     if (l.fica == null) { fora++; return; }
+    if (time && !(l.dono && time[l.dono])) return;
     if (!de || l.fechou < de) de = l.fechou;
     n++; if (l.fica) ficou++;
     if (!l.dono) return;
@@ -53058,20 +53059,26 @@ GV2.C27.montar = function (R, T) {
     ganham: linhas.filter(function (x) { return x.dif > 0; }).length, perdem: linhas.filter(function (x) { return x.dif < 0; }).length } };
 };
 
-GV2.C27.vendas = function () {
-  const L = GV2.cfLinhas ? GV2.cfLinhas() : null;
-  if (!L) return null;
-  return L.map(function (l) {
-    const s = l.x && l.x.situacao;
-    return { dono: l.v.ownerId ? String(l.v.ownerId) : null, fechou: l.v.fechou, fica: l.achou ? (s === 'ativo' || s === 'em_risco') : null };
+GV2.C27.posVenda = function () { const C = typeof DATA !== 'undefined' && DATA && DATA.clienteQueFica; return C && C.posVenda && Array.isArray(C.posVenda.vendas) ? C.posVenda : null; };
+GV2.C27.vendas = function (PV) {
+  return ((PV && PV.vendas) || []).map(function (v) {
+    const saiu = !!v.churn && (!v.cancelou || v.cancelou <= GV2.somaDias(v.entrou, GV2.C27.DIAS));
+    return { dono: v.dono ? String(v.dono) : null, fechou: v.entrou, fica: v.estorno ? null : !saiu };
   });
+};
+
+GV2.C27.doField = function () {
+  const t = {};
+  ((typeof DATA !== 'undefined' && DATA && DATA.reps) || []).forEach(function (r) { if (r && r.ownerId) t[String(r.ownerId)] = 1; });
+  (GV2.pv2Time ? GV2.pv2Time() : []).forEach(function (p) { if (p && p.id) t[String(p.id)] = 1; });
+  return t;
 };
 GV2.C27.sinal = function (t) { return t.pct == null ? '' : t.m >= 1.1 ? 'ok' : t.m >= 1 ? '' : t.m >= 0.85 ? 'av' : 'erro'; };
 GV2.C27.html = function () {
   const C = GV2.C27, e = GV2.e, rs = GV2.rsCheio, atual = GV2.cvMesAtual();
   if (!C.pode()) return '<p class="cm-vazio">' + e('Esta tela é só do gestor.') + '</p>';
   const mes = C.mes || (C.mes = GV2.CM.mesPadrao());
-  GV2.cvLer(false); GV2.CM.lerBonus(); if (GV2.cfLer) GV2.cfLer(false);
+  GV2.cvLer(false); GV2.CM.lerBonus();
   const sinal = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + rs(Math.abs(v)); };
 
   const formula = '<div class="c27-form">'
@@ -53081,7 +53088,7 @@ GV2.C27.html = function () {
     + '<div class="c27-bl is-igual"><small>Não mudam</small><b>Garantia e bônus</b><span>Garantia de novato e R$ ' + GV2.CM.PREMIO + ' por semana ganha.</span></div></div>';
 
   const passo = function (n, t, s) { return '<li><i>' + n + '</i><span><b>' + e(t) + '</b>' + e(s) + '</span></li>'; };
-  const passos = '<ol class="c27-passos">' + passo(1, 'Separa', 'as vendas fechadas de 90 a 180 dias atrás.') + passo(2, 'Confere', 'quem segue cliente hoje: ativo ou em risco no CS.')
+  const passos = '<ol class="c27-passos">' + passo(1, 'Separa', 'os clientes que entraram no pós-venda de 90 a 180 dias atrás.') + passo(2, 'Confere', 'no pós-venda do HubSpot, onde o CS atualiza: quem cancelou até o dia 90 saiu. Estorno fica fora.')
     + passo(3, 'Divide', 'quem ficou ÷ quem fez 90 dias = o termômetro.') + passo(4, 'Multiplica', 'a faixa da régua vira o multiplicador da comissão.') + '</ol>';
   const regua = function (tTime) {
     const fx = tTime && tTime.pct != null ? C.faixa(tTime.pct) : null;
@@ -53097,15 +53104,12 @@ GV2.C27.html = function () {
   const selo = '<div class="c27-selo"><b>' + e('Oficial a partir de janeiro de 2027') + '</b><span>' + e('Só você vê esta tela. Os meses abaixo são simulação: a regra nova aplicada às vendas que já aconteceram, com o termômetro de hoje.') + '</span></div>';
   const topo = selo + '<h3 class="c27-h">' + e('1 · A conta') + '</h3>' + formula;
 
-  const V = GV2.cfVendas ? GV2.cfVendas() : null, F = GV2.cf || {};
+  const PV = C.posVenda();
   let T = null, aviso = '';
-  if (!V) aviso = 'O robô ainda não mandou as vendas com 90 dias: sem termômetro, sem simulação.';
-  else if (F.erro && !F.d) aviso = 'Não cruzei as vendas com os clientes agora (' + F.erro + '): sem termômetro, sem simulação.';
-  else if (!F.d) aviso = 'Cruzando as vendas com os clientes…';
-  else T = C.termometros(C.vendas(), (F.d && F.d.hoje) || GV2.agoraBR().iso);
+  if (!PV) aviso = 'O robô ainda não trouxe o pós-venda do HubSpot: sem termômetro, sem simulação. Ele roda a cada 2 horas no horário comercial.';
+  else T = C.termometros(C.vendas(PV), GV2.agoraBR().iso, C.doField());
   const blocoTermo = '<h3 class="c27-h">' + e('2 · Como se calcula o termômetro') + '</h3><div class="c27-termo">' + passos + '<div class="c27-termo-dir">' + regua(T && T.time) + regras
-    + (T ? '<p class="c27-pe">' + e('Janela de hoje: vendas fechadas até ' + GV2.ddmm(T.ate) + (T.de ? ', desde ' + GV2.ddmm(T.de) : '') + '. Time: ' + T.time.ficou + ' de ' + T.time.n + ' seguem clientes (' + (T.time.pct == null ? '—' : T.time.pct + '%') + ').'
-      + (T.fora ? ' ' + GV2.pl(T.fora, 'venda não foi achada', 'vendas não foram achadas') + ' no CS pelo CNPJ e ' + (T.fora === 1 ? 'fica' : 'ficam') + ' fora da conta.' : '')) + '</p>' : '') + '</div></div>';
+    + (T ? '<p class="c27-pe">' + e('Janela de hoje: clientes que entraram no pós-venda de ' + GV2.ddmm(GV2.somaDias(T.ate, -C.DIAS)) + ' a ' + GV2.ddmm(T.ate) + '. Field: ' + T.time.ficou + ' de ' + T.time.n + ' seguem clientes (' + (T.time.pct == null ? '—' : T.time.pct + '%') + '). Fonte: HubSpot, lido às ' + GV2.horaDe(PV.lidoEm) + ' de ' + GV2.ddmm(GV2.diaDe(PV.lidoEm)) + '.') + '</p>' : '') + '</div></div>';
   const porque = '<h3 class="c27-h">' + e('4 · Por que muda') + '</h3><ul class="c27-pq">'
     + '<li><b>' + e('Paga o cliente que fica.') + '</b>' + e(' Hoje a comissão paga igual pelo cliente que fica e pelo que sai no 2º mês. A maior parte das saídas acontece antes do dia 90.') + '</li>'
     + '<li><b>' + e('Plano maior paga mais.') + '</b>' + e(' 15% da mensalidade entra na conta: vender o plano certo vale mais que vender barato.') + '</li>'
