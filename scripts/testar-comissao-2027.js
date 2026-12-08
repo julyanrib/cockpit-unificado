@@ -41,7 +41,7 @@ const ok = function (c, m) { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c)
 
 /* 1 · a régua */
 ok(GV2.C27.termo(10, 9).m === 1.2 && GV2.C27.termo(10, 8).m === 1.1 && GV2.C27.termo(10, 7).m === 1 && GV2.C27.termo(10, 6).m === 0.85 && GV2.C27.termo(10, 5).m === 0.7, 'régua: 90% × 1,2 · 80% × 1,1 · 70% × 1,0 · 60% × 0,85 · 50% × 0,7');
-ok(GV2.C27.termo(0, 0).m === 1 && GV2.C27.termo(0, 0).pct === null, 'sem venda no dia 90: × 1,0');
+ok(GV2.C27.termo(0, 0).n === 0 && GV2.C27.termo(0, 0).pct === null && /regra de hoje/.test(GV2.C27.termo(0, 0).regra), 'sem cliente no dia 90: sem termômetro, regra de hoje');
 ok(GV2.C27.termo(4, 1).m === 1 && GV2.C27.termo(4, 1).bruto === 0.7 && /só conta para subir/.test(GV2.C27.termo(4, 1).regra), 'menos de 5 na janela e termômetro baixo: fica em × 1,0');
 ok(GV2.C27.termo(4, 4).m === 1.2, 'menos de 5 na janela e termômetro alto: sobe');
 ok(GV2.C27.termo(5, 3).m === 0.85, 'com 5 na janela, o termômetro conta inteiro');
@@ -94,6 +94,11 @@ ok(b.nova === Math.round((Math.round(f6 * 0.8) + 270) * 0.85) && b.dif < 0, 'b: 
 ok(c.usaGarNova && c.baseNova === 750 && c.dif === 0, 'c: a garantia de novato segura o mínimo e não muda');
 ok(N.linhas[0].id === '1', 'a folha nova vai do maior total para o menor');
 ok(N.time.novo === a.totalNovo + b.totalNovo + c.totalNovo && N.time.ganham === 1 && N.time.perdem === 1, 'o time: soma as pessoas e conta quem ganha e quem perde');
+const pessoasN = [{ id: '1', nome: 'a', meta: 6 }, { id: '9', nome: 'novo', meta: 6 }];
+const ev9 = []; for (let i = 0; i < 10; i++) ev9.push({ owner_id: '9', tipo: 'contrato', ref_em: '2026-11-' + String(3 + i * 2).padStart(2, '0') + 'T15:00:00Z', negocio_id: 'z' + i, negocio_nome: 'z' + i, valor: 300 });
+const N9 = GV2.C27.montar(GV2.CM.montar('2026-11', pessoasN, GV2.cvMontar(ev9, [], function () { return true; }), [], {}), TT);
+const nv = N9.linhas.filter(function (x) { return x.id === '9'; })[0];
+ok(nv.semTermo && nv.nova === comissaoTotalDe(10) && nv.dif === 0, 'novato sem termômetro com 10 clientes: recebe a regra de hoje inteira, sem perder nada');
 const semTab = GV2.C27.montar({ mes: '2026-11', linhas: [{ id: '1', nome: 'a', variavel: null, mrr: 100, garantia: 0, bonus: 0, total: null, base: null, clientes: 1 }] }, TT);
 ok(semTab.linhas[0].totalNovo === null && semTab.time.novo === null, 'sem a tabela, nenhum valor inventado');
 
