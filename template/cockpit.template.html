@@ -51251,24 +51251,34 @@ GV2.pxRetentar = async function (k, camada) {
 };
 
 /* o bairro do território: o mesmo DATA.territorios que roteia a importação; bairro inteiro, nunca sufixo */
-GV2.donoDoBairro = function (k, bairro) {
-  const b = GV2.semAcento(bairro);
+/* 09/12/26: o município entra na conta. A praça do ES tem três cidades inteiras com donos diferentes (Vitória, Vila
+   Velha e Serra), e sem o município o primeiro da lista levava todo bairro que não estava nomeado: a Serra inteira
+   caía no Marco, e o achado "anda fora dos bairros que tem" acusava o Jean de andar fora andando na Serra. Agora:
+   com o município, só vale a área daquela cidade; sem ele e com mais de um dono de cidade inteira na praça, não se
+   adivinha (devolve null). O nome pode chegar com " · Cidade" (o sufixo dos bairros de mesmo nome): sai antes. */
+GV2.donoDoBairro = function (k, bairro, mun) {
+  const b = GV2.semAcento(String(bairro == null ? '' : bairro).replace(/\s+·\s+.*$/, ''));
+  const m = mun ? GV2.semAcento(mun) : '';
   const P = GV2.pracaInfo(k);
   const porNome = {};
   P.pessoas.forEach(function (p) { porNome[GV2.semAcento(p.nome)] = p; });
-  let dono = null, cidade = null;
+  let dono = null;
+  const cidades = {};
   ((typeof DATA !== 'undefined' && DATA.territorios) || []).forEach(function (tr) {
     if (!tr || tr.ativo === false) return;
     const p = porNome[GV2.semAcento(tr.rep)];
     if (!p) return;
     (tr.areas || []).forEach(function (a) {
       if (!a || !GV2.naCidade(k, a.municipio)) return;
+      if (m && GV2.semAcento(a.municipio) !== m) return;
       const bs = (a.bairros || []).map(function (x) { return GV2.semAcento(x).replace(/\s*\(.*\)$/, ''); });
       if (bs.indexOf(b) >= 0) dono = p;
-      else if (a.todoOMunicipio && !cidade) cidade = p;
+      else if (a.todoOMunicipio) cidades[String(p.id)] = p;
     });
   });
-  return dono || cidade;
+  if (dono) return dono;
+  const ids = Object.keys(cidades);
+  return ids.length === 1 ? cidades[ids[0]] : null;
 };
 
 /* ── os números da praça, de uma vez (o que a tela e a prova leem) ── */
@@ -69212,7 +69222,7 @@ GV2.tnBairros = function (M, pk) {
   P.leads.forEach(function (l) { lead[l.k] = l; });
   lista.forEach(function (b) {
     /* o bairro que só tem visita não vem com dono no resumo: o dono é o do território (o mesmo que roteia o lead) */
-    if (!b.noResumo && GV2.donoDoBairro) { let d = null; try { d = GV2.donoDoBairro(pk, b.nome); } catch (e) { d = null; } if (d) { b.donoId = String(d.id); b.dono = d.nome; } }
+    if (!b.noResumo && GV2.donoDoBairro) { let d = null; try { d = GV2.donoDoBairro(pk, b.nome, String(b.k).split('|')[1] || ''); } catch (e) { d = null; } if (d) { b.donoId = String(d.id); b.dono = d.nome; } }
     b.cor = b.donoId ? (P.cores[b.donoId] || null) : null;
     b.quem.sort(function (a, c) { return c.n - a.n; });
     const l = lead[b.k];
@@ -70575,7 +70585,7 @@ GV2.tcModelo = function (M, R, Rf) {
     lista.forEach(function (b) {
       if (!b.tn) {
         /* o bairro que só existe no chão: o dono é o do território (o mesmo que roteia o lead) e a distância, a do v5 */
-        let d = null; try { d = GV2.donoDoBairro ? GV2.donoDoBairro(pk, b.nome) : null; } catch (e) { d = null; }
+        let d = null; try { d = GV2.donoDoBairro ? GV2.donoDoBairro(pk, b.nome, b.mun || String(b.k).split('|')[1] || '') : null; } catch (e) { d = null; }
         if (d) { b.donoId = String(d.id); b.dono = d.nome; b.cor = P.cores[b.donoId] || null; const q = GV2.tnPerto(P, b, b.donoId); b.dd = q.km; b.ddOnde = q.onde; }
       }
       b.abertos = b.ab.reduce(function (a, n) { return a + n; }, 0);
@@ -70991,7 +71001,7 @@ GV2.tcComando = function (cmd, parte) {
    pessoa por semana) e o pedido é o Cobrar de sempre (GV2.tcCobrar), agora com 6 segundos para desfazer.
    O que saiu da primeira vista continua a um clique: Todos os bairros, Onde rende, a carteira da pessoa
    (o antigo "De quem é") e Abastecer a semana, com as mesmas gavetas e os mesmos comandos. */
-GV2.TS = { PORTAS: 2, NOMAPA: 6, DESFAZ: 6000, QUASE: 10, VIS_ATRASO: 1200, ZOOM_NOME: 14, NOMES_POUCOS: 25, FORA_PCT: .4, ACHADOS: { parada: 3, sola: 2, cli: 2, rende: 2 },
+GV2.TS = { PORTAS: 2, NOMAPA: 6, DESFAZ: 6000, QUASE: 10, VIS_ATRASO: 1200, ZOOM_NOME: 14, NOMES_POUCOS: 25, FORA_PCT: .4, FORA_MIN: 10, ACHADOS: { parada: 3, sola: 2, cli: 2, rende: 2 },
   COR: { cli: '#16A34A', porta: '#EA580C', vis: 'rgba(75,85,99,.26)', visEscuro: 'rgba(203,213,225,.24)' },
   nomes: { todas: 'todas as praças', rj: 'Rio de Janeiro', sp: 'São Paulo', vv: 'Espírito Santo' } };
 GV2.ts = { marcas: { em: 0, lendo: null }, pends: [], portasP: null, mapa: null, achados: null, achMemo: null, nuvMemo: null, visAgenda: null, visLiberado: false };
@@ -71646,6 +71656,16 @@ GV2.tsAchados = function (M, T, pr, pes) {
 };
 /* a versão das portas lidas: muda quando um bairro termina de ler (a leitura por bairro, ou a do mapa) */
 GV2.tsRefVer = function () { return GV2.ts.refN || 0; };
+/* 09/12/26: a data em que o território da pessoa mudou ("desde" em data/territorios.json, AAAA-MM-DD), ou null */
+GV2.tsDesde = function (nome) {
+  const n = GV2.semAcento(nome);
+  let d = null;
+  ((typeof DATA !== 'undefined' && DATA.territorios) || []).forEach(function (tr) {
+    const x = tr && String(tr.desde || '');
+    if (x && GV2.semAcento(tr.rep) === n && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x)) d = x;
+  });
+  return d;
+};
 GV2.tsAchadosCalc = function (M, T, pr, pes) {
   const out = [], pl = GV2.pl, N = GV2.tnN, LIM = GV2.TS.ACHADOS;
   const meu = function (b) { return !pes || String(b.donoId) === String(pes); };
@@ -71679,6 +71699,28 @@ GV2.tsAchadosCalc = function (M, T, pr, pes) {
       const dentro = (x.z || []).reduce(function (a, z) { const b = T.por[z.k]; return a + (b && String(b.donoId) === id ? (Number(z.n) || 0) : 0); }, 0);
       const meus = T.B[p.pk].filter(function (b) { return String(b.donoId) === id && (b.soma > 0 || b.vis > 0); }).length;
       const longe = (x.z || []).filter(function (z) { const b = T.por[z.k]; return !b || String(b.donoId) !== id; })[0];
+      /* 09/12/26: território que mudou dentro das 4 semanas não se mede com as visitas de antes da mudança. O Sérgio
+         ganhou a zona oeste em 09/12 e a tela dizia "das 131 visitas, só 2 no bairro dele": eram as visitas do território
+         antigo. Com o "desde" de data/territorios.json, a conta recomeça na data da mudança, visita a visita. */
+      const desde = GV2.tsDesde(x.e.nome), hojeIso = ((GV2.base && GV2.base.agora) || GV2.agoraBR()).iso;
+      if (desde && desde > GV2.somaDias(hojeIso, -27)) {
+        const Vs = GV2.pv2 && GV2.pv2.vis;
+        if (!Vs) return;
+        const mv = Vs.filter(function (v) { return String(v.dono) === id && String(v.dia) >= desde; });
+        const dd = mv.filter(function (v) {
+          const b = T.por[p.pk + '|' + GV2.semAcento(v.cidade) + '|' + GV2.semAcento(v.bairro)];
+          if (b) return String(b.donoId) === id;
+          const d = GV2.donoDoBairro(p.pk, v.bairro, v.cidade);
+          return !!d && String(d.id) === id;
+        }).length;
+        const quando = GV2.ddmm(desde);
+        if (mv.length >= GV2.TS.FORA_MIN && dd / mv.length < GV2.TS.FORA_PCT) out.push({ tipo: 'fora-bairro', tom: 'av', rot: 'Anda fora dos bairros que tem', pid: id, ordem: 4,
+          frase: 'Desde ' + quando + ', quando o território de ' + nome + ' mudou: das ' + mv.length + ' visitas, ' + (dd ? 'só ' + dd + (dd === 1 ? ' foi' : ' foram') : 'nenhuma foi') + ' em bairro de ' + nome + '.', apoio: '' });
+        else out.push({ tipo: 'terr-novo', tom: '', rot: 'Território novo', pid: id, ordem: 4,
+          frase: 'O território de ' + nome + ' mudou em ' + quando + '. ' + (mv.length ? 'Desde então, ' + dd + ' de ' + pl(mv.length, 'visita', 'visitas') + ' em bairro de ' + nome + '.' : 'Desde então, nenhuma visita com prova ainda.'),
+          apoio: 'A conta de visita fora do bairro recomeça na mudança' + (mv.length < GV2.TS.FORA_MIN ? ' e só acusa a partir de ' + GV2.TS.FORA_MIN + ' visitas.' : '.') });
+        return;
+      }
       if (meus > 0 && dentro / vis < GV2.TS.FORA_PCT) out.push({ tipo: 'fora-bairro', tom: 'av', rot: 'Anda fora dos bairros que tem', pid: id, ordem: 4,
         frase: 'Das ' + vis + ' visitas de ' + nome + ', ' + (dentro ? 'só ' + dentro + (dentro === 1 ? ' foi' : ' foram') : 'nenhuma foi') + ' em bairro de ' + nome + '.',
         apoio: longe ? 'Onde mais foi fora: ' + longe.nome + ' (' + pl(Number(longe.n) || 0, 'visita', 'visitas') + ')' : '' });
@@ -71724,7 +71766,7 @@ GV2.render.tsAchados = function (M, T, ps, A) {
   const quem = s.tsPes && GV2.tsPorId()[s.tsPes] ? GV2.t4Nome(GV2.tsPorId()[s.tsPes].nome) : '';
   const vazio = '<p class="ts-vazio">' + e(quem ? 'Nada fora do lugar com ' + quem + ' neste recorte.' : 'Nada fora do lugar neste recorte.') + '</p>';
   const semana = A && A.alvo.length ? '<button type="button" class="tn-bt is-36" data-gv2="ts:gav:semana">' + e(A.falta.length ? 'A semana de cada um e o recado' : 'A semana de cada um (time avisado)') + '</button>' : '';
-  const pe = '<div class="ts-ach-pe">' + semana + '<button type="button" class="tn-bt is-36" data-gv2="tn:abastecer">Abastecer a semana</button><button type="button" class="ts-lk" data-gv2="ts:gav:bairros">Todos os bairros</button><button type="button" class="ts-lk" data-gv2="ts:gav:rende">Onde rende</button>'
+  const pe = '<div class="ts-ach-pe">' + semana + '<button type="button" class="tn-bt is-36" data-gv2="tn:abastecer">Abastecer a semana</button><button type="button" class="ts-lk" data-gv2="ts:gav:quem">Quem cuida de quê</button><button type="button" class="ts-lk" data-gv2="ts:gav:bairros">Todos os bairros</button><button type="button" class="ts-lk" data-gv2="ts:gav:rende">Onde rende</button>'
     + '<button type="button" class="ts-lk is-aba" data-gv2="aba:pessoas">Pessoas →</button><button type="button" class="ts-lk is-aba" data-gv2="aba:rua">Rua →</button></div>';
   return '<aside class="ts-ach" aria-label="o que o campo está dizendo"><h2>' + e('O que o campo está dizendo' + (quem ? ' · ' + quem : '')) + '</h2><div class="ts-ach-l">' + (cartoes || vazio) + '</div>' + pe + '</aside>';
 };
@@ -71966,6 +72008,31 @@ GV2.tsGav = {
       + (semPonto ? '<p class="ts-g-nota">' + e(GV2.pl(semPonto, 'bairro não tem ponto no mapa', 'bairros não têm ponto no mapa') + ': o cadastro não tem endereço exato. Eles aparecem aqui na lista.') + '</p>' : '');
     return { rot: 'Todos os bairros', tit: (s.pr === 'todas' ? 'As três praças' : GV2.TS.nomes[s.pr]) + ', do que mais vale ao que menos', sub: 'clientes, restaurantes cadastrados, restaurantes novos e portas perto de cliente',
       corpo: (linhas ? '<div class="ts-gls">' + linhas + '</div>' + mais : '<p class="ts-vazio">Nenhum bairro com cliente, restaurante cadastrado ou restaurante novo.</p>') + pe };
+  },
+  /* 09/12/26 (Julyan: "a aba do gestor Território podemos deixar melhor"): quem cuida de quê, de uma vez. Antes era
+     preciso abrir bairro por bairro para saber o território de alguém. Lê a mesma lista que dá dono ao restaurante
+     novo (DATA.territorios); só quem está no time entra. */
+  quem: function (M, T) {
+    const s = GV2.tsS(), e = GV2.e, ps = GV2.tsPessoas(M, T, s.pr), trs = (typeof DATA !== 'undefined' && DATA.territorios) || [];
+    const linhas = ps.map(function (p, i) {
+      const ex = (M.ex || []).filter(function (x) { return String(x.owner_id) === String(p.id); })[0];
+      const nome = ex ? ex.nome : p.nome;
+      const tr = trs.filter(function (t) { return t && t.ativo !== false && GV2.semAcento(t.rep) === GV2.semAcento(nome); })[0];
+      const areas = tr ? (tr.areas || []).map(function (a) {
+        if (a.todoOMunicipio) return a.municipio + ' inteira' + (a.exceto && a.exceto.length ? ' (menos ' + GV2.lista(a.exceto) + ')' : '');
+        return GV2.pl((a.bairros || []).length, 'bairro', 'bairros') + ' de ' + a.municipio;
+      }) : [];
+      const bs = tr ? [].concat.apply([], (tr.areas || []).map(function (a) { return a.bairros || []; })) : [];
+      const det = [];
+      if (tr && tr.desde) det.push('mudou em ' + GV2.ddmm(tr.desde));
+      det.push(GV2.pl(Number(p.fila) || 0, 'restaurante novo esperando', 'restaurantes novos esperando'));
+      if (bs.length) det.push(bs.slice(0, 12).join(', ') + (bs.length > 12 ? ' e mais ' + (bs.length - 12) : ''));
+      return '<div class="ts-gl"><i class="num">' + (i + 1) + '</i>'
+        + '<span><b>' + e(nome) + '</b> <em>' + e('· ' + (s.pr === 'todas' ? GV2.T4.ROT[p.pk] + ' · ' : '') + (areas.length ? areas.join(' + ') : 'sem território')) + '</em><small>' + e(det.join(' · ')) + '</small></span>'
+        + '<button type="button" class="ts-lk" data-gv2="ts:gav:pessoa:' + e(p.id) + '">a carteira</button></div>';
+    }).join('');
+    return { rot: 'Quem cuida de quê', tit: (s.pr === 'todas' ? 'As três praças' : GV2.TS.nomes[s.pr]) + ' · o território de cada um', sub: 'a mesma lista que dá dono ao restaurante novo',
+      corpo: linhas ? '<div class="ts-gls">' + linhas + '</div>' : '<p class="ts-vazio">Ninguém do time nesta praça.</p>' };
   },
   rende: function (M, T) {
     const s = GV2.tsS();
