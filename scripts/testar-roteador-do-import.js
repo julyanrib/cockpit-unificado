@@ -259,12 +259,12 @@ conferir('Méier e Vila Valqueire são do Sandro, e Madureira saiu da rota dele'
   && quem('rio de janeiro', 'madureira') === null,
   'a rota do Sandro de 15/10 é Vila Valqueire e Méier; Madureira com dono seria a rota velha ou a lista antiga decidindo');
 
-/* Cachambi era do Luiz; ficou órfã quando ele saiu do Rio e, em 12/11/26, entrou na rota da
-   Larah (#1014). A lista de 01/09, o mapa antigo, a dava ao Sandro — e NÃO PODE vencer a
-   declaração nova. */
-conferir('Cachambi é da Larah, e a lista antiga não a devolve ao Sandro',
-  quem('rio de janeiro', 'cachambi') === 'Larah',
-  'a lista de 01/09 a dava ao Sandro; deixá-la vencer poria o lead na carteira de quem não pediu');
+/* Cachambi era do Luiz; ficou órfã quando ele saiu do Rio, em 12/11/26 entrou na rota da
+   Larah (#1014) e, em 09/12/26, o Julyan a devolveu ao Sandro ("cachambi é do sandro").
+   Vale a declaração, não a lista de 01/09 nem a rota anterior da Larah. */
+conferir('Cachambi é do Sandro pela declaração (09/12), não mais da Larah',
+  quem('rio de janeiro', 'cachambi') === 'Sandro' && via('rio de janeiro', 'cachambi') === 'declarado',
+  'a declaração de 09/12 dá o Cachambi ao Sandro; Larah aqui seria a rota de 12/11 decidindo');
 
 /*  TODO BAIRRO NOMEADO CAI EM QUEM O NOMEOU — a varredura inteira, não três exemplos.
     Substituiu, em 28/10/26, as checagens que cravavam "Tijuca é do Bruno", "Anil é do
