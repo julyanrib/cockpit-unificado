@@ -52820,7 +52820,9 @@ GV2.RISCO.dia = function (entrou) { return Math.round((new Date(GV2.RISCO.hoje()
 GV2.RISCO.lista = function (dono) {
   const C = GV2.RISCO.dados();
   if (!C) return null;
-  return C.clientes.filter(function (c) { return !dono || String(c.dono) === String(dono); })
+
+  const time = GV2.base && GV2.base.porId;
+  return C.clientes.filter(function (c) { return dono ? String(c.dono) === String(dono) : !!(time && time[String(c.dono)]); })
     .map(function (c) { const d = GV2.RISCO.dia(c.entrou); return Object.assign({}, c, { d: d, prova: d < GV2.RISCO.DIAS }); })
     .sort(function (a, b) { return (b.prova - a.prova) || (a.prova ? a.d - b.d : b.mrr - a.mrr); });
 };
@@ -52878,7 +52880,7 @@ GV2.RISCO.htmlTime = function () {
   if (!L) return GV2.RISCO.css + '<div class="rk"><p class="rk-nota">O robô ainda não trouxe o pós-venda. Volte daqui a pouco.</p></div>';
   const por = {};
   L.forEach(function (c) { (por[c.dono] = por[c.dono] || []).push(c); });
-  const nomeDe = function (id) { const p = GV2.base && GV2.base.porId && GV2.base.porId[id]; return (p && p.nome) || ('Vendedor ' + id); };
+  const nomeDe = function (id) { return GV2.base.porId[id].nome; };
   const ids = Object.keys(por).sort(function (a, b) { const pa = por[a].filter(function (c) { return c.prova; }).length, pb = por[b].filter(function (c) { return c.prova; }).length; return (pb - pa) || (por[b].length - por[a].length); });
   return GV2.RISCO.css + '<div class="rk">' + GV2.RISCO.resumo(L)
     + ids.map(function (id) { const G = por[id], p = G.filter(function (c) { return c.prova; }).length;

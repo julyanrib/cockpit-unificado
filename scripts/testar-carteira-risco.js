@@ -23,7 +23,8 @@ const D = { carteiraRisco: { lidoEm: '2026-12-09T18:00:00Z', clientes: [
   { id: '2', nome: 'Bar Novo', dono: '11', entrou: '2026-11-20', etapa: 'Pré-cancelamento', mrr: 250, cancela: '2026-12-20' },
   { id: '3', nome: 'Bar Do Meio', dono: '11', entrou: '2026-10-01', etapa: 'Risco', mrr: 400 },
   { id: '4', nome: 'Bar Dia 90', dono: '22', entrou: '2026-09-10', etapa: 'Risco', mrr: 200 },
-  { id: '5', nome: 'Bar <script>', dono: '22', entrou: '2026-09-11', etapa: 'Risco', mrr: 0 }
+  { id: '5', nome: 'Bar <script>', dono: '22', entrou: '2026-09-11', etapa: 'Risco', mrr: 0 },
+  { id: '6', nome: 'Cliente do Inside', dono: '77', entrou: '2026-12-01', etapa: 'Risco', mrr: 500 }
 ] } };
 const G = monta(D);
 const L1 = G.RISCO.lista('11');
@@ -40,6 +41,7 @@ ok(/<b>2<\/b>antes do dia 90/.test(hE) && /R\$ 950/.test(hE), 'resumo: 2 antes d
 const hT = G.RISCO.htmlTime();
 ok(hT.indexOf('Pessoa Um') > -1 && hT.indexOf('Pessoa Dois') > -1 && hT.indexOf('Pessoa Um') < hT.indexOf('Pessoa Dois'), 'gestor: todos, por pessoa, quem tem mais antes do dia 90 primeiro');
 ok(!/Bar <script>/.test(hT) && /Bar &lt;script>/.test(hT), 'nome do cliente vai escapado');
+ok(!/Cliente do Inside/.test(hT) && /<b>5<\/b>em risco no total/.test(hT), 'gestor: só o time Field; cliente de quem não está no time fica fora');
 ok(G.RISCO.contaProva() === 3, 'o selo do botão conta os 3 antes do dia 90');
 ok(/nenhum cliente seu/i.test(G.RISCO.htmlDe('99')), 'executivo sem cliente em risco: diz que não há');
 const V = monta({});
