@@ -42,6 +42,23 @@ const hT = G.RISCO.htmlTime();
 ok(hT.indexOf('Pessoa Um') > -1 && hT.indexOf('Pessoa Dois') > -1 && hT.indexOf('Pessoa Um') < hT.indexOf('Pessoa Dois'), 'gestor: todos, por pessoa, quem tem mais antes do dia 90 primeiro');
 ok(!/Bar <script>/.test(hT) && /Bar &lt;script>/.test(hT), 'nome do cliente vai escapado');
 ok(!/Cliente do Inside/.test(hT) && /<b>5<\/b>em risco no total/.test(hT), 'gestor: só o time Field; cliente de quem não está no time fica fora');
+/* a mensagem do WhatsApp */
+const W = G.RISCO.mensagem('11', 'Pessoa Um da Silva');
+ok(/^\*Pessoa, seus clientes em risco no pós-venda\*/.test(W), 'mensagem: abre pelo primeiro nome, em negrito');
+ok(W.indexOf('1. Bar Novo — dia 19') > -1 && W.indexOf('2. Bar Do Meio') > -1 && W.indexOf('• Bar Antigo') > -1, 'mensagem: antes do dia 90 numerados primeiro, os outros depois');
+ok(/_pré-cancelamento, cancela 20\/12_/.test(W) && /\*3 clientes · R\$ 950 de mensalidade\*/.test(W), 'mensagem: marca o pré-cancelamento e fecha com o total');
+ok(!/Bar Dia 90/.test(W), 'mensagem: só os clientes da pessoa');
+ok(/Nenhum cliente/.test(G.RISCO.mensagem('99', 'Fulano')), 'mensagem: sem cliente em risco, diz que não há');
+ok(/data-gv2="rkwa:11"/.test(hT) && /data-gv2="rkwa:22"/.test(hT) && /data-mc="rkwa"/.test(hE), 'botão do WhatsApp por executivo (gestor) e na lista do executivo');
+ok(!/href="https:\/\/wa\.me/.test(hT + hE), 'o botão não é link wa.me (o interceptador do app o desviaria)');
+/* o clique do gestor (data-gv2="rkwa:<dono>") passa pelo GV2.pessoasClique e abre o wa.me com a mensagem */
+const abertos = [];
+global.window = { open: function (u) { abertos.push(u); } };
+const devolveu = G.pessoasClique('rkwa', ['rkwa', '11']);
+ok(devolveu === true && abertos.length === 1 && abertos[0].indexOf('https://wa.me/?text=') === 0
+  && decodeURIComponent(abertos[0].slice(20)) === G.RISCO.mensagem('11', 'Pessoa Um'), 'clique do gestor abre o WhatsApp com a mensagem da pessoa');
+ok(G.pessoasClique('outro', ['outro']) === false, 'outros comandos da Pessoas seguem para quem já tratava');
+delete global.window;
 ok(G.RISCO.contaProva() === 3, 'o selo do botão conta os 3 antes do dia 90');
 ok(/nenhum cliente seu/i.test(G.RISCO.htmlDe('99')), 'executivo sem cliente em risco: diz que não há');
 const V = monta({});
