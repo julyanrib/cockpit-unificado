@@ -483,6 +483,8 @@ function montarDadosCompletos() {
     perdasPosDemo: hubspot.perdasPosDemo || null,
     /* 6a (01/11/26): as vendas que já fizeram 60 dias; o cockpit cruza com os clientes da Takeat */
     clienteQueFica: hubspot.clienteQueFica || null,
+    /* 09/12/26: clientes em Risco e Pré-cancelamento no pós-venda, por quem vendeu (gestor: todos; executivo: os dele) */
+    carteiraRisco: hubspot.carteiraRisco || null,
     /* Conversão por turma, velocidade de etapa e ciclo — o gestor recebe inteiro. */
     historicoEtapas: hubspot.historicoEtapas || null,
     funil: hubspot.funil,
@@ -806,6 +808,7 @@ function filtrarParaPapel(dados, usuario) {
        não têm nome de ninguém (velocidade por etapa, ciclo e agregado). Corte no
        servidor, como o resto do arquivo: carteira de outra pessoa não desce para o
        navegador dele. A escada por turma sai — é leitura de time, não dele. */
+    carteiraRisco: dados.carteiraRisco ? { lidoEm: dados.carteiraRisco.lidoEm, clientes: (dados.carteiraRisco.clientes || []).filter(c => String(c.dono) === meuId) } : null,
     historicoEtapas: dados.historicoEtapas ? {
       dias: dados.historicoEtapas.dias,
       primeiroMes: dados.historicoEtapas.primeiroMes,
