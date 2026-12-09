@@ -7003,7 +7003,10 @@ foi escrita para jogar o "0 de 27 resolvidos"
   .v5-marca{display:flex;align-items:center;gap:10px;flex:none;background:none;border:0;padding:0;cursor:pointer;color:var(--fg);font:inherit;}
   /* o símbolo oficial (07/10/26): o PNG da marca, o mesmo da sidebar do gestor e do ícone do app */
   .v5-marca-logo{width:34px;height:34px;border-radius:9px;object-fit:cover;display:block;flex:none;}
-  .v5-marca-nome{font:700 15px var(--font-display);white-space:nowrap;}
+  .v5-marca-nome{display:flex;flex-direction:column;align-items:flex-start;gap:3px;white-space:nowrap;}
+  /* a logo nova por dentro (09/12/26): o garfo no selo e a palavra takeat ao lado, Field Sales embaixo */
+  .v5-marca-palavra{display:block;height:18px;width:auto;}
+  .v5-marca-sub{font:600 11px/1.2 var(--font-body);color:var(--dim);}
   .v5-papel{height:30px;padding:0 10px;border-radius:15px;border:1px solid var(--line2);display:inline-flex;align-items:center;
     gap:6px;font:600 11px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--fg);flex:none;white-space:nowrap;box-sizing:border-box;}
   .v5-papel:empty{display:none;}
@@ -7846,6 +7849,7 @@ body.gv2-visita #appRoot{padding-left:220px;}
 .gv2-marca-txt{display:flex;flex-direction:column;min-width:0;}
 .gv2-marca-txt b{font:700 15px/1.25 var(--gv2-font);white-space:nowrap;}
 .gv2-marca-txt span{font:500 12px/1.3 var(--gv2-font);color:var(--nv-dim);white-space:nowrap;}
+.gv2-marca-palavra{display:block;height:20px;width:auto;margin-bottom:4px;}
 .gv2-nav-lista{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:visible;display:flex;flex-direction:column;gap:2px;padding:0 10px;}
 .gv2-nav-it{position:relative;flex:none;height:44px;border-radius:12px;padding:0 12px;display:flex;align-items:center;gap:12px;color:var(--nv-mute);text-decoration:none;font:600 14px var(--gv2-font);cursor:pointer;}
 .gv2-nav-it:hover{background:var(--nv-hov);color:var(--nv-ink);}
@@ -8963,8 +8967,10 @@ button.gv2-v4-chip-av:hover{filter:brightness(1.1);}
     background:var(--nav);border-right:1px solid var(--line);box-sizing:border-box;}
   body.exec-v3 .app-header .v5-marca{position:fixed;left:16px;top:16px;z-index:46;width:188px;gap:12px;}
   body.exec-v3 .app-header .v5-marca-logo{width:40px;height:40px;border-radius:10px;}
-  body.exec-v3 .app-header .v5-marca-nome{display:flex;flex-direction:column;align-items:flex-start;text-align:left;font:700 15px/1.25 var(--font-display);}
-  body.exec-v3 .app-header .v5-marca-nome::after{content:"executivo";font:500 12px/1.3 var(--font-body);color:var(--dim);}
+  body.exec-v3 .app-header .v5-marca-nome{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;}
+  body.exec-v3 .app-header .v5-marca-palavra{height:20px;}
+  body.exec-v3 .app-header .v5-marca-sub{font:500 12px/1.3 var(--font-body);}
+  body.exec-v3 .app-header .v5-marca-sub::after{content:" · executivo";}
   body.exec-v3 .app-header .app-sidenav-title{display:none;}
   body.exec-v3 .app-header .app-sidenav .tab-btn{position:relative;flex:none;height:44px;border-radius:12px;padding:0 12px;gap:12px;
     justify-content:flex-start;background:transparent;color:var(--mute);font:600 14px var(--font-body);white-space:nowrap;}
@@ -13843,7 +13849,7 @@ button.gv2-t4-gl{cursor:pointer;} button.gv2-t4-gl:hover{background:var(--gv2-ho
   <header class="app-header">
     <button type="button" class="v5-marca" id="v5Marca" aria-label="Takeat Field Sales, ir para a primeira aba">
       <img class="v5-marca-logo" src="assets/takeat-t-oficial.png" alt="" width="34" height="34">
-      <span class="v5-marca-nome">Field Sales</span>
+      <span class="v5-marca-nome"><img class="v5-marca-palavra" src="assets/takeat-palavra.png" alt="takeat" width="69" height="18"><span class="v5-marca-sub">Field Sales</span></span>
     </button>
     <span class="v5-papel" id="v5Papel"></span>
     <div class="v5-busca" id="v5Busca" role="search">
@@ -17117,6 +17123,8 @@ async function redesenharPreservandoRolagem(desenhar, seletorInterno) {
 
 async function renderMeuPainel() {
   const el = document.getElementById('meuPainelContent');
+  /* o gestor não tem esta tela desde 20/11/26: se ela abriu para ele, o certo é o cockpit novo, não o aviso */
+  if (sessaoAtual && sessaoAtual.role === 'manager' && !sessaoAtual.visaoDeGestor) { if (typeof GV2 !== 'undefined' && GV2.ligar) GV2.ligar(); return; }
   const r = DATA.reps.find(x => x.ownerId === sessaoAtual.ownerId);
   if (!r) {
     el.innerHTML = `<div class="empty-state">Não encontrei seu cadastro no cockpit. Fale com seu gestor.</div>`;
@@ -48135,7 +48143,7 @@ GV2.navHTML = function () {
   const temDono = typeof sessaoAtual !== 'undefined' && !!(sessaoAtual && sessaoAtual.ownerId);
   const conf = GV2.conferencia();
   return '<nav class="gv2-nav" aria-label="Cockpit do gestor">'
-    + '<div class="gv2-marca"><img class="gv2-marca-logo" src="assets/takeat-t-oficial.png" alt="Takeat" width="40" height="40"><span class="gv2-marca-txt"><b>Field Sales</b><span>cockpit do gestor</span></span></div>'
+    + '<div class="gv2-marca"><img class="gv2-marca-logo" src="assets/takeat-t-oficial.png" alt="Takeat" width="40" height="40"><span class="gv2-marca-txt"><img class="gv2-marca-palavra" src="assets/takeat-palavra.png" alt="takeat" width="77" height="20"><span>Field Sales · gestor</span></span></div>'
     + '<div class="gv2-nav-lista">' + GV2.ABAS.map(function (a) {
       const on = GV2.estado.aba === a[0];
       const selo = a[0] === 'time' && nExc > 0;
@@ -49752,6 +49760,7 @@ GV2.ligar = function () {
   const souGestor = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.role === 'manager';
   const on = souGestor && GV2.ligado();
   raiz.hidden = !on;
+  if (on) GV2.vigiar();
   if (on) GV2.instalarTroca();
   /* ligar de novo no meio de uma visita (recarga dos dados) não tira o gestor da tela */
   if (on && GV2.estado.visita) { document.body.classList.add('gv2-visita'); GV2.reafirmarVisita(); if (GV2.base) GV2.pintar(); return; }
@@ -50477,12 +50486,34 @@ GV2.sairVisita = function () {
 };
 /* desliga a tela nova (a "Visão de executivo" do gestor usa a tela do executivo) */
 GV2.desligarTela = function () {
+  GV2.saindo = true;
   GV2.vender(null);
   GV2.estado.visita = null; document.body.classList.remove('gv2-visita');
   const raiz = GV2.raiz();
   if (raiz) raiz.hidden = true;
   document.body.classList.remove('gv2-on');
   document.documentElement.classList.remove('gv2-on');
+};
+
+/* ══ O GESTOR NUNCA FICA NA TELA ANTIGA (09/12/26, Julyan: "tá dando isso direto") ══════════════════════
+   Print do Julyan: login de gestor, cockpit novo escondido e, por baixo, a tela antiga do executivo dizendo
+   "Não encontrei seu cadastro no cockpit". Não reproduziu aqui (6 aberturas e a recarga dos dados, todas
+   certas), então a trava cobre qualquer caminho: se o gestor está fora do "Ver como executivo" e a casca
+   nova está escondida, ela volta, e o motivo fica no console para a próxima investigação. */
+GV2.vigiar = function () {
+  if (GV2.vigia) return;
+  GV2.vigia = setInterval(function () {
+    try {
+      if (GV2.saindo || typeof sessaoAtual === 'undefined' || !sessaoAtual || sessaoAtual.role !== 'manager') return;
+      if (sessaoAtual.visaoDeGestor || (typeof v5VisaoExecutivo === 'function' && v5VisaoExecutivo())) return;
+      const raiz = GV2.raiz();
+      const escondido = !!(raiz && raiz.hidden);
+      const semCasca = !document.body.classList.contains('gv2-on') && !document.body.classList.contains('gv2-visita');
+      if (!escondido && !semCasca) return;
+      console.error('[gestor] o cockpit novo estava escondido (raiz ' + (escondido ? 'escondida' : 'visível') + ', casca ' + (semCasca ? 'desligada' : 'ligada') + '); religo.');
+      GV2.ligar();
+    } catch (e) { console.error('[gestor] a trava falhou:', e); }
+  }, 1500);
 };
 
 GV2.instalar = function () {
