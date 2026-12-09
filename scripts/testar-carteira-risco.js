@@ -33,7 +33,7 @@ ok(L1[0].d === 19 && L1[0].prova && !L1[2].prova, 'conta o dia desde a entrada n
 const L2 = G.RISCO.lista('22');
 ok(L2[0].nome === 'Bar <script>' && L2[0].d === 89 && L2[0].prova && L2[1].d === 90 && !L2[1].prova, 'dia 89 ainda pesa; dia 90 já passou');
 const hE = G.RISCO.htmlDe('11');
-ok(/dia 19 de 90 · pesa no score/.test(hE) && !/Bar Dia 90/.test(hE), 'a tela do executivo marca o dia e não mostra cliente de outro');
+ok(/dia 19 de 90</.test(hE) && !/Bar Dia 90/.test(hE), 'a tela do executivo marca o dia e não mostra cliente de outro');
 ok(/cancela 20\/12/.test(hE) && /Pré-cancelamento/.test(hE), 'mostra o pré-cancelamento e a data de cancelamento');
 ok(/record\/0-3\/2"/.test(hE), 'cada cliente abre o negócio no HubSpot');
 ok(/<b>2<\/b>antes do dia 90/.test(hE) && /R\$ 950/.test(hE), 'resumo: 2 antes do dia 90 e R$ 950 de mensalidade');
