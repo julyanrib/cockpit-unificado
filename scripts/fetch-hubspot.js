@@ -1422,6 +1422,32 @@ async function posVendaDoTermometro() {
   return { de: dia(de), ate: dia(ate), vendas: vendas, lidoEm: new Date().toISOString() };
 }
 
+/* CARTEIRA EM RISCO (09/12/26). O Julyan: "preciso ter todos em risco e pré churn no app deles, no
+   cockpit deles e no meu... já que vamos mudar o comissionamento". Com a comissão de 2027, o cliente
+   que sai antes do dia 90 pesa no score de quem vendeu; o cliente em Risco ou Pré-cancelamento no
+   pós-venda é o que ainda dá para segurar com uma visita. Fonte: Onboarding + Sucesso do HubSpot, pela
+   propriedade "vendedor" (a mesma do score). Só leitura. */
+const CARTEIRA_RISCO = { PIPELINES: TERMOMETRO.PIPELINES, ETAPAS: { '162508352': 'Risco', '1395758353': 'Risco', '1308818229': 'Pré-cancelamento' } };
+async function carteiraEmRisco() {
+  const results = await hsSearchAll({
+    filterGroups: [{ filters: [
+      { propertyName: 'pipeline', operator: 'IN', values: CARTEIRA_RISCO.PIPELINES },
+      { propertyName: 'dealstage', operator: 'IN', values: Object.keys(CARTEIRA_RISCO.ETAPAS) }
+    ] }],
+    properties: ['dealname', 'vendedor', 'createdate', 'dealstage', 'mrr', 'data_do_cancelamento']
+  });
+  const dia = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+  const clientes = results.map(d => {
+    const p = d.properties || {};
+    const c = String(p.data_do_cancelamento || '').trim();
+    const cms = !c ? NaN : /^[0-9]+$/.test(c) ? Number(c) : Date.parse(c);
+    return { id: String(d.id), nome: String(p.dealname || '').replace(/\s+/g, ' ').trim(), dono: p.vendedor ? String(p.vendedor) : null,
+      entrou: p.createdate ? dia(Date.parse(p.createdate)) : null, etapa: CARTEIRA_RISCO.ETAPAS[String(p.dealstage)] || 'Risco',
+      mrr: Number(p.mrr) || 0, cancela: isNaN(cms) ? null : new Date(cms).toISOString().slice(0, 10) };
+  }).filter(v => v.entrou && v.dono);
+  return { clientes: clientes, lidoEm: new Date().toISOString() };
+}
+
 async function motivosDePerda() {
   const noventaDias = Date.now() - 90 * 24 * 60 * 60 * 1000;
   const results = await hsSearchAll({
@@ -2425,6 +2451,12 @@ async function main() {
   } catch (e) {
     console.error('AVISO: o pós-venda do termômetro não veio nesta rodada (' + e.message + '). O resto do refresh segue.');
   }
+  let carteiraRisco = null;
+  try {
+    carteiraRisco = await carteiraEmRisco();
+  } catch (e) {
+    console.error('AVISO: a carteira em risco não veio nesta rodada (' + e.message + '). O resto do refresh segue.');
+  }
   let historicoEtapas = null;
   try {
     historicoEtapas = await historicoDeEtapas();
@@ -3069,6 +3101,7 @@ async function main() {
     motivosPerda,
     perdasPosDemo,
     clienteQueFica,
+    carteiraRisco,
     historicoEtapas,
     funil: {
       labels: ['Backlog', 'Prospecção', 'Visita', 'Conversa com Decisor', 'Demo/Proposta', 'Negociação', 'Ag. Pagamento', 'Fechado/Onboarding', 'Perdido', 'Reciclagem'],
