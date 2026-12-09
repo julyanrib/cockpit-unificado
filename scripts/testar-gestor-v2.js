@@ -394,6 +394,8 @@ tabelas.gv2_falta_etapa = [
       passos: { mes: '2026-11', porOwner: { 7: { decisor: ids(9, 'a'), demo: ids(7, 'b'), proposta: ids(6, 'c') }, 8: { decisor: ids(40, 'd'), demo: ids(30, 'e'), proposta: ids(28, 'f') }, 9: { decisor: ids(35, 'g'), demo: ids(27, 'h'), proposta: ids(24, 'i') }, 99: { decisor: ids(50, 'x'), demo: ids(50, 'y'), proposta: ids(50, 'z') } } },
       vendas: { mes: '2026-11', porRep: [{ ownerId: '7', count: 4, clientes: ['Bar A', 'Bar B', 'Bar C', 'Bar D'] }, { ownerId: '8', count: 14, clientes: [] }, { ownerId: '9', count: 12, clientes: [] }] } };
     const M = MC.modelo(F, '2026-11-16');
+    checar('Minha conversão abre na visão do executivo, onde GV2.base não existe: cvMesAtual cai no relógio de Brasília (09/12/26, a aba abria em branco)',
+      (function () { const b0 = GV2.base; try { GV2.base = undefined; return /^[0-9]{4}-[0-9]{2}$/.test(GV2.cvMesAtual()); } catch (e) { return false; } finally { GV2.base = b0; } })());
     checar('Minha conversão: os 5 passos dele (porta do quadro, etapas do snapshot, clientes das vendas) e o time em total, só com quem é do time',
       M.f.join() === '58,9,7,6,4' && M.t.join() === ',84,64,58,30' && M.meta === 8 && M.cli === 4, JSON.stringify({ f: M.f, t: M.t }));
     checar('Minha conversão: faltam 4 clientes; na taxa dele, 58 portas e 7 demos; na dos plenos (22 de 191), 35 portas',
