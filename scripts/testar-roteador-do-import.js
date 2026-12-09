@@ -489,7 +489,7 @@ conferir('e a sobra do município continua existindo onde há um dono só',
    dono; a regra protegida continua: ela não pode cair no Sérgio, que tem a Vila Maria. */
 /* 07/12/26: o Julyan deu ao Sérgio a rota Lapa/Barra Funda/Pompeia/Perdizes/Freguesia do Ó/Casa Verde; a zona norte de cima (Santana, Vila Maria, Brasilândia...) ficou sem dono. O par vivo do mesmo defeito agora é Lapa (Sérgio) × Alto da Lapa (sem dono). */
 conferir('Lapa é do Sérgio e Alto da Lapa não cai nele',
-  quem('sao paulo', 'lapa') === 'Sérgio' && quem('sao paulo', 'alto da lapa') === null && quem('sao paulo', 'vila mariana') === null,
+  quem('sao paulo', 'lapa') === 'Sérgio' && quem('sao paulo', 'alto da lapa') === null && /^Allef/.test(quem('sao paulo', 'vila mariana') || '') && quem('sao paulo', 'vila maria') === null, /* 09/12/26: Vila Mariana é do Allef; Vila Maria segue sem dono */
   'substring manda as duas para o Sérgio, e ele recebe lead de um bairro que ninguém lhe deu');
 
 /* E ISSO NÃO PODE DEPENDER DA ORDEM DA DECLARAÇÃO. Medido: com substring o par acima
@@ -651,7 +651,7 @@ conferir("no dado real não há divisor de cidade, e a coordenada não inventa d
   (terr.DIVISORES || []).length === 0 &&
   q("guarulhos", "jardim cumbica", -23.43, -46.45) === null &&
   q("guarulhos", "vila rosalia", -23.46, -46.55) === null &&
-  q("sao paulo", "vila mariana", -23.59, -46.63) === null &&
+  q("sao paulo", "vila maria", -23.51, -46.58) === null && /* 09/12/26: Vila Mariana virou do Allef; o controle sem dono é a Vila Maria */
   terr.donoPorMeridiano("sao paulo", -23.55, -46.60) === null,
   "Guarulhos saiu da rota em 15/10; um meridiano sobrando daria a cidade de volta a quem não anda mais lá");
 
@@ -677,8 +677,8 @@ conferir("ponto fora da caixa da cidade não decide nada",
    lados do corte de Guarulhos (-46,50 leste, -46,63 oeste) ela tem de continuar sem
    dono. Mooca segue do Fabio. */
 conferir("e o divisor não vaza para outras cidades",
-  qs("sao paulo", "vila mariana", -23.50, -46.50) === null &&
-  qs("sao paulo", "vila mariana", -23.59, -46.63) === null &&
+  qs("sao paulo", "vila maria", -23.50, -46.50) === null && /* 09/12/26: controle sem dono trocado de Vila Mariana (Allef) para Vila Maria */
+  qs("sao paulo", "vila maria", -23.59, -46.63) === null &&
   /^Fabio/.test(qs("sao paulo", "mooca", -23.55, -46.60) || "") &&
   qs("suzano", "jardim cacique", null, null) === "Renata" &&
   qs("guarulhos", "vila augusta", -23.55, -46.60) === "Sérgio",

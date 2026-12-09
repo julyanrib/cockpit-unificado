@@ -207,8 +207,9 @@ conferir('bairro de nome parecido não cai em quem tem o outro',
   /* 07/12/26: Vila Maria saiu do Sérgio. Aqui a conta da sub-cota casa por PALAVRA inteira, então 'alto da lapa' conta na Lapa de propósito; o filtro que importa é exato e o par Lapa × Alto da Lapa é cobrado em testar-roteador-do-import. Aqui fica o par de prefixo. */
   donosDe('São Paulo', 'lapa').join() === 'Sérgio Caetano' &&
   donosDe('São Paulo', 'vila romana').join() === 'Sérgio Caetano' &&
-  donosDe('São Paulo', 'vila mariana').length === 0 && donosDe('São Paulo', 'vila maria').length === 0,
-  'Lapa e Vila Romana são do Sérgio e Vila Maria/Mariana não são de ninguém; substring manda as duas para o Sérgio e a sub-cota dele infla com bairro que ele não cobre');
+  /* 09/12/26: Vila Mariana virou do Allef (zona sul); o par de prefixo volta a ter dois lados: Vila Mariana = Allef, Vila Maria = ninguém. */
+  donosDe('São Paulo', 'vila mariana').join() === 'Allef Costa da Silva' && donosDe('São Paulo', 'vila maria').length === 0,
+  'Lapa e Vila Romana são do Sérgio, Vila Mariana é do Allef e Vila Maria não é de ninguém; substring manda as duas para o Sérgio e a sub-cota dele infla com bairro que ele não cobre');
 
 /* 15/10/26: território refeito pelo Julyan. Tijuca e Curicica ficaram sem dono; o par
    de donos DIFERENTES no mesmo texto é Anil (Júlio, desde 28/10/26) e Taquara (Bruno). O apêndice
