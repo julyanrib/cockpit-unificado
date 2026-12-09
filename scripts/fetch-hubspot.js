@@ -1427,7 +1427,7 @@ async function posVendaDoTermometro() {
    que sai antes do dia 90 pesa no score de quem vendeu; o cliente em Risco ou Pré-cancelamento no
    pós-venda é o que ainda dá para segurar com uma visita. Fonte: Onboarding + Sucesso do HubSpot, pela
    propriedade "vendedor" (a mesma do score). Só leitura. */
-const CARTEIRA_RISCO = { PIPELINES: TERMOMETRO.PIPELINES, ETAPAS: { '162508352': 'Risco', '1395758353': 'Risco', '1308818229': 'Pré-cancelamento' } };
+const CARTEIRA_RISCO = { DIAS_SEM_COMANDA: 7, PIPELINES: TERMOMETRO.PIPELINES, ETAPAS: { '162508352': 'Risco', '1395758353': 'Risco', '1308818229': 'Pré-cancelamento' } };
 async function carteiraEmRisco() {
   const results = await hsSearchAll({
     filterGroups: [{ filters: [
@@ -1445,7 +1445,33 @@ async function carteiraEmRisco() {
       entrou: p.createdate ? dia(Date.parse(p.createdate)) : null, etapa: CARTEIRA_RISCO.ETAPAS[String(p.dealstage)] || 'Risco',
       mrr: Number(p.mrr) || 0, cancela: isNaN(cms) ? null : new Date(cms).toISOString().slice(0, 10) };
   }).filter(v => v.entrou && v.dono);
-  return { clientes: clientes, lidoEm: new Date().toISOString() };
+  /* SÓ ENTRA EM RISCO QUEM PAROU DE USAR (09/12/26). O Julyan: "temos clientes que não usam todo dia... tem que
+     entrar em risco pelo menos 7 dias sem usar ou emitir comanda". A etapa Risco do pós-venda tinha 778 clientes e
+     648 deles emitiram comanda nos últimos 7 dias. A última comanda vem de clientes_takeat (sincronizada do HubSpot
+     toda manhã, mesmo deal_id do pós-venda). Fica na lista: Pré-cancelamento sempre (é pedido de saída); Risco só
+     com a última comanda de 7 dias atrás ou mais, ou sem comanda nenhuma. Sem o Supabase, segue a lista inteira. */
+  const comanda = await ultimaComandaPorNegocio(clientes.map(c => c.id));
+  const hojeBR = dia(Date.now());
+  const limite = new Date(Date.parse(hojeBR + 'T12:00:00Z') - (CARTEIRA_RISCO.DIAS_SEM_COMANDA - 1) * 86400000).toISOString().slice(0, 10);
+  const antes = clientes.length;
+  const ficam = !comanda ? clientes : clientes.map(c => Object.assign(c, { ultimaComanda: comanda[c.id] || null }))
+    .filter(c => c.etapa === 'Pré-cancelamento' || !c.ultimaComanda || c.ultimaComanda < limite);
+  if (comanda) console.log('carteira em risco: ' + ficam.length + ' de ' + antes + ' ficam (Risco só com ' + CARTEIRA_RISCO.DIAS_SEM_COMANDA + '+ dias sem comanda).');
+  return { clientes: ficam, diasSemComanda: comanda ? CARTEIRA_RISCO.DIAS_SEM_COMANDA : null, lidoEm: new Date().toISOString() };
+}
+async function ultimaComandaPorNegocio(ids) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY || !ids.length) return null;
+  const mapa = {};
+  for (let i = 0; i < ids.length; i += 150) {
+    const lote = ids.slice(i, i + 150).filter(id => /^[0-9]+$/.test(id)).join(',');
+    if (!lote) continue;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/clientes_takeat?select=deal_id,ultima_comanda&deal_id=in.(${lote})`, {
+      headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` }
+    });
+    if (!res.ok) { console.error('AVISO: clientes_takeat respondeu ' + res.status + '; a carteira em risco segue sem o corte de 7 dias.'); return null; }
+    (await res.json()).forEach(l => { if (l && l.deal_id) mapa[String(l.deal_id)] = l.ultima_comanda || null; });
+  }
+  return mapa;
 }
 
 async function motivosDePerda() {
