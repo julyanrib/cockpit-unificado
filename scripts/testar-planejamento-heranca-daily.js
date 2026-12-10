@@ -74,7 +74,7 @@ console.log('1 · A HORA EXIBIDA É A QUE ELE ESCOLHEU');
 /* 20/11/26: o cartão da v2 (esc(it.hora || 'sem hora')) saiu. Na v3 o cartão só diz
    "marcado HH:MM" quando o slot TEM hora, e o roteiro do dia escreve "sem hora". */
 checar('e a tela escreve "sem hora" quando não há',
-  /\(c\.hora && !c\.fixo && !c\.feita && !c\.rua \? PLV3\.tagHTML\('marcado ' \+ c\.hora, 'is-chip'\) : ''\)/.test(codigo)
+  /\(c\.hora && !c\.fixo && !c\.feita && !c\.rua(?: && !c\.online)? \? PLV3\.tagHTML\('marcado ' \+ c\.hora, 'is-chip'\) : ''\)/.test(codigo)
     && /e\(p\.hora \|\| 'sem hora'\)/.test(codigo),
   'hora em branco no cartão lê como "ainda vou marcar"; "sem hora" diz o que é');
 

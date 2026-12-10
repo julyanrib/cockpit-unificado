@@ -5451,6 +5451,9 @@ button.gv2-v4-chip-av:hover{filter:brightness(1.1);}
 .rel-1a1 > b{font:700 13px/1.4 var(--gv2-font);color:var(--gv2-ink);}
 .rel-1a1 > span{font:500 12.5px/1.45 var(--gv2-font);color:var(--gv2-ink);}
 .rel-1a1 .is-av{color:var(--gv2-av);font-weight:700;}
+.rel-1a1 > .pl-semir{align-self:flex-start;padding:2px 8px;border-radius:6px;background:var(--gv2-chip);color:var(--gv2-mute);font:600 11.5px/1.5 var(--gv2-font);}
+.rel-1a1 > .pl-semir.is-alto{background:var(--gv2-acao-soft);color:var(--gv2-acao);}
+.rel-1a1 > .pl-online{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-rota);}
 .rel-1a1 details{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-mute);}
 .rel-1a1 summary{cursor:pointer;font-weight:600;color:var(--gv2-ink);}
 .rel-1a1 ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:2px;}
@@ -8107,6 +8110,14 @@ button.pl7-regra:hover{box-shadow:inset 0 0 0 1.5px #E51A31;}
 .pv3-chkp button{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--gv2-line-btn);background:var(--gv2-card);color:var(--gv2-ink);font:600 11.5px var(--gv2-font);text-align:left;}
 .pv3-chkp .pv3-chkp-ok{background:var(--gv2-ink);border-color:var(--gv2-ink);color:var(--gv2-card);text-align:center;}
 .pv3-chkp-m{display:flex;flex-wrap:wrap;gap:4px;}
+.pv3-tag.is-online{background:var(--gv2-rota-soft);color:var(--gv2-rota);}
+.pv3-c.is-online{border:1px solid var(--gv2-rota-soft);}
+.pv3-on-ic{display:inline-flex;flex:none;width:13px;height:13px;color:var(--gv2-rota);}
+.pv3-on-ic svg{width:13px;height:13px;}
+.pv3-on-tit{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 2px 0;font:700 10.5px/1.3 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-rota);}
+.pv3-on-tit small{font:500 10.5px/1.3 var(--gv2-font);letter-spacing:0;text-transform:none;color:var(--gv2-mute);}
+.pv3-painel-sec.is-online{color:var(--gv2-rota);}
+.pv3-link.pv3-modo{color:var(--gv2-rota);}
 .pv3-c-ctx{display:flex;align-items:center;gap:5px;width:100%;min-width:0;font:500 11px/1.3 var(--gv2-font);color:var(--gv2-dim);}
 .pv3-c-ctx > .pv3-dot{width:6px;height:6px;}
 .pv3-c-sl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
@@ -21221,7 +21232,9 @@ function pl6SlotProposito(v) {
 
 const PL6_ACOES = {
   prosp: 'Visita de prospecção', reativ: 'Visita de reativação', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo',
-  ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento'
+  ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento',
+
+  online: 'Reunião online'
 };
 function pl6SlotAcao(v) {
   if (!v || typeof v !== 'object' || !v.a) return null;
@@ -22217,10 +22230,11 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
     const horaEscolhida = gk.hora && /^\d{1,2}:\d{2}$/.test(String(gk.hora)) ? String(gk.hora) : null;
     const hora = horaEscolhida || pl6HoraDaFaixa(si) || PL6_HORAS[0];
 
-    const propDoSlot = (typeof pl6PropositoDoLead === 'function') ? pl6PropositoDoLead(l) : null;
-    const valorDoSlot = (horaEscolhida || propDoSlot)
+    const online = gk.acao === 'online';
+    const propDoSlot = online ? 'funil' : (typeof pl6PropositoDoLead === 'function') ? pl6PropositoDoLead(l) : null;
+    const valorDoSlot = (horaEscolhida || propDoSlot || online)
       ? Object.assign({ id: l.id }, horaEscolhida ? { hora: horaEscolhida } : {},
-        propDoSlot ? { p: propDoSlot } : {})
+        propDoSlot ? { p: propDoSlot } : {}, online ? { a: 'online' } : {})
       : l.id;
 
     if (l.tipo === 'n') {
@@ -22265,7 +22279,7 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
       if (typeof criarTarefaVisitaNoHubspot === 'function') {
         await criarTarefaVisitaNoHubspot({ id: l.dealId, name: l.nome, nome: l.nome },
           rep.ownerId, hora, { silencioso: true, origem: 'planejamento', dealId: l.dealId,
-            ...(motivoDaVisita ? { motivo: motivoDaVisita } : {}) }, diaISO);
+            ...(online ? { tipo: 'reuniao' } : motivoDaVisita ? { motivo: motivoDaVisita } : {}) }, diaISO);
       }
       if (typeof registrarAgendamentoLocal === 'function') {
         registrarAgendamentoLocal({ id: l.dealId, nome: l.nome }, diaISO, hora, rep.ownerId);
@@ -22285,7 +22299,7 @@ async function pl6AgendarNoSlot(rep, id, di, si, ganchos) {
     if (!gAgora) return semanaMudou();
 
     if (typeof repintarOndeONegocioAparece === 'function') repintarOndeONegocioAparece();
-    return mutar({ grade: gAgora }, l.nome + ' · agendado ' + dias[di].rot + ' ' + dias[di].data + ' ' + hora
+    return mutar({ grade: gAgora }, l.nome + (online ? ' · reunião online ' : ' · agendado ') + dias[di].rot + ' ' + dias[di].data + ' ' + hora
       + (selo ? ' — ' + selo : '')
       + ' — tarefa no HubSpot ✓ · salvo no plano ✓');
 }
@@ -33507,7 +33521,7 @@ async function rt7CarregarRua() {
     const sd = rt7DiasDaSemana();
     const [rotas, perfis] = await Promise.all([
       supa.from('field_routes')
-        .select('route_date, seller_id, field_route_stops(status, position, clients(empresa, nome, bairro, latitude, longitude, id_hubspot))')
+        .select('route_date, seller_id, field_route_stops(status, position, acao, clients(empresa, nome, bairro, latitude, longitude, id_hubspot))')
         .gte('route_date', sd.dias[0]).lte('route_date', sd.dias[4]),
       supa.from('profiles').select('id, id_hubspot')
     ]);
@@ -33525,7 +33539,8 @@ async function rt7CarregarRua() {
       const porDia = (grade[oid] = grade[oid] || {});
       const c = (porDia[r.route_date] = porDia[r.route_date] || { plano: 0, feitas: 0, paradas: [] });
       (r.field_route_stops || []).forEach(function (st) {
-        if (st.status === 'removed') return;
+
+        if (st.status === 'removed' || st.acao === 'online') return;
         c.plano++;
         if (st.status === 'done') c.feitas++;
         const cl = st.clients || {};
@@ -37443,7 +37458,7 @@ GV2.mgComando = function (cmd, parte) {
 
 GV2.DIA_COR = ['#2563EB', '#16A34A', '#F5A524', '#8B5CF6', '#E23B3B'];
 
-GV2.ACOES = { prosp: 'Visita de prospecção', reativ: 'Visita de reativação', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo', ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento' };
+GV2.ACOES = { prosp: 'Visita de prospecção', reativ: 'Visita de reativação', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo', ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento', online: 'Reunião online' };
 GV2.rota = { cache: {} };
 GV2.rotaSegunda = function () { return GV2.somaDias(GV2.base.semanaAtual || GV2.segundaDe(GV2.base.agora.iso), 7 * (GV2.estado.rotaSem || 0)); };
 
@@ -48462,6 +48477,7 @@ PLV3.hhmm = function () { const a = GV2.agoraBR ? GV2.agoraBR() : null; return a
 PLV3.rotDia = function (d) { return d ? d.rot + ' ' + d.data : ''; };
 PLV3.rotCurto = function (d) { return d ? d.rot + ' ' + String(d.data).slice(0, 2) : ''; };
 PLV3.ic = {
+  tela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
   pino: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   rota: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 000-7h-7a3.5 3.5 0 010-7H16"/></svg>'
 };
@@ -48506,14 +48522,19 @@ PLV3.dados = function (rep) {
     });
 
     const doFora = todosItens.filter(function (it) { return it.fora && (it.tipo === 'visita' || it.tipo === 'orfa'); });
-    const itens = todosItens.filter(function (it) { return !it.fora && (it.tipo === 'visita' || it.tipo === 'rua'); });
+    const itens0 = todosItens.filter(function (it) { return !it.fora && (it.tipo === 'visita' || it.tipo === 'rua'); });
 
     const outros = todosItens.filter(function (it) { return it.tipo === 'bloqueado' || it.tipo === 'rel'; }).map(function (it) {
       return { outro: true, si: it.si, ref: null, nome: it.tipo === 'rel' ? 'Visita de relacionamento' : 'Bloqueado · compromisso fora da rua', hora: it.hora || null, etapaIdx: 0 };
     });
-    const vistos = {};
-    itens.forEach(function (it) { if (it.id) vistos[it.id] = (vistos[it.id] || 0) + 1; });
     const rotaDia = rota ? rota[d.iso] : null;
+
+    const paradaDe = function (it) { return rotaDia && it.id && typeof rotaDia.get === 'function' ? rotaDia.get(String(it.id)) || null : null; };
+    const ehOnline = function (it) { if (it.tipo === 'rua') return false; const px = paradaDe(it); return px && px.acao ? px.acao === 'online' : it.a === 'online'; };
+    const itensOn = itens0.filter(ehOnline);
+    const itens = itens0.filter(function (it) { return !ehOnline(it); });
+    const vistos = {};
+    itens0.forEach(function (it) { if (it.id) vistos[it.id] = (vistos[it.id] || 0) + 1; });
 
     const conta = pl6OrdemDoDia(itens, rotaDia);
     const daConta = new Map(conta.map(function (x) { return [x.it, x]; }));
@@ -48521,7 +48542,7 @@ PLV3.dados = function (rep) {
 
     const avisos = typeof pl6AvisosDaHora === 'function' ? pl6AvisosDaHora(conta) : null;
     const dv5 = temBase && (d.passou || d.hoje) && EXH.diaDoPlano ? EXH.diaDoPlano(d.iso, function () { PLV3.pintarComCalma(); }) : null;
-    const lista = ordem.map(function (o) {
+    const cartaoDe = function (o, on) {
       const it = o.it, l = it.lead || null;
       const vx = dv5 && it.id ? (dv5.itens || []).filter(function (x) { return x.item != null && String(x.item) === String(it.id); })[0] : null;
       const semPino = PL6_SEM_PINO ? PL6_SEM_PINO.has(String(it.id)) : !!(l && l.semEndereco);
@@ -48544,11 +48565,18 @@ PLV3.dados = function (rep) {
         saiu: (function () { const sd = souDono && PL6_ROTA.segunda === segunda && PL6_ROTA.saidas ? PL6_ROTA.saidas[d.iso] : null; return sd && it.id && !(o.st && (o.st.feita || o.st.sid)) ? sd.get(String(it.id)) || null : null; }()),
         app: !!(it.origem && /^app/.test(String(it.origem))),
         hora: it.hora || null, repetido: !!(it.id && vistos[it.id] > 1),
-        acertar: avisos && !d.passou && !(vx && vx.feita) && !(o.st && o.st.feita) ? avisos.doItem(it, daConta.get(it), !!(d.hoje && it && it.hora && PLV3.hhmm() && String(it.hora) <= PLV3.hhmm())) : '',
+        online: !!on,
+        acertar: !on && avisos && !d.passou && !(vx && vx.feita) && !(o.st && o.st.feita) ? avisos.doItem(it, daConta.get(it), !!(d.hoje && it && it.hora && PLV3.hhmm() && String(it.hora) <= PLV3.hhmm())) : '',
 
         comoFoi: (function () { const a = dv5 && EXH.paradaApp ? EXH.paradaApp(dv5, it, d.passou) : null; return a && a.comoFoi ? a.comoFoi : ''; }()),
         lat: l && l.lat != null ? Number(l.lat) : null, lng: l && l.lng != null ? Number(l.lng) : null
       };
+    };
+    const lista = ordem.map(function (o) { return cartaoDe(o, false); });
+    const online = itensOn.map(function (it) {
+      const px = paradaDe(it);
+      const c = cartaoDe({ it: it, st: px ? Object.assign({}, px, { feita: false }) : null, fixo: null, n: null, espera: 0, atraso: 0 }, true);
+      return Object.assign(c, { semEnd: false, comoFoi: '', feita: false, lat: null, lng: null });
     });
 
     doFora.forEach(function (it) { if (it.id) naGrade[it.id] = true; });
@@ -48565,7 +48593,7 @@ PLV3.dados = function (rep) {
     });
 
     const horaVelha = !!(d.hoje && avisos && avisos.conflitoDe && avisos.conflitoDe.fixo && PLV3.hhmm() && String(avisos.conflitoDe.fixo) <= PLV3.hhmm());
-    return { planejados: lista, fora: fora, dv5: dv5, outros: outros, conflito: avisos && !d.passou && !horaVelha ? avisos.conflito : '', conflitoSi: avisos && !d.passou && !horaVelha && avisos.conflitoDe && avisos.conflitoDe.it ? avisos.conflitoDe.it.si : null };
+    return { planejados: lista, online: online, fora: fora, dv5: dv5, outros: outros, conflito: avisos && !d.passou && !horaVelha ? avisos.conflito : '', conflitoSi: avisos && !d.passou && !horaVelha && avisos.conflitoDe && avisos.conflitoDe.it ? avisos.conflitoDe.it.si : null };
   });
 
   const ficou = {}, ficouIso = {};
@@ -49186,8 +49214,11 @@ PLV3.diaHTML = function (D, i) {
       + '<div class="pv3-c-ctx"><i class="pv3-dot" style="background:' + etg[1] + '"></i><span class="pv3-ellip">' + e(etg[0] + (g.bairroNome ? ' · ' + g.bairroNome : '')) + '</span></div>'
       + PLV3.tagHTML('GRAVANDO…', 'is-chip') + '</div>';
   };
+  const nOn = (C.online || []).length;
   corpo += C.planejados.map(function (c) { return PLV3.cartaoHTML(D, i, c, fl(c)); }).join('')
     + gravandoAqui.map(fantasmaGravando).join('')
+
+    + (nOn ? '<div class="pv3-on-tit"><span>' + e(nOn === 1 ? 'reunião online' : nOn + ' reuniões online') + '</span><small>não conta como porta</small></div>' + C.online.map(function (c) { return PLV3.cartaoHTML(D, i, c, fl(c)); }).join('') : '')
     + (st.fantasmas[i] || []).map(function (c) { return PLV3.cartaoHTML(D, i, c, { tipo: 'saiu', t: c.selo, hl: c.hl }); }).join('')
     + C.fora.map(function (c) { return PLV3.cartaoHTML(D, i, c, null); }).join('')
     + (C.outros || []).map(function (c) { return PLV3.cartaoHTML(D, i, c, null); }).join('');
@@ -49240,7 +49271,7 @@ PLV3.diaHTML = function (D, i) {
           + (ga ? PLV3.tagHTML('RECÉM-ABERTO', 'is-rota') : PLV3.tagHTML(TG[s.origem][0], TG[s.origem][1])) + '</span><i>+</i></button>';
       }).join('') + '</div>';
   }
-  if (!C.planejados.length && !C.fora.length && !(C.outros || []).length && !nProp && !sg.length && !gravandoAqui.length && !d.passou) {
+  if (!C.planejados.length && !nOn && !C.fora.length && !(C.outros || []).length && !nProp && !sg.length && !gravandoAqui.length && !d.passou) {
     corpo += '<div class="pv3-vazio-dia">vazio · arraste da fila</div>';
   }
   let solta = '';
@@ -49257,6 +49288,16 @@ PLV3.DESF = { fechado: 'estava fechado', sem_tempo: 'sem tempo', outro_dia: 'vai
 PLV3.chkPainelHTML = function (c, d) {
   const e = GV2.e, st = PLV3.st, sid = String(c.sid);
   const nota = (st.chkNota && st.chkNota[sid]) || '';
+
+  if (c.online) {
+    return '<div class="pv3-chkp is-online">'
+      + '<div class="pv3-chkp-l"><b>Fiz a reunião</b><span>conta em Fora da rua · a nota vai para o negócio</span></div>'
+      + '<textarea data-pv3-chknota="' + e(sid) + '" rows="2" maxlength="500" placeholder="como foi? ex.: apresentei, pediu proposta até sexta">' + e(nota) + '</textarea>'
+      + '<button type="button" class="pv3-chkp-ok" data-pv3-acao="desf:' + e(sid) + ':feito_online">registrar a reunião</button>'
+      + '<div class="pv3-chkp-l"><b>Não aconteceu</b><span>sai do plano · remarque pelo "Pôr num dia"</span></div><div class="pv3-chkp-m">'
+      + '<button type="button" data-pv3-acao="desf:' + e(sid) + ':nao_aconteceu">Não aconteceu</button>'
+      + '</div></div>';
+  }
   const motivos = (d.hoje ? [['fechado', 'Estava fechado']] : []).concat([['sem_tempo', d.hoje ? 'Sem tempo hoje' : 'Faltou tempo'], ['outro_dia', 'Vou em outro dia'], ['nao_vale', 'Não vale a visita']]);
   return '<div class="pv3-chkp">'
     + '<div class="pv3-chkp-l"><b>Fui lá</b><span>dê o Cheguei no app: só ele conta como visita</span></div>'
@@ -49270,8 +49311,9 @@ PLV3.chkPainelHTML = function (c, d) {
 PLV3.desfecho = async function (sid, motivo) {
   const st = PLV3.st;
   if (PLV3.gravandoDesf) return;
-  const nota = motivo === 'resolvido' ? String((st.chkNota && st.chkNota[sid]) || '').trim() : '';
-  if (motivo === 'resolvido' && nota.length < 3) return PLV3.toast('Conte em uma linha como resolveu.', 'atencao');
+  const comNota = motivo === 'resolvido' || motivo === 'feito_online';
+  const nota = comNota ? String((st.chkNota && st.chkNota[sid]) || '').trim() : '';
+  if (comNota && nota.length < 3) return PLV3.toast(motivo === 'feito_online' ? 'Conte em uma linha como foi a reunião.' : 'Conte em uma linha como resolveu.', 'atencao');
   if (typeof supa === 'undefined' || !supa) return PLV3.toast('Sem conexão com o banco agora.', 'erro');
   PLV3.gravandoDesf = true;
   try {
@@ -49280,12 +49322,12 @@ PLV3.desfecho = async function (sid, motivo) {
     if (erro) return PLV3.toast('Não gravei: ' + erro, 'erro');
     const ja = !!(r && r.data && r.data.ja);
 
-    if (motivo === 'resolvido' && !ja) {
+    if (comNota && !ja) {
       let ref = null, cid = null;
       const dias = PL6_ROTA && PL6_ROTA.dias ? PL6_ROTA.dias : {};
       Object.keys(dias).forEach(function (k) { dias[k].forEach(function (v, key) { if (v && String(v.sid) === String(sid)) { cid = cid || v.cid || null; if (!ref && /^[cr]-/.test(key)) ref = key; } }); });
 
-      const corpo = 'Resolvido sem visita (ligação ou WhatsApp): ' + nota;
+      const corpo = (motivo === 'feito_online' ? 'Reunião online: ' : 'Resolvido sem visita (ligação ou WhatsApp): ') + nota;
       if (cid) Promise.resolve().then(function () { return supa.auth.getUser(); }).then(function (u) {
         const us = u && u.data && u.data.user;
         if (!us) return null;
@@ -49296,7 +49338,7 @@ PLV3.desfecho = async function (sid, motivo) {
     }
     st.chkAberto = null;
     if (st.chkNota) delete st.chkNota[sid];
-    PLV3.toast(ja ? 'Esse item já tinha saído do plano' : motivo === 'resolvido' ? 'Resolvido sem ir · saiu do plano' : 'Saiu do plano · ' + (PLV3.DESF[motivo] || motivo));
+    PLV3.toast(ja ? 'Esse item já tinha saído do plano' : motivo === 'resolvido' ? 'Resolvido sem ir · saiu do plano' : motivo === 'feito_online' ? 'Reunião online registrada · conta em Fora da rua' : motivo === 'nao_aconteceu' ? 'Reunião não aconteceu · saiu do plano' : 'Saiu do plano · ' + (PLV3.DESF[motivo] || motivo));
 
     for (let k = 0; PLV3.relendo && k < 50; k++) await new Promise(function (ok) { setTimeout(ok, 200); });
     await PLV3.reler();
@@ -49321,6 +49363,15 @@ PLV3.cartaoHTML = function (D, i, c, f) {
     if (!selo) selo = PLV3.tagHTML((c.duracao || '2h') + (c.hora ? ' · ' + c.hora : ''), 'is-chip');
     cls += ' is-rua';
   } else if (c.fora) { selo = PLV3.tagHTML('FORA DO PLANO' + (c.chk ? ' · ' + c.chk : ''), 'is-rota'); ctx = 'check-in sem plano'; cls += ' is-tracejado'; }
+  else if (c.online) {
+    cls += ' is-online';
+    ctx = 'Reunião online' + (c.etapaReal && et[0] ? ' · ' + et[0] : '');
+    if (c.saiu && c.saiu.m === 'feito_online') { selo = PLV3.tagHTML('REUNIÃO FEITA', 'is-ok'); if (c.saiu.nota) ctx = c.saiu.nota; }
+    else if (c.saiu && c.saiu.m === 'nao_aconteceu') selo = PLV3.tagHTML('NÃO ACONTECEU', 'is-sem');
+    else if (c.saiu && c.saiu.m === 'outro_dia') selo = PLV3.tagHTML('REMARCADA', 'is-sem');
+    else if (d.passou) selo = PLV3.tagHTML('SEM DESFECHO', 'is-av');
+    else selo = PLV3.tagHTML('ONLINE' + (c.hora ? ' · ' + c.hora : ' · sem hora'), 'is-online');
+  }
   else if (c.feita) selo = PLV3.tagHTML(c.chk ? 'FEITO · CHECK-IN ' + c.chk : 'FEITO · NO APP', 'is-ok');
   else if (c.saiu && c.saiu.m === 'resolvido') { selo = PLV3.tagHTML('RESOLVIDO SEM IR', 'is-rota'); ctx = c.saiu.nota ? 'sem visita · ' + c.saiu.nota : 'sem visita · ligação ou WhatsApp'; }
   else if (c.saiu && c.saiu.m && PLV3.DESF[c.saiu.m]) { selo = PLV3.tagHTML('NÃO FEZ · ' + PLV3.DESF[c.saiu.m], 'is-sem'); }
@@ -49347,7 +49398,7 @@ PLV3.cartaoHTML = function (D, i, c, f) {
   const chkChave = c.sid ? String(c.sid) : null;
   const chkOn = !!(chkChave && st.chkAberto === chkChave);
   const checar = chkChave && !c.fora && !c.feita && !c.rua && (d.hoje || d.passou)
-    ? '<button type="button" class="pv3-c-ic pv3-chk' + (chkOn ? ' is-on' : '') + '" data-pv3-acao="chk:' + e(chkChave) + '" aria-expanded="' + chkOn + '" aria-label="' + e('dar o desfecho de ' + c.nome) + '" title="como ficou? · fui lá, resolvi sem ir ou não vou fazer">✓</button>' : '';
+    ? '<button type="button" class="pv3-c-ic pv3-chk' + (chkOn ? ' is-on' : '') + '" data-pv3-acao="chk:' + e(chkChave) + '" aria-expanded="' + chkOn + '" aria-label="' + e('dar o desfecho de ' + c.nome) + '" title="' + (c.online ? 'como ficou? · fiz a reunião ou não aconteceu' : 'como ficou? · fui lá, resolvi sem ir ou não vou fazer') + '">✓</button>' : '';
   const chkPainel = chkOn ? PLV3.chkPainelHTML(c, d) : '';
   const tirar = !c.fora && !c.feita && !d.passou && c.si != null && !st.movendo[i + ':' + c.si] ? '<button type="button" class="pv3-c-ic" data-pv3-acao="tirar:' + i + ':' + c.si + '" aria-label="' + e('tirar ' + c.nome + ' do dia') + '" title="tirar do dia · volta para a fila">×</button>' : '';
 
@@ -49368,12 +49419,12 @@ PLV3.cartaoHTML = function (D, i, c, f) {
   const editaRua = c.rua && !saindo && !d.passou && c.si != null;
   const mudar = editaRua ? '<button type="button" class="pv3-c-ic" data-pv3-acao="ruaeditar:' + chave + '" aria-label="editar a prospecção de rua" title="editar o lugar, a hora, a duração ou o dia">▾</button>'
     : movel ? '<button type="button" class="pv3-c-ic' + (mOn ? ' is-on' : '') + '" data-pv3-acao="cmenu:' + chave + '" aria-expanded="' + !!mOn + '" aria-label="' + e('mudar a hora ou o dia de ' + c.nome) + '" title="mudar a hora ou o dia">▾</button>' : '';
-  const extras = (c.acertar ? PLV3.tagHTML(c.acertar, 'is-av') : '') + (c.repetido ? PLV3.tagHTML('repetido no dia', 'is-av') : '') + (c.hora && !c.fixo && !c.feita && !c.rua ? PLV3.tagHTML('marcado ' + c.hora, 'is-chip') : '')
+  const extras = (c.acertar ? PLV3.tagHTML(c.acertar, 'is-av') : '') + (c.repetido ? PLV3.tagHTML('repetido no dia', 'is-av') : '') + (c.hora && !c.fixo && !c.feita && !c.rua && !c.online ? PLV3.tagHTML('marcado ' + c.hora, 'is-chip') : '')
     + (c.comoFoi ? '<a class="pv3-c-link" href="' + e(c.comoFoi) + '" target="_top">como foi? · registrar no app</a>' : '');
   const arr = movel ? ' draggable="true" data-pv3-arraste="g:' + chave + '"' : '';
   return '<div class="' + cls + (abre ? ' is-abre' : '') + (st.irRef && st.irRef === c.ref ? ' is-ir' : '') + '"' + abre + arr + (c.ref && !c.fora ? ' data-pv3-cartao="' + e(c.ref) + '"' : '') + '><div class="pv3-c-1">' + (c.n ? '<i class="pv3-c-ord">' + c.n + '</i>' : '')
     + '<b class="pv3-c-nome">' + e(c.nome) + '</b>' + (mudar || tirar || checar ? '<span class="pv3-c-acts' + (checar ? ' is-sempre' : '') + '">' + checar + mudar + tirar + '</span>' : '') + '</div>'
-    + '<div class="pv3-c-ctx"><i class="pv3-dot" style="background:' + (c.fora ? 'var(--gv2-rota)' : et[1]) + '"></i><span class="pv3-ellip">' + e(ctx) + '</span></div>' + selo + extras + end + chkPainel + '</div>';
+    + '<div class="pv3-c-ctx">' + (c.online ? '<i class="pv3-on-ic" aria-hidden="true">' + PLV3.ic.tela + '</i>' : '<i class="pv3-dot" style="background:' + (c.fora ? 'var(--gv2-rota)' : et[1]) + '"></i>') + '<span class="pv3-ellip">' + e(ctx) + '</span></div>' + selo + extras + end + chkPainel + '</div>';
 };
 
 PLV3.mapaHTML = function (D) {
@@ -49506,6 +49557,8 @@ PLV3.camadaHTML = function (D) {
     if (m.tipo === 'dia' || m.tipo === 'qdia') {
       const corpo = '<small class="pv3-painel-sec">esta semana</small>' + PLV3.diasListaHTML(D, 'por:' + ref + ':', l) + prox
         + (m.tipo === 'qdia' && l.dealId ? '<small class="pv3-painel-sec">ou ligar em · tarefa no HubSpot</small>' + PLV3.diasListaHTML(D, 'ligarem:' + ref + ':', l, true) : '')
+
+        + (l && l.dealId ? '<small class="pv3-painel-sec is-online">ou reunião online · não conta como porta</small>' + PLV3.diasListaHTML(D, 'online:' + ref + ':', l, true) : '')
         + '<label class="pv3-hora"><span>horário fixo (opcional)</span><input type="time" data-pv3-hora="' + e(ref) + '" value="' + e(st.hora[ref] || '') + '"></label>';
       p = PLV3.painelHTML({ tipo: 'dia', tit: 'Pôr num dia · ' + l.nome, sub: 'a hora é do app · ponha hora só se for fixa', corpo: corpo, w: 280, ancora: anc, origem: 'fila' });
     } else if (m.tipo === 'tel') {
@@ -49529,12 +49582,13 @@ PLV3.camadaHTML = function (D) {
     p = PLV3.painelHTML({ tipo: 'bairro', tit: 'Bairro de ' + PLV3.rotDia(D.dias[st.bOpen]), sub: 'as sugestões do dia seguem o bairro · o app usa o mesmo', corpo: PLV3.bairroPopHTML(D), w: 280, ancora: '[data-pv3-bairro-bt="' + st.bOpen + '"]', origem: 'dia' });
   } else if (st.cMenu) {
     const pt = String(st.cMenu).split(':').map(Number), di = pt[0], si = pt[1];
-    const c = D.cartoes[di] ? D.cartoes[di].planejados.filter(function (x) { return x.si === si; })[0] : null;
+    const c = D.cartoes[di] ? [].concat(D.cartoes[di].planejados, D.cartoes[di].online || []).filter(function (x) { return x.si === si; })[0] : null;
     if (c) {
       const chave = di + ':' + si;
       const corpo = '<label class="pv3-hora"><span>hora fixa</span><input type="time" data-pv3-hora="g:' + chave + '" value="' + e(st.hora['g:' + chave] || c.hora || c.fixo || '') + '"></label>'
         + '<button type="button" class="pv3-dar" data-pv3-acao="mudarhora:' + chave + '">gravar a hora</button>'
         + '<small class="pv3-painel-sec">mover para</small>' + PLV3.diasListaHTML(D, 'moverum:' + chave + ':', c, false, di)
+        + (c.dealId ? '<button type="button" class="pv3-link pv3-modo" data-pv3-acao="modo:' + chave + '">' + (c.online ? 'virar visita · conta como porta' : 'virar reunião online · não conta como porta') + '</button>' : '')
         + '<button type="button" class="pv3-link" data-pv3-acao="tirar:' + chave + '">tirar do dia</button>';
       p = PLV3.painelHTML({ tipo: 'cmenu', tit: 'Mudar a hora ou o dia', sub: 'a ordem e a hora do dia são do app', corpo: corpo, w: 280, ancora: '[data-pv3-acao="cmenu:' + chave + '"]', origem: 'dia' });
     }
@@ -49752,7 +49806,8 @@ PLV3.mutar = async function (campos) {
   return true;
 };
 
-PLV3.porNoDia = async function (ref, di, lote) {
+PLV3.porNoDia = async function (ref, di, lote, acao) {
+  const online = acao === 'online';
   const st = PLV3.st, D = PLV3.D, rep = PLV3.rep;
   const d = D && D.dias[di];
   if (!d) return false;
@@ -49791,15 +49846,16 @@ PLV3.porNoDia = async function (ref, di, lote) {
     },
     redesenhar: function () { if (!lote) PLV3.pintar(); }, box: PLV3.box, selo: 'Planejamento',
 
-    hora: st.hora[ref] || null
+    hora: st.hora[ref] || null,
+    acao: online ? 'online' : null
   });
   } finally { delete st.gravando[ref]; }
   const entrou = pl6GradeDoPlano()[di].some(function (v) { return pl6SlotId(v) === ref; });
   if (entrou && gravou) {
     delete st.hora[ref];
     if (linha && linha.ficou) st.reposto[ref] = PLV3.rotDia(d);
-    if (linha) PLV3.marcarFeito(ref, 'passo em ' + PLV3.rotDia(d) + ' · salvo · no app', { dealId: linha.dealId, tipo: 'visita', data: d.iso });
-    PLV3.flash(ref, di, 'salvo', 'salvo · no app');
+    if (linha) PLV3.marcarFeito(ref, (online ? 'reunião online em ' : 'passo em ') + PLV3.rotDia(d) + ' · salvo · no app', { dealId: linha.dealId, tipo: online ? 'online' : 'visita', data: d.iso });
+    PLV3.flash(ref, di, 'salvo', online ? 'reunião online · salva' : 'salvo · no app');
     if (linha && linha.semEnd) st.endAberto = ref;
     PLV3.salvo();
   }
@@ -49987,7 +50043,7 @@ PLV3.mudarHora = async function (di, si) {
   PLV3.pintar();
   try {
     if (l && l.tipo === 'c' && l.dealId && typeof criarTarefaVisitaNoHubspot === 'function') {
-      await criarTarefaVisitaNoHubspot({ id: l.dealId, name: l.nome, nome: l.nome }, rep.ownerId, hora, { silencioso: true, origem: 'planejamento', dealId: l.dealId }, d.iso);
+      await criarTarefaVisitaNoHubspot({ id: l.dealId, name: l.nome, nome: l.nome }, rep.ownerId, hora, Object.assign({ silencioso: true, origem: 'planejamento', dealId: l.dealId }, typeof v === 'object' && v.a === 'online' ? { tipo: 'reuniao' } : {}), d.iso);
       if (typeof registrarAgendamentoLocal === 'function') registrarAgendamentoLocal({ id: l.dealId, nome: l.nome }, d.iso, hora, rep.ownerId);
     }
   } catch (er) {
@@ -49999,6 +50055,25 @@ PLV3.mudarHora = async function (di, si) {
   st.ocupado = false;
   const ok = await PLV3.mutar({ grade: g });
   if (ok) { delete st.hora['g:' + di + ':' + si]; PLV3.salvo(); PLV3.toast((l ? l.nome : 'A parada') + ' · ' + PLV3.rotDia(d) + ' ' + hora + (l && l.dealId ? ' · tarefa do HubSpot remarcada' : '') + ' · se a hora é fixa no app, acerte lá também'); }
+  PLV3.pintar();
+  return ok;
+};
+
+PLV3.mudarModo = async function (di, si) {
+  const st = PLV3.st, D = PLV3.D;
+  const d = D && D.dias[di];
+  if (!PLV3.aceitaSoltar(d)) { PLV3.toast('Esse dia já passou · escolha hoje ou depois', 'atencao'); return false; }
+  const g = pl6GradeDoPlano();
+  const v = g[di] ? g[di][si] : null;
+  if (v == null) { PLV3.toast('Esse cartão mudou enquanto você escolhia. A semana foi relida.', 'atencao'); return PLV3.pintar(); }
+  const base = typeof v === 'object' ? v : { id: v };
+  const c = D.cartoes[di] ? [].concat(D.cartoes[di].planejados, D.cartoes[di].online || []).filter(function (x) { return x.si === si; })[0] : null;
+  const virarOnline = !(c && c.online);
+  if (st.ocupado) return false;
+  st.cMenu = null;
+  g[di][si] = Object.assign({}, base, { a: virarOnline ? 'online' : 'reuniao', p: 'funil' });
+  const ok = await PLV3.mutar({ grade: g });
+  if (ok) { PLV3.salvo(); PLV3.toast((c ? c.nome : 'O item') + (virarOnline ? ' · virou reunião online · não conta como porta' : ' · voltou a ser visita · conta como porta')); }
   PLV3.pintar();
   return ok;
 };
@@ -50179,7 +50254,7 @@ PLV3.foto = function () {
   if (!D) return null;
   return D.cartoes.map(function (c) {
     const m = {};
-    c.planejados.forEach(function (x, k) { if (x.ref) m[x.ref] = { feita: x.feita, pos: k, nome: x.nome, etapaIdx: x.etapaIdx, app: x.app, chk: x.chk }; });
+    [].concat(c.planejados, c.online || []).forEach(function (x, k) { if (x.ref) m[x.ref] = { feita: x.feita, pos: k, nome: x.nome, etapaIdx: x.etapaIdx, app: x.app, chk: x.chk, online: !!x.online }; });
     return m;
   });
 };
@@ -50318,6 +50393,7 @@ PLV3.acao = async function (verbo, arg) {
   if (verbo === 'cmenu') { const ab = st.cMenu !== arg; PLV3.fechar('cmenu'); st.cMenu = ab ? arg : null; PLV3.pintar(); return st.cMenu ? null : PLV3.soltarEspera(); }
   if (verbo === 'moverum') { const p3 = arg.split(':').map(Number); st.cMenu = null; await PLV3.moverUm(p3[0], p3[1], p3[2]); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'bairrotxt') return PLV3.bairroDigitado(Number(arg));
+  if (verbo === 'modo') { const p6 = arg.split(':').map(Number); await PLV3.mudarModo(p6[0], p6[1]); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'mudarhora') { const p5 = arg.split(':').map(Number); await PLV3.mudarHora(p5[0], p5[1]); st.cMenu = null; PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'pl7mapa') { const i2 = Number(arg); const ab = st.mapaDia !== i2; PLV3.fechar('mapa'); st.mapaDia = ab ? i2 : null; PLV3.pintar(); return ab ? null : PLV3.soltarEspera(); }
   if (verbo === 'pl7mapafechar') { st.mapaDia = null; PLV3.pintar(); return PLV3.soltarEspera(); }
@@ -50335,6 +50411,8 @@ PLV3.acao = async function (verbo, arg) {
   if (verbo === 'canal') { st.canal = arg === 'whats' ? 'whats' : 'ligar'; return PLV3.pintarFila(); }
 
   if (verbo === 'por') { st.menu = null; await PLV3.porNoDia(ref, num); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
+
+  if (verbo === 'online') { st.menu = null; await PLV3.porNoDia(ref, num, false, 'online'); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'tarefa') { st.menu = null; await PLV3.tarefa(ref, st.canal, num); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'reciclar') { st.menu = null; await PLV3.reciclar(ref, num); PLV3.pintarCamada(); return PLV3.soltarEspera(); }
   if (verbo === 'perder') { st.menu = null; PLV3.pintarCamada(); PLV3.perder(ref, num); return PLV3.soltarEspera(); }
@@ -50749,7 +50827,7 @@ GV2.REL.linha = function (p) {
   };
 })();
 
-GV2.PLANO = { por: {} };
+GV2.PLANO = { por: {}, LIMITE_SEM_IR: 20 };
 GV2.PLANO.linha = function (p) {
   const e = GV2.e;
   if (!p || !p.id) return '';
@@ -50776,9 +50854,18 @@ GV2.PLANO.linha = function (p) {
     .concat(n(F.remarcou) ? [GV2.pl(n(F.remarcou), 'remarcado', 'remarcados')] : []) : ['nenhum item do plano nos dias fechados'];
   const sem = n(F.sem_desfecho);
   const hoje = n(H.itens) ? 'hoje: ' + n(H.visita) + ' de ' + n(H.itens) + ' com visita' + (n(H.resolvido) ? ', ' + n(H.resolvido) + ' sem ir' : '') + (n(H.nao_vai) ? ', ' + n(H.nao_vai) + ' não vai' : '') + (n(H.aberto) ? ', ' + n(H.aberto) + ' em aberto' : '') : '';
-  const sl = (q.sem_desfecho_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta')) + '</li>'; }).join('');
+  const sl = (q.sem_desfecho_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.online ? ' · reunião online' : '')) + '</li>'; }).join('');
+
+  const SI = q.sem_ir || {}, ON = q.online || {};
+  const taxa = SI.taxa == null ? null : n(SI.taxa);
+  const alto = taxa != null && taxa > GV2.PLANO.LIMITE_SEM_IR && n(SI.resolvido) >= 2;
+  const semIr = taxa == null ? '' : '<span class="pl-semir' + (alto ? ' is-alto' : '') + '">' + e('sem ir ' + taxa + '% · ' + n(SI.resolvido) + ' de ' + (n(SI.resolvido) + n(SI.visita)) + ' contatos do plano' + (alto ? ' · acima de ' + GV2.PLANO.LIMITE_SEM_IR + '%, a rua é o foco' : '')) + '</span>';
+  const onTxt = n(ON.itens) ? 'reuniões online: ' + n(ON.itens) + ' no plano · ' + n(ON.feitas) + ' feita' + (n(ON.feitas) === 1 ? '' : 's') + (n(ON.nao_aconteceu) ? ' · ' + n(ON.nao_aconteceu) + ' não aconteceu' + (n(ON.nao_aconteceu) === 1 ? '' : 'ram') : '') + (n(ON.aberto_hoje) ? ' · ' + n(ON.aberto_hoje) + ' hoje' : '') : '';
+  const ol = (q.online_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.m === 'nao_aconteceu' ? ' · não aconteceu' : x.nota ? ' · ' + x.nota : '')) + '</li>'; }).join('');
   const rl = (q.resolvidos || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.nota ? ' · ' + x.nota : '')) + '</li>'; }).join('');
   return '<div class="rel-1a1"><b>' + e('Plano · desde ' + ddmm(q.de)) + '</b><span>' + e(partes.join(' · ')) + (sem ? ' · <em class="is-av">' + e(sem + ' sem desfecho') + '</em>' : '') + (hoje ? e(' · ' + hoje) : '') + '</span>'
+    + semIr + (onTxt ? '<span class="pl-online">' + e(onTxt) + '</span>' : '')
+    + (ol ? '<details><summary>' + e(GV2.pl((q.online_lista || []).length, 'reunião online', 'reuniões online')) + '</summary><ul>' + ol + '</ul></details>' : '')
     + (sl ? '<details><summary>' + e('sem desfecho · cobrar no 1:1') + '</summary><ul>' + sl + '</ul></details>' : '')
     + (rl ? '<details><summary>' + e(GV2.pl((q.resolvidos || []).length, 'resolvido sem ir', 'resolvidos sem ir')) + '</summary><ul>' + rl + '</ul></details>' : '') + '</div>';
 };
@@ -57174,7 +57261,7 @@ H5.ligar = function () {
   GV2.PLV3.pintarComCalma = function () { if (H5.naTela()) H5.pintar(); return calma0.apply(this, arguments); };
 })();
 
-H5.FORA_TIPOS = [['reuniao_online', 'Reunião online'], ['contato', 'WhatsApp ou ligação'], ['indicacao', 'Indicação recebida']];
+H5.foraTipos = [['reuniao_online', 'Reunião online'], ['contato', 'WhatsApp ou ligação'], ['indicacao', 'Indicação recebida']];
 H5.foraPode = function () { const rep = HJ4.st.rep; return !!(rep && typeof sessaoAtual !== 'undefined' && sessaoAtual && String(sessaoAtual.ownerId) === String(rep.ownerId) && typeof supa !== 'undefined' && supa); };
 H5.foraLink = function () {
   if (!H5.foraPode()) return '';
@@ -57183,7 +57270,7 @@ H5.foraLink = function () {
 H5.foraAbrir = function () {
   if (!H5.foraPode() || typeof abrirModalConfirmacao !== 'function') return;
   const e = H5.e;
-  const tipos = H5.FORA_TIPOS.map(function (t, k) { return '<label class="h5-fora-tp"><input type="radio" name="h5ForaTipo" value="' + t[0] + '"' + (k === 0 ? ' checked' : '') + '> ' + e(t[1]) + '</label>'; }).join('');
+  const tipos = H5.foraTipos.map(function (t, k) { return '<label class="h5-fora-tp"><input type="radio" name="h5ForaTipo" value="' + t[0] + '"' + (k === 0 ? ' checked' : '') + '> ' + e(t[1]) + '</label>'; }).join('');
   const corpo = '<div class="h5-fora-f"><div class="h5-fora-tps">' + tipos + '</div>'
     + '<label>Restaurante<input id="h5ForaRest" maxlength="120" placeholder="nome do restaurante"></label>'
     + '<label id="h5ForaTelL" hidden>Telefone <small>opcional</small><input id="h5ForaTel" maxlength="20" inputmode="tel" placeholder="(00) 00000-0000"></label>'
@@ -57207,7 +57294,7 @@ H5.foraAbrir = function () {
       if (erro) { if (ok) { ok.disabled = false; ok.textContent = 'Registrar'; } return H5.toast(e('Não gravei: ' + erro), 4000); }
       fechar();
       if (GV2.FORA && GV2.FORA.por && HJ4.st.rep) delete GV2.FORA.por[HJ4.st.rep.ownerId];
-      const rot = (H5.FORA_TIPOS.filter(function (t) { return t[0] === tipo; })[0] || [0, 'Atividade'])[1];
+      const rot = (H5.foraTipos.filter(function (t) { return t[0] === tipo; })[0] || [0, 'Atividade'])[1];
       H5.toast(e(rot + ' registrada · ' + rest));
     }, function (er) {
       H5.st.foraGravando = false;
