@@ -11644,7 +11644,7 @@ button.pl7-regra:hover{box-shadow:inset 0 0 0 1.5px #E51A31;}
 .pv3-c.is-online{border:1px solid var(--gv2-rota-soft);}
 .pv3-on-ic{display:inline-flex;flex:none;width:13px;height:13px;color:var(--gv2-rota);}
 .pv3-on-ic svg{width:13px;height:13px;}
-.pv3-on-tit{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 2px 0;font:700 10.5px/1.3 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-rota);}
+.pv3-on-tit{display:flex;flex-direction:column;gap:1px;margin:8px 2px 0;font:700 10.5px/1.3 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-rota);}
 .pv3-on-tit small{font:500 10.5px/1.3 var(--gv2-font);letter-spacing:0;text-transform:none;color:var(--gv2-mute);}
 .pv3-painel-sec.is-online{color:var(--gv2-rota);}
 .pv3-link.pv3-modo{color:var(--gv2-rota);}
@@ -64799,7 +64799,7 @@ PLV3.chkPainelHTML = function (c, d) {
       + '<div class="pv3-chkp-l"><b>Fiz a reunião</b><span>conta em Fora da rua · a nota vai para o negócio</span></div>'
       + '<textarea data-pv3-chknota="' + e(sid) + '" rows="2" maxlength="500" placeholder="como foi? ex.: apresentei, pediu proposta até sexta">' + e(nota) + '</textarea>'
       + '<button type="button" class="pv3-chkp-ok" data-pv3-acao="desf:' + e(sid) + ':feito_online">registrar a reunião</button>'
-      + '<div class="pv3-chkp-l"><b>Não aconteceu</b><span>sai do plano · remarque pelo "Pôr num dia"</span></div><div class="pv3-chkp-m">'
+      + '<div class="pv3-chkp-l"><b>Não aconteceu</b><span>sai do plano e volta para a fila · remarque quando combinar</span></div><div class="pv3-chkp-m">'
       + '<button type="button" data-pv3-acao="desf:' + e(sid) + ':nao_aconteceu">Não aconteceu</button>'
       + '</div></div>';
   }
@@ -65376,6 +65376,9 @@ PLV3.porNoDia = async function (ref, di, lote, acao) {
     PLV3.flash(ref, di, 'salvo', online ? 'reunião online · salva' : 'salvo · no app');
     if (linha && linha.semEnd) st.endAberto = ref;
     PLV3.salvo();
+    /* auditoria no Chrome (10/12/26): o ✓ de hoje só aparecia quando a semana era relida. A parada nasce no banco
+       junto com a grade; relê a rota para o check (e o bloco da reunião online) já virem certos. */
+    if (!lote && (online || d.hoje)) { PL6_ROTA.em = 0; setTimeout(function () { PLV3.reler(); }, 600); }
   }
   if (!lote) PLV3.pintar();
   return entrou && gravou;
@@ -65843,7 +65846,7 @@ PLV3.reler = async function () {
       Object.keys(m).forEach(function (ref) {
         if (!a[ref]) { if (m[ref].app) eventos.push({ i: i, ref: ref, tipo: 'entrou', t: 'pelo app · ' + hora }); else eventos.push({ i: i, ref: ref, tipo: 'muda' }); }
         else if (m[ref].feita && !a[ref].feita) eventos.push({ i: i, ref: ref, tipo: 'checkin', t: 'check-in · ' + (m[ref].chk || hora) });
-        else if (D.dias[i].hoje && a[ref].pos !== m[ref].pos) eventos.push({ i: i, ref: ref, tipo: 'reord', t: 'reordenado no app · ' + (a[ref].pos + 1) + 'º → ' + (m[ref].pos + 1) + 'º' });
+        else if (D.dias[i].hoje && a[ref].pos !== m[ref].pos && !!a[ref].online === !!m[ref].online) eventos.push({ i: i, ref: ref, tipo: 'reord', t: 'reordenado no app · ' + (a[ref].pos + 1) + 'º → ' + (m[ref].pos + 1) + 'º' });
       });
       Object.keys(a).forEach(function (ref) {
         if (m[ref]) return;
