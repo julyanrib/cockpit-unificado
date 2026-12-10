@@ -34708,16 +34708,16 @@ function formatarValorFicha(campo, lead) {
 // (negócio que pulou etapa registrando fora de ordem não perde o dado).
 function propsFichaHTML(lead, idxAtual) {
   const visiveis = PROPS_FICHA.filter(c => idxAtual >= c.desde || (lead[c.prop] != null && lead[c.prop] !== ''));
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
     ${visiveis.map(c => {
       const mostrado = formatarValorFicha(c, lead);
       /* O CARTÃO "CALCULADO" SAIU (03/09/26). Ele existia para o amount derivado, e
          amount voltou a ser preenchido à mão porque é dele que o RPA gera o link de
          pagamento. Cartão que só serve a um campo que não existe mais é código morto. */
       return `<div class="ficha-prop${c.largo ? '' : ''}" data-prop="${c.prop}" data-tipo="${c.tipo}" data-min="${c.min || ''}" data-prefixo="${esc(c.prefixo || '')}" data-sufixo="${esc(c.sufixo || '')}"
-        style="grid-column:${c.largo ? '1/-1' : 'auto'};background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:9px 12px;cursor:pointer;transition:background var(--t-rapido) var(--ease),border-color var(--t-rapido) var(--ease);">
-        <label style="display:block;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ter);margin-bottom:3px;">${esc(c.label)}</label>
-        <span class="ficha-prop-valor">${mostrado ? `<b style="font-size:12px;font-weight:700;line-height:1.35;">${mostrado}</b>` : '<span style="color:var(--amber-ink);font-weight:700;font-size:11px;">— não preenchido · toque pra preencher</span>'}</span>
+        style="grid-column:${c.largo ? '1/-1' : 'auto'};background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:6px 10px;cursor:pointer;transition:background var(--t-rapido) var(--ease),border-color var(--t-rapido) var(--ease);">
+        <label style="display:block;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ter);margin-bottom:1px;">${esc(c.label)}</label>
+        <span class="ficha-prop-valor">${mostrado ? `<b style="font-size:12px;font-weight:700;line-height:1.35;">${mostrado}</b>` : '<span style="color:var(--amber-ink);font-weight:700;font-size:11px;">— toque pra preencher</span>'}</span>
       </div>`;
     }).join('')}
   </div>`;
@@ -34921,21 +34921,21 @@ function fichaLeadFunilBodyHTML(l) {
   const recomendacao = proximaMelhorAcaoLead(l);
   return `
     ${fichaPassoTopoHTML(l)}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel2)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${esc(l.stage || l.label || STAGE_LABELS[l.stageId] || '')}${slaDias ? ` · SLA ${slaDias}d` : ''}</span>
-      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel2)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${l.dias}d na etapa${l.slaBreach ? ' · SLA estourado' : ''}</span>
-      ${l.vendedor ? `<span style="background:var(--panel2);color:var(--muted2);border-radius:var(--r-pill);padding:4px 12px;font-size:11px;">${esc(l.vendedor)}</span>` : ''}
+    <!-- ETAPA NO TOPO (10/12/26, Julyan: "o mover de etapa fica lá em cima"). Etapa, SLA,
+         trilha e as duas ações moram num cartão só, logo abaixo do próximo passo. Antes o
+         Mover de etapa era o último botão da ficha, depois de umas quatro telas de rolagem. -->
+    <div class="ficha-etapa-bloco" style="background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:10px 12px;margin:0 0 12px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${esc(l.stage || l.label || STAGE_LABELS[l.stageId] || '')}${slaDias ? ` · SLA ${slaDias}d` : ''}</span>
+      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${l.dias}d na etapa${l.slaBreach ? ' · SLA estourado' : ''}</span>
+      ${l.vendedor ? `<span style="background:var(--panel);color:var(--muted2);border-radius:var(--r-pill);padding:4px 12px;font-size:11px;">${esc(l.vendedor)}</span>` : ''}
     </div>
-    <details class="ficha-recomendacao" style="--rec-color:${recomendacao.cor};">
-      <summary><div class="ficha-recomendacao-label">Próxima melhor ação</div><h3>${esc(recomendacao.titulo)}</h3></summary>
-      <p>${esc(recomendacao.texto)}</p>
-    </details>
-    ${idxAtual >= 0 ? `
+      ${idxAtual >= 0 ? `
     <!-- BLOCO 42 (14/08/26) — a trilha era só visual; virou clicável. Cada segmento
          chama mudarEtapaNegocio, que escreve no HubSpot de verdade (api/mudar-etapa-
          negocio.js). Continua mostrando o progresso do jeito que já mostrava — só
          ganhou data-etapa-idx pra saber em qual etapa o clique caiu. -->
-    <div class="ficha-trilha" data-lead-id="${l.id}" data-owner-id="${l.ownerId || ''}" style="display:grid;grid-template-columns:repeat(${ORDEM_FUNIL_FICHA.length},1fr);gap:4px;font-size:9px;text-align:center;color:var(--muted2);margin-bottom:16px;">
+    <div class="ficha-trilha" data-lead-id="${l.id}" data-owner-id="${l.ownerId || ''}" style="display:grid;grid-template-columns:repeat(${ORDEM_FUNIL_FICHA.length},1fr);gap:4px;font-size:9px;text-align:center;color:var(--muted2);margin-bottom:10px;">
       ${ORDEM_FUNIL_FICHA.map((sid, i) => {
         /* a mesma regra do arrasto e do servidor (fn2PodeMover): antes era "só um degrau
            para a frente", que travava a Reciclagem de quase todas as etapas (30/09/26) */
@@ -34948,42 +34948,16 @@ function fichaLeadFunilBodyHTML(l) {
         </button>
       `; }).join('')}
     </div>` : ''}
-    <!-- BLOCO 50 (14/08/26) — handoff HANDOFF-MEU-FUNIL.md §6: propriedades reais do
-         negócio, editáveis inline (toque no campo → vira input → ✓ ou Enter grava no
-         HubSpot). Aparecem progressivamente por etapa (PROPS_FICHA), nunca some um
-         valor que já existe mesmo que o negócio tenha pulado etapa fora de ordem. -->
-    <div style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);margin:0 0 8px;">Dados do negócio · HubSpot <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted2);">— toque num campo pra editar</span></div>
-    <div class="ficha-props-grade">${propsFichaHTML(l, idxAtual)}</div>
-    ${fichaTarefasHTML(l)}
-    <!-- ══ AS INTERAÇÕES DO EXPOGO, DO PWA E DO HUBSPOT (04/09/26, Julyan) ═══════════
-         "tem q puxar tudo q ele escreveu para o cockpit e os leads, tudo, tem q aparecer
-         ja q aparece no hubspot as interações."
-         Nada de fonte nova: touchpointsDoLead ja juntava os eventos de agenda (com a
-         origem marcada) e as notas do negócio que carregam sinal de contato. Medido na
-         carteira do Bruno: 38 de 86 contas com toque, 50 no total, e o check-in do Expogo
-         em texto. A ficha simplesmente não olhava.
-         A função é a MESMA da ficha do Planejamento — ela nasceu sem prefixo de tela na
-         prancha 6c justamente para este momento. -->
-    ${typeof historicoDeToquesHTML === 'function'
-      ? historicoDeToquesHTML(l, l.ownerId || (sessaoAtual && sessaoAtual.ownerId), 8)
-      : ''}
-    <div style="margin:16px 0 8px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);">Última nota</div>
-    ${(() => {
-      const notas = Array.isArray(l.notas) ? l.notas : null;
-      const textoBruto = notas && notas[0] ? (notas[0].texto || '').trim() : '';
-      if (!textoBruto) return `<div style="background:var(--amber-soft);border-left:3px solid var(--amber);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--amber-ink);font-weight:600;line-height:1.5;">Nenhuma nota registrada — este lead está "sem interação" no CRM.</div>`;
-      const quando = notas[0].data ? new Date(notas[0].data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
-      // BUG PEGO EM PRODUÇÃO (14/08/26): esta linha dizia "(via Cockpit)" pra TODA
-      // nota, sem exceção — inclusive as que vieram de outro canal (o texto de uma
-      // nota real chegou a conter literalmente "via App Outbound" e a assinatura
-      // ainda assim escrevia "via Cockpit" embaixo, contradizendo o próprio conteúdo).
-      // O HubSpot não devolve canal/origem da nota (só texto e data — conferido em
-      // scripts/fetch-hubspot.js), e o botão "Salvar nota" desta ficha não atualiza
-      // l.notas localmente (só reflete depois do próximo sync) — ou seja, a nota
-      // exibida aqui NUNCA é a que acabou de ser salva por aqui. Não tem como saber
-      // o canal de verdade, então a assinatura para de inventar um.
-      return `<div style="background:var(--panel2);border-left:3px solid var(--line-btn);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--ink);line-height:1.55;">${esc(textoBruto)}${quando ? `<span style="display:block;margin-top:6px;font-size:10px;color:var(--ter);">${quando}</span>` : ''}</div>`;
-    })()}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="ficha-mover-abrir btn-prim" data-lead-id="${l.id}" style="padding:8px 16px;">Mover de etapa</button>
+        <!-- proposta pela conta: nome, telefone, dor e sistema vão prontos (29/08/26) -->
+        <button type="button" class="ficha-gerar-proposta btn-sec" data-lead-id="${l.id}" style="padding:8px 16px;">Gerar proposta</button>
+      </div>
+    </div>
+    <details class="ficha-recomendacao" style="--rec-color:${recomendacao.cor};">
+      <summary><div class="ficha-recomendacao-label">Próxima melhor ação</div><h3>${esc(recomendacao.titulo)}</h3></summary>
+      <p>${esc(recomendacao.texto)}</p>
+    </details>
 
     <!-- BLOCO 42 (14/08/26) — editar direto do Cockpit: nota e próximo passo escrevem
          de verdade no HubSpot (associados a este negócio). O que muda aqui NÃO aparece
@@ -35055,19 +35029,43 @@ function fichaLeadFunilBodyHTML(l) {
       </div>
     </div>
 
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:6px;">
-      <button type="button" class="ficha-mover-abrir btn-prim" data-lead-id="${l.id}" style="padding:9px 18px;">Mover de etapa</button>
-      <!-- ENTRADA DA PROPOSTA PELA CONTA (29/08/26). Nome, telefone, dor registrada e
-           sistema atual vão prontos — o executivo digitava os dois primeiros à mão, com
-           o dono olhando, de dados que o cockpit já tinha. -->
-      <button type="button" class="ficha-gerar-proposta btn-sec" data-lead-id="${l.id}" style="padding:9px 18px;">Gerar proposta</button>
-      <!-- BLOCO 51 — "o crm agora é o cockpit... pode até ter, mas nao explicito assim"
-           (Julyan). O acesso ao HubSpot continua existindo pra depuração, mas como
-           link discreto de rodapé, não mais como botão do mesmo peso da ação principal. -->
-      <span style="flex:1;"></span>
-      <!-- v5 (28/09/26): "Nenhum Abrir no HubSpot" — o link do rodapé saiu; o Abrir no mapa
-           é o topo do painel. -->
-    </div>
+    <div id="gv2ArmasFicha"></div>
+    <div style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);margin:14px 0 6px;">Dados do negócio · HubSpot <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted2);">— toque num campo pra editar</span></div>
+    <div class="ficha-props-grade">${propsFichaHTML(l, idxAtual)}</div>
+    <div style="margin:14px 0 6px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);">Última nota</div>
+    ${(() => {
+      const notas = Array.isArray(l.notas) ? l.notas : null;
+      const textoBruto = notas && notas[0] ? (notas[0].texto || '').trim() : '';
+      if (!textoBruto) return `<div style="background:var(--amber-soft);border-left:3px solid var(--amber);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--amber-ink);font-weight:600;line-height:1.5;">Nenhuma nota registrada — este lead está "sem interação" no CRM.</div>`;
+      const quando = notas[0].data ? new Date(notas[0].data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+      // BUG PEGO EM PRODUÇÃO (14/08/26): esta linha dizia "(via Cockpit)" pra TODA
+      // nota, sem exceção — inclusive as que vieram de outro canal (o texto de uma
+      // nota real chegou a conter literalmente "via App Outbound" e a assinatura
+      // ainda assim escrevia "via Cockpit" embaixo, contradizendo o próprio conteúdo).
+      // O HubSpot não devolve canal/origem da nota (só texto e data — conferido em
+      // scripts/fetch-hubspot.js), e o botão "Salvar nota" desta ficha não atualiza
+      // l.notas localmente (só reflete depois do próximo sync) — ou seja, a nota
+      // exibida aqui NUNCA é a que acabou de ser salva por aqui. Não tem como saber
+      // o canal de verdade, então a assinatura para de inventar um.
+      return `<div style="background:var(--panel2);border-left:3px solid var(--line-btn);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--ink);line-height:1.55;">${esc(textoBruto)}${quando ? `<span style="display:block;margin-top:6px;font-size:10px;color:var(--ter);">${quando}</span>` : ''}</div>`;
+    })()}
+    ${fichaTarefasHTML(l)}
+    <!-- As interações repetem boa parte das tarefas acima: ficam a um toque, fechadas (10/12/26). -->
+    <details class="ficha-hist-dobra" style="margin:12px 0;">
+      <summary style="cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted2);padding:6px 0;">Interações · Expogo, PWA e HubSpot</summary>
+      <!-- ══ AS INTERAÇÕES DO EXPOGO, DO PWA E DO HUBSPOT (04/09/26, Julyan) ═══════════
+         "tem q puxar tudo q ele escreveu para o cockpit e os leads, tudo, tem q aparecer
+         ja q aparece no hubspot as interações."
+         Nada de fonte nova: touchpointsDoLead ja juntava os eventos de agenda (com a
+         origem marcada) e as notas do negócio que carregam sinal de contato. Medido na
+         carteira do Bruno: 38 de 86 contas com toque, 50 no total, e o check-in do Expogo
+         em texto. A ficha simplesmente não olhava.
+         A função é a MESMA da ficha do Planejamento — ela nasceu sem prefixo de tela na
+         prancha 6c justamente para este momento. -->
+    ${typeof historicoDeToquesHTML === 'function'
+      ? historicoDeToquesHTML(l, l.ownerId || (sessaoAtual && sessaoAtual.ownerId), 8)
+      : ''}
+    </details>
   `;
 }
 // BLOCO 44 (14/08/26) — busca o lead completo (com celular/endereço/tarefas, que só
@@ -36497,7 +36495,7 @@ function abrirFichaLeadFunilDrawer(l, voltarPara, foco) {
      que a rua registrou sobre este negócio — as fichas de rua do app, lidas ao vivo. */
   /* SUAS ARMAS PRA DEMO (Raio X, 06/10/26): de Conversa com decisor em diante, o mesmo bloco
      do cartão do app — sistema, dor, decisor, horário, o argumento e a praça (GV2.armasNaFicha) */
-  stageModalBody.innerHTML = v5TopoDoPainel(l) + '<div id="gv2ArmasFicha"></div>' + fichaLeadFunilBodyHTML(l) + '<div id="v5FichaApp"></div><div id="v5FichaRua"></div>';
+  stageModalBody.innerHTML = v5TopoDoPainel(l) + fichaLeadFunilBodyHTML(l) + '<div id="v5FichaApp"></div><div id="v5FichaRua"></div>';
   if (typeof GV2 !== 'undefined' && GV2.armasNaFicha) GV2.armasNaFicha(l, document.getElementById('gv2ArmasFicha'));
   v5CarregarAnotacoesDoApp(l);
   v5CarregarRuaDoNegocio(l);
