@@ -8805,6 +8805,32 @@ button.gv2-v4-chip-av:hover{filter:brightness(1.1);}
 .rel-1a1 .is-av{color:var(--gv2-av);font-weight:700;}
 .rel-1a1 > .pl-semir{align-self:flex-start;padding:2px 8px;border-radius:6px;background:var(--gv2-chip);color:var(--gv2-mute);font:600 11.5px/1.5 var(--gv2-font);}
 .rel-1a1 > .pl-semir.is-alto{background:var(--gv2-acao-soft);color:var(--gv2-acao);}
+.lb{display:flex;flex-direction:column;gap:2px;padding:12px 16px;margin:0 0 12px;}
+.lb.is-critico{box-shadow:inset 0 0 0 1px var(--gv2-acao);}
+.lb-cab{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.lb-cab b{font:700 13px/1.3 var(--gv2-font);color:var(--gv2-ink);}
+.lb-cab small{font:500 12px/1.3 var(--gv2-font);color:var(--gv2-mute);}
+.lb-l{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:10px;}
+.lb-l.is-critico{background:var(--gv2-acao-soft);}
+.lb-l.is-atencao{background:var(--gv2-av-soft);}
+.lb-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--gv2-mute);}
+.lb-l.is-ok .lb-dot{background:var(--gv2-ok-barra);}
+.lb-l.is-atencao .lb-dot{background:var(--gv2-av-barra);}
+.lb-l.is-critico .lb-dot{background:var(--gv2-acao);animation:lb-pisca 1.1s ease-in-out infinite;}
+@keyframes lb-pisca{0%,100%{opacity:1;box-shadow:0 0 0 0 var(--gv2-acao);}50%{opacity:.35;box-shadow:0 0 0 5px transparent;}}
+.lb.is-critico{animation:lb-borda 1.6s ease-in-out infinite;}
+@keyframes lb-borda{0%,100%{box-shadow:inset 0 0 0 1px var(--gv2-acao);}50%{box-shadow:inset 0 0 0 2px var(--gv2-acao);}}
+@media (prefers-reduced-motion:reduce){.lb-l.is-critico .lb-dot,.lb.is-critico{animation:none;}}
+.lb-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.lb-tx b{font:700 12.5px/1.35 var(--gv2-font);color:var(--gv2-ink);}
+.lb-tx span{font:500 12.5px/1.4 var(--gv2-font);color:var(--gv2-ink);}
+.lb-l.is-critico .lb-tx span{color:var(--gv2-acao);}
+.lb-l.is-atencao .lb-tx span{color:var(--gv2-av);}
+.lb-l.is-neutro .lb-tx span,.lb-l.is-ok .lb-tx span{color:var(--gv2-mute);}
+.lb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.lb-pes{border:1px solid var(--gv2-line);background:var(--gv2-chip);border-radius:999px;padding:2px 10px;font:600 12px/1.6 var(--gv2-font);color:var(--gv2-ink);cursor:pointer;}
+.lb-pes small{font:500 11.5px/1 var(--gv2-font);color:var(--gv2-mute);}
+.lb-bt{flex:none;align-self:center;}
 .rel-1a1 > .pl-online{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-rota);}
 .rel-1a1 details{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-mute);}
 .rel-1a1 summary{cursor:pointer;font-weight:600;color:var(--gv2-ink);}
@@ -55446,6 +55472,60 @@ GV2.render.g0Demo = function () {
     }).join('')
     + GV2.g0Rod('HubSpot', GV2.g0HubspotEm()) + '</section>';
 };
+/* LEMBRETES NO HOJE DO GESTOR (10/12/26, Julyan: "consegue colocar algo na tela inicial pra eu lembrar? tanto disso
+   [os checks do plano] quanto os clientes em risco" + "algo piscando na tela quando ficar crítico"). Duas linhas:
+   - Checks do plano: quem passou de GV2.PLANO.LIMITE_SEM_IR no "resolvi sem ir" (crítico) e quem tem item sem
+     desfecho (atenção). Lê o mesmo plano_do_executivo da Pessoas (GV2.PLANO.por, guardado 2 min).
+   - Clientes em risco: crítico quando há cliente antes do dia 90 (pesa no score); atenção quando só há depois.
+   Crítico pisca (respeita "reduzir movimento"). Fonte fora mostra "—", nunca um zero que tranquiliza. */
+GV2.LEMB_SEM_DESFECHO = 3;
+GV2.render.lembretes = function (b) {
+  const e = GV2.e;
+  if (!b || !b.pessoas || !b.pessoas.length) return '';
+  const n = function (x) { return Number(x) || 0; };
+  const nome1 = function (p) { return String(p.nome || '').trim().split(/ +/)[0]; };
+  let lidos = 0, fora = 0;
+  const alto = [], semD = [];
+  b.pessoas.forEach(function (p) {
+    if (GV2.PLANO && GV2.PLANO.linha) GV2.PLANO.linha(p); /* dispara a leitura (guardada 2 min) */
+    const g = GV2.PLANO && GV2.PLANO.por[p.id];
+    if (!g || !g.q) { if (g && g.erro) fora++; return; }
+    lidos++;
+    const SI = g.q.sem_ir || {}, F = g.q.fechados || {}, ON = g.q.online || {};
+    if (SI.taxa != null && n(SI.taxa) > GV2.PLANO.LIMITE_SEM_IR && n(SI.resolvido) >= 2) alto.push({ p: p, t: n(SI.taxa) });
+    const sd = n(F.sem_desfecho) + n(ON.sem_desfecho);
+    if (sd >= GV2.LEMB_SEM_DESFECHO) semD.push({ p: p, n: sd });
+  });
+  const chip = function (x, txt) { return '<button type="button" class="lb-pes" data-gv2="pessoa:' + e(x.p.id) + '">' + e(nome1(x.p)) + ' <small>' + e(txt) + '</small></button>'; };
+  let kP = 'ok', tP, cP = '';
+  if (!lidos) { kP = 'neutro'; tP = fora ? '— · não consegui ler os planos agora' : 'lendo os planos do time…'; }
+  else if (alto.length) {
+    kP = 'critico'; tP = GV2.pl(alto.length, 'pessoa', 'pessoas') + ' acima de ' + GV2.PLANO.LIMITE_SEM_IR + '% no "resolvi sem ir" · a rua é o foco';
+    cP = alto.sort(function (a, c) { return c.t - a.t; }).map(function (x) { return chip(x, x.t + '% sem ir'); }).join('')
+      + semD.map(function (x) { return chip(x, x.n + ' sem desfecho'); }).join('');
+  } else if (semD.length) {
+    kP = 'atencao'; tP = GV2.pl(semD.length, 'pessoa', 'pessoas') + ' com ' + GV2.LEMB_SEM_DESFECHO + '+ itens do plano sem desfecho nos últimos 7 dias';
+    cP = semD.sort(function (a, c) { return c.n - a.n; }).map(function (x) { return chip(x, x.n + ' sem desfecho'); }).join('');
+  } else tP = 'ninguém acima de ' + GV2.PLANO.LIMITE_SEM_IR + '% no "resolvi sem ir" e o plano com desfecho' + (lidos < b.pessoas.length ? ' · ' + lidos + ' de ' + b.pessoas.length + ' lidos' : '');
+  const L = GV2.RISCO && GV2.RISCO.lista ? GV2.RISCO.lista(null) : null;
+  let kR, tR;
+  if (!L) { kR = 'neutro'; tR = '— · o robô ainda não trouxe o pós-venda'; }
+  else {
+    const pv = L.filter(function (c) { return c.prova; }).length;
+    const mrr = L.reduce(function (a, c) { return a + (c.mrr || 0); }, 0);
+    kR = pv ? 'critico' : L.length ? 'atencao' : 'ok';
+    tR = !L.length ? 'nenhum cliente do time em Risco ou Pré-cancelamento' : GV2.pl(L.length, 'cliente', 'clientes') + ' em risco · ' + GV2.rsCheio(mrr) + ' de mensalidade' + (pv ? ' · ' + pv + ' antes do dia 90, pesam no score' : '');
+  }
+  const linha = function (k, tit, txt, extra, acao, rot) {
+    return '<div class="lb-l is-' + k + '"><i class="lb-dot" aria-hidden="true"></i><div class="lb-tx"><b>' + e(tit) + '</b><span>' + e(txt) + '</span>' + (extra ? '<div class="lb-chips">' + extra + '</div>' : '') + '</div>'
+      + (acao ? '<button type="button" class="gv2-v5-btn lb-bt" data-gv2="' + e(acao) + '">' + e(rot) + '</button>' : '') + '</div>';
+  };
+  const crit = kP === 'critico' || kR === 'critico';
+  return '<section class="card lb' + (crit ? ' is-critico' : '') + '" aria-label="Lembretes do gestor"><div class="lb-cab"><b>Lembretes</b><small>' + e(crit ? 'tem coisa crítica' : 'para não esquecer') + '</small></div>'
+    + linha(kP, 'Checks do plano', tP, cP, null, '')
+    + linha(kR, 'Clientes em risco', tR, '', L && L.length ? 'cv:pg:risco' : null, 'Ver e mandar no WhatsApp')
+    + '</section>';
+};
 GV2.render.g0Hoje = function () {
   return '<div class="gv2-g0-grade">' + GV2.render.g0Semana() + GV2.render.g0QuenteHoje() + GV2.render.g0Demo() + '</div>';
 };
@@ -57537,7 +57617,7 @@ GV2.render.time = function () {
     + '<div class="gv2-v5-leg">' + ['visita', 'desloc', 'sem'].map(function (k) { return '<span><i class="lg-st" style="background:' + GV2.STATUS[k].cor + '"></i>' + GV2.e(k === 'sem' ? 'sem check-in hoje (último ponto)' : GV2.STATUS[k].rot) + '</span>'; }).join('')
       + (b.pessoas.some(function (p) { return p.hoje.fora_pts && p.hoje.fora_pts.length; }) ? '<span><i class="lg-st gv2-fora-lg"></i>visita fora do plano</span>' : '') + '</div></section>';
   return GV2.cabHTML('Hoje', sub, direita)
-    + '<div class="gv2-corpo gv2-v5">' + aviso + kpis + '<div class="gv2-v5-meio is-v8">' + rua + quem + '</div>' + GV2.render.v5PorPessoa(G.sit, G.grupos) + GV2.render.g0Hoje()
+    + '<div class="gv2-corpo gv2-v5">' + aviso + kpis + (GV2.render.lembretes ? GV2.render.lembretes(b) : '') + '<div class="gv2-v5-meio is-v8">' + rua + quem + '</div>' + GV2.render.v5PorPessoa(G.sit, G.grupos) + GV2.render.g0Hoje()
     /* Pessoas v2 (02/11/26): o ranking completo da semana (a Disputa dos R$ 250, placar_da_semana) e o
        resultado do mês saem da Pessoas e ficam aqui, junto da Disputa da vez por praça (rcHoje) */
     + (GV2.render.v6Placar ? '<div id="gv2-hoje-ranking" class="gv2-hoje-ranking">' + GV2.render.v6Placar() + (GV2.render.v7Mes ? GV2.render.v7Mes() : '') + '</div>' : '')
@@ -66481,7 +66561,7 @@ GV2.FORA.linha = function (p) {
   const ddmm = function (iso) { const t = Date.parse(iso); const d = isNaN(t) ? String(iso || '').slice(0, 10) : new Date(t - 3 * 3600000).toISOString().slice(0, 10); return d.slice(8, 10) + '/' + d.slice(5, 7); };
   const desde = ddmm(q.desde);
   const n = Number(q.total) || 0;
-  if (!n) return '<div class="rel-1a1"><b>' + e('Fora da rua · desde ' + desde) + '</b><span>' + e('Nada registrado. O executivo registra no app, no pé da aba Hoje. Não conta como visita.') + '</span></div>';
+  if (!n) return '<div class="rel-1a1"><b>' + e('Fora da rua · desde ' + desde) + '</b><span>' + e('Nada registrado. O executivo registra no app, no botão abaixo do plano na aba Hoje. Não conta como visita.') + '</span></div>';
   const partes = [GV2.pl(Number(q.reuniao_online) || 0, 'reunião online', 'reuniões online'), GV2.pl(Number(q.indicacao) || 0, 'indicação recebida', 'indicações recebidas'), GV2.pl(Number(q.contato) || 0, 'WhatsApp ou ligação', 'WhatsApps ou ligações')];
   const nome = { reuniao_online: 'Reunião online', indicacao: 'Indicação', contato: 'WhatsApp/ligação' };
   const li = (q.lista || []).map(function (x) { return '<li>' + e(ddmm(x.em) + ' · ' + (nome[x.tipo] || x.tipo) + ' · ' + [x.restaurante, x.telefone, x.nota].filter(Boolean).join(' · ')) + '</li>'; }).join('');
