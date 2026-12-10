@@ -11627,6 +11627,16 @@ button.pl7-regra:hover{box-shadow:inset 0 0 0 1.5px #E51A31;}
 .pv3-c:hover .pv3-c-acts,.pv3-c:focus-within .pv3-c-acts,.pv3-c-acts.is-sempre{display:flex;}
 .pv3-c-ic{width:22px;height:22px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--gv2-mute);font:600 12px/1 var(--gv2-font);}
 .pv3-c-ic:hover,.pv3-c-ic.is-on{background:var(--gv2-card);color:var(--gv2-ink);}
+/* o check do plano (10/12/26): o círculo fica sempre à vista no item aberto de hoje e do dia que passou */
+.pv3-c-ic.pv3-chk{width:20px;height:20px;margin:1px 2px 0 0;border:1.5px solid var(--gv2-line-btn);border-radius:50%;color:transparent;font-size:11px;}
+.pv3-c-ic.pv3-chk:hover,.pv3-c-ic.pv3-chk.is-on{border-color:var(--gv2-ok-barra);background:var(--gv2-ok-barra);color:#fff;}
+.pv3-chkp{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:4px;padding:8px;border-radius:10px;border:1px solid var(--gv2-line-btn);background:var(--gv2-card);cursor:default;}
+.pv3-chkp-l{display:flex;flex-direction:column;gap:1px;font:500 11px/1.35 var(--gv2-font);color:var(--gv2-dim);}
+.pv3-chkp-l b{font:700 12px/1.3 var(--gv2-font);color:var(--gv2-ink);}
+.pv3-chkp textarea{width:100%;min-height:44px;resize:vertical;padding:6px 8px;border-radius:8px;border:1px solid var(--gv2-line-btn);background:var(--gv2-bg, transparent);color:var(--gv2-ink);font:500 12px/1.35 var(--gv2-font);}
+.pv3-chkp button{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--gv2-line-btn);background:var(--gv2-card);color:var(--gv2-ink);font:600 11.5px var(--gv2-font);text-align:left;}
+.pv3-chkp .pv3-chkp-ok{background:var(--gv2-ink);border-color:var(--gv2-ink);color:var(--gv2-card);text-align:center;}
+.pv3-chkp-m{display:flex;flex-wrap:wrap;gap:4px;}
 .pv3-c-ctx{display:flex;align-items:center;gap:5px;width:100%;min-width:0;font:500 11px/1.3 var(--gv2-font);color:var(--gv2-dim);}
 .pv3-c-ctx > .pv3-dot{width:6px;height:6px;}
 .pv3-c-sl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
@@ -29987,26 +29997,37 @@ async function pl6CarregarRotaDaSemana(segunda, aoChegar) {
     if (!uid) return;
     const sexta = addDays(segunda, 4);
     const r = await supa.from('field_routes')
-      .select('route_date, stops:field_route_stops(client_id, position, status, horario_fixo, acao, client:clients(id_hubspot, lead_prospeccao_id, latitude, longitude))')
+      .select('route_date, stops:field_route_stops(id, client_id, position, status, horario_fixo, acao, motivo_remocao, notes, client:clients(id_hubspot, lead_prospeccao_id, latitude, longitude))')
       .eq('seller_id', uid).gte('route_date', segunda).lte('route_date', sexta);
     if (r.error) return;
-    const dias = {};
+    const dias = {}, saidas = {};
     (r.data || []).forEach(function (rota) {
-      const m = new Map();
+      const m = new Map(), sm = new Map();
       (rota.stops || []).forEach(function (st) {
+        /* O CHECK DO PLANO (10/12/26): a parada que saiu com desfecho (0312) fica guardada à parte, para o dia que
+           passou mostrar "resolvido sem ir" ou "não fez · motivo" no lugar de "ficou para trás" */
+        if (st.status === 'removed') {
+          const c0 = st.client || {};
+          const sx = { m: st.motivo_remocao || null, nota: st.notes || null };
+          if (c0.id_hubspot) { sm.set('c-' + c0.id_hubspot, sx); sm.set('r-' + c0.id_hubspot, sx); }
+          if (c0.lead_prospeccao_id) sm.set('n-' + c0.lead_prospeccao_id, sx);
+          return;
+        }
         if (st.status !== 'planned' && st.status !== 'done') return;
         const c = st.client || {};
-        const info = { cid: st.client_id || null, pos: Number(st.position) || 0, fixo: st.horario_fixo || null, acao: st.acao || null, feita: st.status === 'done',
+        const info = { sid: st.id || null, cid: st.client_id || null, pos: Number(st.position) || 0, fixo: st.horario_fixo || null, acao: st.acao || null, feita: st.status === 'done',
           lat: c.latitude != null ? Number(c.latitude) : null, lng: c.longitude != null ? Number(c.longitude) : null };
         if (c.id_hubspot) { m.set('c-' + c.id_hubspot, info); m.set('r-' + c.id_hubspot, info); }
         if (c.lead_prospeccao_id) m.set('n-' + c.lead_prospeccao_id, info);
       });
       dias[rota.route_date] = m;
+      saidas[rota.route_date] = sm;
     });
-    const assinatura = JSON.stringify(Object.keys(dias).sort().map(function (k) { return [k, [...dias[k].entries()].map(function (e) { return [e[0], e[1].pos, e[1].fixo, e[1].feita, e[1].acao]; })]; }));
+    const assinatura = JSON.stringify(Object.keys(dias).sort().map(function (k) { return [k, [...dias[k].entries()].map(function (e) { return [e[0], e[1].pos, e[1].fixo, e[1].feita, e[1].acao]; }), [...(saidas[k] || new Map()).entries()].map(function (e) { return [e[0], e[1].m]; })]; }));
     const mudou = PL6_ROTA.segunda !== segunda || PL6_ROTA.assinatura !== assinatura;
     PL6_ROTA.segunda = segunda;
     PL6_ROTA.dias = dias;
+    PL6_ROTA.saidas = saidas;
     PL6_ROTA.em = Date.now();
     PL6_ROTA.assinatura = assinatura;
     /* releitura igual não redesenha: nada pisca */
@@ -55087,7 +55108,7 @@ GV2.voltasGrupo = function (g, b, chip) {
 };
 /* por que a parada do dia marcado saiu do plano (15/11/26, motivo_remocao): o app pergunta num toque em todo
    caminho que tira parada; 'sem_motivo' é o que saiu antes de a pergunta existir */
-GV2.VOLTA_TIROU = { fechado: 'estava fechado', sem_tempo: 'sem tempo no dia', outro_dia: 'passou para outro dia', nao_vale: 'disse que não vale a visita', perdido: 'negócio perdido', descartada: 'conta descartada', desfeito: 'desfez o que tinha posto', cockpit: 'pelo Planejamento', sem_motivo: 'sem dizer o motivo' };
+GV2.VOLTA_TIROU = { resolvido: 'resolveu sem ir (ligação ou WhatsApp)', fechado: 'estava fechado', sem_tempo: 'sem tempo no dia', outro_dia: 'passou para outro dia', nao_vale: 'disse que não vale a visita', perdido: 'negócio perdido', descartada: 'conta descartada', desfeito: 'desfez o que tinha posto', cockpit: 'pelo Planejamento', sem_motivo: 'sem dizer o motivo' };
 GV2.voltaTirou = function (m) { return m ? 'tirou do plano: ' + (GV2.VOLTA_TIROU[m] || String(m).replace(/_/g, ' ')) : ''; };
 GV2.p3Voltas = function (p) {
   const V = GV2.voltas, n = GV2.prim(p.nome);
@@ -63959,6 +63980,8 @@ PLV3.dados = function (rep) {
         feita: !!(vx && vx.feita) || !!(o.st && o.st.feita),
         chk: vx && vx.feita && vx.em ? GV2.horaDe(vx.em) : null,
         fixo: o.fixo || null, n: d.hoje ? o.n : null,
+        sid: o.st && !o.st.feita ? (o.st.sid || null) : null,
+        saiu: (function () { const sd = souDono && PL6_ROTA.segunda === segunda && PL6_ROTA.saidas ? PL6_ROTA.saidas[d.iso] : null; return sd && it.id && !(o.st && (o.st.feita || o.st.sid)) ? sd.get(String(it.id)) || null : null; }()),
         app: !!(it.origem && /^app/.test(String(it.origem))),
         hora: it.hora || null, repetido: !!(it.id && vistos[it.id] > 1),
         acertar: avisos && !d.passou && !(vx && vx.feita) && !(o.st && o.st.feita) ? avisos.doItem(it, daConta.get(it), !!(d.hoje && it && it.hora && PLV3.hhmm() && String(it.hora) <= PLV3.hhmm())) : '',
@@ -63989,7 +64012,7 @@ PLV3.dados = function (rep) {
   const ficou = {}, ficouIso = {};
   dias.forEach(function (d, i) {
     if (!d.passou) return;
-    cartoes[i].planejados.forEach(function (c) { if (c.ref && !c.feita && !c.rua && !ficou[c.ref]) { ficou[c.ref] = 'ficou ' + PLV3.rotDia(d); ficouIso[c.ref] = d.iso; } });
+    cartoes[i].planejados.forEach(function (c) { if (c.ref && !c.feita && !c.rua && !c.saiu && !ficou[c.ref]) { ficou[c.ref] = 'ficou ' + PLV3.rotDia(d); ficouIso[c.ref] = d.iso; } });
   });
 
   /* ── a fila: os negócios sem próximo passo, pela função única ── */
@@ -64705,6 +64728,53 @@ PLV3.diaHTML = function (D, i) {
   const cls = 'pv3-dia' + (d.hoje ? ' is-hoje' : '') + (d.passou ? ' is-passou' : '') + (st.sobre === i && st.arrastando && PLV3.aceitaSoltar(d) ? ' is-sobre' : '');
   return '<section class="' + cls + '" data-pv3-dia="' + i + '" data-pv3-solta="' + i + '">' + cab + '<div class="pv3-dia-corpo" data-pv3-corpo="' + i + '">' + corpo + '</div>' + solta + '</section>';
 };
+/* O CHECK DO PLANO (10/12/26). O Julyan: "precisamos de conseguir dar o check nas tarefas planejadas e elas irem
+   sumir do plano, tanto no app e no cockpit" e "faça o recomendado, eu quero perfeito". O mesmo "Como ficou?" do
+   app: Fui lá (só o Cheguei do app prova visita, aqui é o lembrete), Resolvi sem ir (nota curta, vai ao negócio no
+   HubSpot e conta em "fora da rua", não conta visita) e Não vou fazer (os motivos de sempre). Grava pela
+   desfecho_da_parada (0312) na parada do app: hoje o item sai da grade sozinho (rota_para_plano); dia que passou
+   fica, com o desfecho no selo. */
+PLV3.DESF = { fechado: 'estava fechado', sem_tempo: 'sem tempo', outro_dia: 'outro dia', nao_vale: 'não vale', perdido: 'negócio perdido', descartada: 'descartada' };
+PLV3.chkPainelHTML = function (c, d) {
+  const e = GV2.e, st = PLV3.st, sid = String(c.sid);
+  const nota = (st.chkNota && st.chkNota[sid]) || '';
+  const motivos = (d.hoje ? [['fechado', 'Estava fechado']] : []).concat([['sem_tempo', d.hoje ? 'Sem tempo hoje' : 'Faltou tempo'], ['outro_dia', 'Vou em outro dia'], ['nao_vale', 'Não vale a visita']]);
+  return '<div class="pv3-chkp">'
+    + '<div class="pv3-chkp-l"><b>Fui lá</b><span>dê o Cheguei no app: só ele conta como visita</span></div>'
+    + '<div class="pv3-chkp-l"><b>Resolvi sem ir</b><span>ligação ou WhatsApp · sai do plano, não conta visita</span></div>'
+    + '<textarea data-pv3-chknota="' + e(sid) + '" rows="2" maxlength="500" placeholder="como resolveu? ex.: liguei, marcou demo quinta">' + e(nota) + '</textarea>'
+    + '<button type="button" class="pv3-chkp-ok" data-pv3-acao="desf:' + e(sid) + ':resolvido">registrar e tirar do plano</button>'
+    + '<div class="pv3-chkp-l"><b>Não vou fazer</b></div><div class="pv3-chkp-m">'
+    + motivos.map(function (m) { return '<button type="button" data-pv3-acao="desf:' + e(sid) + ':' + m[0] + '">' + e(m[1]) + '</button>'; }).join('')
+    + '</div></div>';
+};
+PLV3.desfecho = async function (sid, motivo) {
+  const st = PLV3.st;
+  if (PLV3.gravandoDesf) return;
+  const nota = motivo === 'resolvido' ? String((st.chkNota && st.chkNota[sid]) || '').trim() : '';
+  if (motivo === 'resolvido' && nota.length < 3) return PLV3.toast('Conte em uma linha como resolveu.', 'atencao');
+  if (typeof supa === 'undefined' || !supa) return PLV3.toast('Sem conexão com o banco agora.', 'erro');
+  PLV3.gravandoDesf = true;
+  try {
+    const r = await supa.rpc('desfecho_da_parada', { p_stop: sid, p_desfecho: motivo, p_nota: nota || null });
+    const erro = (r && r.error && r.error.message) || (r && r.data && r.data.erro) || null;
+    if (erro) return PLV3.toast('Não gravei: ' + erro, 'erro');
+    /* a nota vai ao negócio no HubSpot (a mesma do app); falhar aqui não desfaz o desfecho */
+    if (motivo === 'resolvido') {
+      let ref = null;
+      const dias = PL6_ROTA && PL6_ROTA.dias ? PL6_ROTA.dias : {};
+      Object.keys(dias).forEach(function (k) { dias[k].forEach(function (v, key) { if (!ref && v && String(v.sid) === String(sid) && /^[cr]-/.test(key)) ref = key; }); });
+      if (ref) supa.functions.invoke('hubspot-sync', { body: { type: 'create_note', id_hubspot: ref.slice(2), body: 'Resolvido sem visita (ligação ou WhatsApp): ' + nota, autor_nome: (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.nome) || null, criado_em: new Date().toISOString() } })
+        .then(function (x) { if (x && x.error) console.warn('[plano] nota no HubSpot:', x.error.message); }, function (er) { console.warn('[plano] nota no HubSpot:', er && er.message); });
+    }
+    st.chkAberto = null;
+    if (st.chkNota) delete st.chkNota[sid];
+    PLV3.toast(motivo === 'resolvido' ? 'Resolvido sem ir · saiu do plano' : 'Saiu do plano · ' + (PLV3.DESF[motivo] || motivo));
+    await PLV3.reler();
+  } finally {
+    PLV3.gravandoDesf = false;
+  }
+};
 PLV3.cartaoHTML = function (D, i, c, f) {
   const st = PLV3.st, e = GV2.e;
   const d = D.dias[i];
@@ -64723,6 +64793,8 @@ PLV3.cartaoHTML = function (D, i, c, f) {
     cls += ' is-rua';
   } else if (c.fora) { selo = PLV3.tagHTML('FORA DO PLANO' + (c.chk ? ' · ' + c.chk : ''), 'is-rota'); ctx = 'check-in sem plano'; cls += ' is-tracejado'; }
   else if (c.feita) selo = PLV3.tagHTML(c.chk ? 'FEITO · CHECK-IN ' + c.chk : 'FEITO · NO APP', 'is-ok');
+  else if (c.saiu && c.saiu.m === 'resolvido') { selo = PLV3.tagHTML('RESOLVIDO SEM IR', 'is-rota'); ctx = c.saiu.nota ? 'sem visita · ' + c.saiu.nota : 'sem visita · ligação ou WhatsApp'; }
+  else if (c.saiu && c.saiu.m && PLV3.DESF[c.saiu.m]) { selo = PLV3.tagHTML('NÃO FEZ · ' + PLV3.DESF[c.saiu.m], 'is-sem'); }
   else if (d.passou) { selo = PLV3.tagHTML(st.reposto[c.ref] ? 'ficou · reposto ' + st.reposto[c.ref] : 'ficou para trás', 'is-av'); cls += ' is-ficou'; }
   else if (c.fixo) selo = PLV3.tagHTML('FIXO ' + c.fixo + ' · NO APP', 'is-chip');
   if (f) {
@@ -64742,6 +64814,12 @@ PLV3.cartaoHTML = function (D, i, c, f) {
   }
   /* o cartão de negócio abre a ficha do negócio (a mesma do Meu funil), como na v2 */
   const abre = c.tipoC && !c.fora && c.ref ? ' data-pv3-acao="ficha:' + e(c.ref) + '" role="button" tabindex="0"' : '';
+  /* O CHECK DO PLANO (10/12/26): hoje e dia que passou, item do plano ainda aberto (o dono, com a parada no app) */
+  const chkChave = c.sid ? String(c.sid) : null;
+  const chkOn = !!(chkChave && st.chkAberto === chkChave);
+  const checar = chkChave && !c.fora && !c.feita && !c.rua && (d.hoje || d.passou)
+    ? '<button type="button" class="pv3-c-ic pv3-chk' + (chkOn ? ' is-on' : '') + '" data-pv3-acao="chk:' + e(chkChave) + '" aria-expanded="' + chkOn + '" aria-label="' + e('dar o desfecho de ' + c.nome) + '" title="como ficou? · fui lá, resolvi sem ir ou não vou fazer">✓</button>' : '';
+  const chkPainel = chkOn ? PLV3.chkPainelHTML(c, d) : '';
   const tirar = !c.fora && !c.feita && !d.passou && c.si != null && !st.movendo[i + ':' + c.si] ? '<button type="button" class="pv3-c-ic" data-pv3-acao="tirar:' + i + ':' + c.si + '" aria-label="' + e('tirar ' + c.nome + ' do dia') + '" title="tirar do dia · volta para a fila">×</button>' : '';
   /* bloqueio e visita de relacionamento antiga: ocupam o dia, não contam na meta, saem pelo × (como na v2) */
   if (c.outro) {
@@ -64765,8 +64843,8 @@ PLV3.cartaoHTML = function (D, i, c, f) {
     + (c.comoFoi ? '<a class="pv3-c-link" href="' + e(c.comoFoi) + '" target="_top">como foi? · registrar no app</a>' : '');
   const arr = movel ? ' draggable="true" data-pv3-arraste="g:' + chave + '"' : '';
   return '<div class="' + cls + (abre ? ' is-abre' : '') + (st.irRef && st.irRef === c.ref ? ' is-ir' : '') + '"' + abre + arr + (c.ref && !c.fora ? ' data-pv3-cartao="' + e(c.ref) + '"' : '') + '><div class="pv3-c-1">' + (c.n ? '<i class="pv3-c-ord">' + c.n + '</i>' : '')
-    + '<b class="pv3-c-nome">' + e(c.nome) + '</b>' + (mudar || tirar ? '<span class="pv3-c-acts">' + mudar + tirar + '</span>' : '') + '</div>'
-    + '<div class="pv3-c-ctx"><i class="pv3-dot" style="background:' + (c.fora ? 'var(--gv2-rota)' : et[1]) + '"></i><span class="pv3-ellip">' + e(ctx) + '</span></div>' + selo + extras + end + '</div>';
+    + '<b class="pv3-c-nome">' + e(c.nome) + '</b>' + (mudar || tirar || checar ? '<span class="pv3-c-acts' + (checar ? ' is-sempre' : '') + '">' + checar + mudar + tirar + '</span>' : '') + '</div>'
+    + '<div class="pv3-c-ctx"><i class="pv3-dot" style="background:' + (c.fora ? 'var(--gv2-rota)' : et[1]) + '"></i><span class="pv3-ellip">' + e(ctx) + '</span></div>' + selo + extras + end + chkPainel + '</div>';
 };
 /* A ROTA DO DIA (v10): gaveta à direita, por cima da tela, com o véu. O conteúdo é o mesmo PL7.mapaDiaHTML da v2
    (paradas na ordem, distâncias, "por perto · sem próximo passo" com encaixar, o link para o app). Dia sem parada com
@@ -65776,6 +65854,8 @@ PLV3.acao = async function (verbo, arg) {
     return;
   }
   if (verbo === 'abrirend') { st.endAberto = arg; return PLV3.pintar(); }
+  if (verbo === 'chk') { st.cMenu = null; st.chkAberto = st.chkAberto === arg ? null : arg; return PLV3.pintar(); }
+  if (verbo === 'desf') { const k = arg.lastIndexOf(':'); return PLV3.desfecho(arg.slice(0, k), arg.slice(k + 1)); }
   if (verbo === 'tirar') {
     st.cMenu = null;
     const pt = arg.split(':');
@@ -65833,6 +65913,7 @@ function pv3Ligar(box) {
   });
   box.addEventListener('input', function (ev) {
     const t = ev.target;
+    if (t && t.getAttribute && t.getAttribute('data-pv3-chknota')) { PLV3.st.chkNota = PLV3.st.chkNota || {}; PLV3.st.chkNota[t.getAttribute('data-pv3-chknota')] = t.value; return; }
     if (t && t.getAttribute && t.getAttribute('data-pv3-busca')) {
       PLV3.st.q = t.value;
       clearTimeout(PLV3.tBusca);
@@ -66186,7 +66267,7 @@ GV2.REL.linha = function (p) {
     const fim = ini < 0 ? -1 : h.indexOf('</span></div>', ini);
     if (fim < 0) return h;
     const corte = fim + '</span></div>'.length;
-    return h.slice(0, corte) + GV2.REL.linha(p) + (GV2.FORA ? GV2.FORA.linha(p) : '') + h.slice(corte);
+    return h.slice(0, corte) + (GV2.PLANO ? GV2.PLANO.linha(p) : '') + GV2.REL.linha(p) + (GV2.FORA ? GV2.FORA.linha(p) : '') + h.slice(corte);
   };
 })();
 /* FORA DA RUA NA PÁGINA DA PESSOA (10/12/26). O Julyan: "eles recebem indicação, fazem reunião online e etc, hoje
@@ -66194,6 +66275,43 @@ GV2.REL.linha = function (p) {
    contagem também". O app registra pelo link miúdo no pé da aba Hoje (atividades_fora_da_rua, 0311). Aqui é uma
    linha abaixo do Relacionamento, no mesmo tom: não entra no placar, na meta, no bônus nem nas visitas. Lê
    fora_da_rua_do_executivo só daquela pessoa, uma vez a cada 2 minutos; fonte fora mostra "—", nunca 0. */
+/* O PLANO DA PESSOA, ITEM POR ITEM (10/12/26). O Julyan: "como conseguimos otimizar as tarefas dele, contar com o que
+   estão fazendo". Com o check do plano (0312), cada item termina em: visita (Cheguei), resolvido sem ir, não fez (com
+   motivo) ou remarcado. A linha mostra os dias fechados dos últimos 7 (hoje à parte, porque ainda corre), e o que
+   ficou SEM DESFECHO é o que cobrar no 1:1. Lê plano_do_executivo; fonte fora mostra "—", nunca 0. */
+GV2.PLANO = { por: {} };
+GV2.PLANO.linha = function (p) {
+  const e = GV2.e;
+  if (!p || !p.id) return '';
+  const g = GV2.PLANO.por[p.id];
+  if (!g || (!g.lendo && Date.now() - (g.em || 0) > 120000)) {
+    GV2.PLANO.por[p.id] = Object.assign({}, g || {}, { lendo: true, em: Date.now() });
+    if (typeof supa !== 'undefined' && supa) {
+      Promise.resolve().then(function () { return supa.rpc('plano_do_executivo', { p_owner: String(p.id), p_dias: 7 }); }).then(function (r) {
+        GV2.PLANO.por[p.id] = r && !r.error && r.data && !r.data.erro ? { q: r.data, em: Date.now() } : { erro: (r && r.error && r.error.message) || (r && r.data && r.data.erro) || 'erro', em: Date.now() };
+        if (GV2.pintar) GV2.pintar();
+      }, function (er) { GV2.PLANO.por[p.id] = { erro: (er && er.message) || 'erro', em: Date.now() }; if (GV2.pintar) GV2.pintar(); });
+    }
+    if (!g || !g.q) return '';
+  }
+  const atual = GV2.PLANO.por[p.id];
+  const q = (atual && atual.q) || (g && g.q);
+  if (!q) return atual && atual.erro ? '<div class="rel-1a1"><b>Plano · 7 dias</b><span>' + e('— · fonte fora (plano_do_executivo): ' + atual.erro) + '</span></div>' : '';
+  const F = q.fechados || {}, H = q.hoje || {};
+  const n = function (x) { return Number(x) || 0; };
+  const ddmm = function (iso) { const d = String(iso || '').slice(0, 10); return d.slice(8, 10) + '/' + d.slice(5, 7); };
+  const nomeM = { fechado: 'fechado', sem_tempo: 'sem tempo', nao_vale: 'não vale', perdido: 'perdido', descartada: 'descartada' };
+  const mot = Object.keys(F.motivos || {}).map(function (k) { return (nomeM[k] || k) + ' ' + F.motivos[k]; }).join(', ');
+  const partes = n(F.itens) ? [GV2.pl(n(F.itens), 'item', 'itens'), GV2.pl(n(F.visita), 'visita', 'visitas'), n(F.resolvido) + ' resolvido' + (n(F.resolvido) === 1 ? '' : 's') + ' sem ir', 'não fez ' + n(F.nao_vai) + (mot ? ' (' + mot + ')' : '')]
+    .concat(n(F.remarcou) ? [GV2.pl(n(F.remarcou), 'remarcado', 'remarcados')] : []) : ['nenhum item do plano nos dias fechados'];
+  const sem = n(F.sem_desfecho);
+  const hoje = n(H.itens) ? 'hoje: ' + n(H.visita) + ' de ' + n(H.itens) + ' com visita' + (n(H.resolvido) ? ', ' + n(H.resolvido) + ' sem ir' : '') + (n(H.nao_vai) ? ', ' + n(H.nao_vai) + ' não vai' : '') + (n(H.aberto) ? ', ' + n(H.aberto) + ' em aberto' : '') : '';
+  const sl = (q.sem_desfecho_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta')) + '</li>'; }).join('');
+  const rl = (q.resolvidos || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.nota ? ' · ' + x.nota : '')) + '</li>'; }).join('');
+  return '<div class="rel-1a1"><b>' + e('Plano · desde ' + ddmm(q.de)) + '</b><span>' + e(partes.join(' · ')) + (sem ? ' · <em class="is-av">' + e(sem + ' sem desfecho') + '</em>' : '') + (hoje ? e(' · ' + hoje) : '') + '</span>'
+    + (sl ? '<details><summary>' + e('sem desfecho · cobrar no 1:1') + '</summary><ul>' + sl + '</ul></details>' : '')
+    + (rl ? '<details><summary>' + e(GV2.pl((q.resolvidos || []).length, 'resolvido sem ir', 'resolvidos sem ir')) + '</summary><ul>' + rl + '</ul></details>' : '') + '</div>';
+};
 GV2.FORA = { por: {} };
 GV2.FORA.linha = function (p) {
   const e = GV2.e;
