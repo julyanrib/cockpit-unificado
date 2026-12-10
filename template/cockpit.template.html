@@ -13253,6 +13253,18 @@ button.h5-p:hover{background:var(--gv2-hov);}
 .h5-g-ls{display:flex;flex-direction:column;border:1px solid var(--gv2-line);border-radius:12px;overflow:hidden;}
 .h5-g-ls span{min-height:40px;display:flex;align-items:center;padding:0 12px;border-top:1px solid var(--gv2-line);font:600 13px var(--gv2-font);color:var(--gv2-ink);}
 .h5-g-ls span:first-child{border-top:0;}
+/* fez algo fora da rua (10/12/26): o link no pé do dia e o formulário no modal (fora do .gv2-tokens: tokens da casa) */
+.h5-fora-link{display:block;margin-top:10px;padding:0;border:0;background:transparent;color:var(--gv2-dim);font:500 12px/1.4 var(--gv2-font);text-decoration:underline;text-underline-offset:2px;text-align:left;cursor:pointer;}
+.h5-fora-link:hover{color:var(--gv2-ink);}
+.h5-fora-f{display:flex;flex-direction:column;gap:10px;}
+.h5-fora-tps{display:flex;flex-wrap:wrap;gap:6px;}
+.h5-fora-tp{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;cursor:pointer;}
+.h5-fora-tp:has(input:checked){border-color:var(--ink);font-weight:600;}
+.h5-fora-f > label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;}
+.h5-fora-f > label[hidden]{display:none;}
+.h5-fora-f small{font-weight:400;opacity:.7;}
+.h5-fora-f input:not([type=radio]),.h5-fora-f textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:400 13px/1.4 inherit;resize:vertical;}
+.h5-fora-nota{margin:0;font-size:11.5px;opacity:.75;}
 /* ── menos de 1050: duas colunas, o dia em cima; menos de 760: uma coluna ── */
 @media (max-width:1050px){
   .h5-grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
@@ -72921,7 +72933,7 @@ H5.html = function (V) {
   const frase = H5.frase(V);
   return '<div class="h5-tit"><div><h1>Hoje</h1><p>' + e([HJ4.diaSem(V.hoje) + ' ' + HJ4.ddmm(V.hoje), hm, V.nome, V.hub].filter(Boolean).join(' · ')) + '</p></div>' + chave + '</div>'
     + '<button type="button" class="h5-frase' + (frase.length > 96 ? ' is-longa' : '') + '" data-h5="conv">' + e(frase) + '</button>'
-    + '<div class="h5-grade"><section class="h5-card h5-dia">' + H5.diaHTML(V) + '</section>'
+    + '<div class="h5-grade"><section class="h5-card h5-dia">' + H5.diaHTML(V) + (H5.foraLink ? H5.foraLink() : '') + '</section>'
     + '<div class="h5-col"><section class="h5-card h5-din">' + H5.dinheiroHTML(V) + '</section><section class="h5-card h5-meta">' + H5.metaHTML(V) + '</section><section class="h5-card h5-missao">' + H5.missaoHTML(V) + '</section></div>'
     + '<div class="h5-col"><section class="h5-card h5-cobrar">' + H5.cobrarHTML(V) + '</section><section class="h5-card h5-sem">' + H5.semanaHTML(V) + '</section></div></div>';
 };
@@ -73042,6 +73054,7 @@ H5.gavDoDia = function (qual) {
 /* ── os cliques (na tela e nas gavetas próprias) ── */
 H5.clique = function (a) {
   const i = a.indexOf(':'), verbo = i < 0 ? a : a.slice(0, i), arg = i < 0 ? '' : a.slice(i + 1);
+  if (verbo === 'fora') { H5.medir('dia.fora'); return H5.foraAbrir(); }
   const aba = function (id, view) { if (typeof stageOverlay !== 'undefined' && stageOverlay) stageOverlay.classList.remove('show'); const b = document.getElementById(id); if (b) b.click(); else if (typeof activateTab === 'function') activateTab(view); };
   if (verbo === 'hora') { H5.st.hora = arg === 'antes' || arg === 'rua' || arg === 'fecho' ? arg : null; H5.medir('hora.' + arg); return H5.pintar(); }
   if (verbo === 'conv') { H5.medir('conversao'); return aba('tabBtnPDIs', 'viewPDIs'); }
@@ -73079,6 +73092,56 @@ H5.ligar = function () {
   GV2.PLV3.pintarComCalma = function () { if (H5.naTela()) H5.pintar(); return calma0.apply(this, arguments); };
 })();
 /* h5:js:fim */
+/* FEZ ALGO FORA DA RUA, PELO COMPUTADOR (10/12/26). O Julyan: "eu precisava que eles registrassem as tarefas que
+   eles fazem via telefone, via reunião, via PC". O mesmo registro do app (ForaDaRuaSheet, 0311): reunião online,
+   WhatsApp ou ligação, indicação recebida. Grava pela registrar_fora_da_rua no nome de quem está logado, por isso só
+   aparece no Hoje da própria pessoa (o gestor na visão de executivo não registra no nome dela). Conta à parte na
+   linha "Fora da rua" da Pessoas; não substitui a visita.    Fica FORA do bloco h5:js (10/12/26): a abertura do Hoje não ganha leitura nem rpc; esta só grava no clique. */
+H5.FORA_TIPOS = [['reuniao_online', 'Reunião online'], ['contato', 'WhatsApp ou ligação'], ['indicacao', 'Indicação recebida']];
+H5.foraPode = function () { const rep = HJ4.st.rep; return !!(rep && typeof sessaoAtual !== 'undefined' && sessaoAtual && String(sessaoAtual.ownerId) === String(rep.ownerId) && typeof supa !== 'undefined' && supa); };
+H5.foraLink = function () {
+  if (!H5.foraPode()) return '';
+  return '<button type="button" class="h5-fora-link" data-h5="fora">Fez algo fora da rua? Reunião online, ligação, WhatsApp, indicação ›</button>';
+};
+H5.foraAbrir = function () {
+  if (!H5.foraPode() || typeof abrirModalConfirmacao !== 'function') return;
+  const e = H5.e;
+  const tipos = H5.FORA_TIPOS.map(function (t, k) { return '<label class="h5-fora-tp"><input type="radio" name="h5ForaTipo" value="' + t[0] + '"' + (k === 0 ? ' checked' : '') + '> ' + e(t[1]) + '</label>'; }).join('');
+  const corpo = '<div class="h5-fora-f"><div class="h5-fora-tps">' + tipos + '</div>'
+    + '<label>Restaurante<input id="h5ForaRest" maxlength="120" placeholder="nome do restaurante"></label>'
+    + '<label id="h5ForaTelL" hidden>Telefone <small>opcional</small><input id="h5ForaTel" maxlength="20" inputmode="tel" placeholder="(00) 00000-0000"></label>'
+    + '<label>Como foi<textarea id="h5ForaNota" rows="3" maxlength="500" placeholder="ex.: reunião de 30 min, mandar proposta sexta"></textarea></label>'
+    + '<p class="h5-fora-nota">Conta à parte, como atividade fora da rua. Não substitui a visita.</p></div>';
+  const ov = abrirModalConfirmacao({ titulo: 'Fez algo fora da rua?', corpoHTML: corpo, confirmarLabel: 'Registrar', aoConfirmar: function (o, fechar) {
+    const tipo = (o.querySelector('input[name="h5ForaTipo"]:checked') || {}).value || 'contato';
+    const rest = String((o.querySelector('#h5ForaRest') || {}).value || '').trim();
+    const nota = String((o.querySelector('#h5ForaNota') || {}).value || '').trim();
+    const tel = String((o.querySelector('#h5ForaTel') || {}).value || '').replace(/[^0-9]/g, '');
+    if (rest.length < 2) { const x = o.querySelector('#h5ForaRest'); if (x) x.focus(); return H5.toast(e('Escreva o nome do restaurante.')); }
+    if (H5.st.foraGravando) return;
+    H5.st.foraGravando = true;
+    const ok = o.querySelector('#modalConfirmacaoOk'); if (ok) { ok.disabled = true; ok.textContent = 'Gravando…'; }
+    const acao = 'pc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    Promise.resolve().then(function () {
+      return supa.rpc('registrar_fora_da_rua', { p_tipo: tipo, p_restaurante: rest, p_client_id: null, p_telefone: tipo === 'indicacao' && tel ? tel : null, p_nota: nota || null, p_acao_id: acao });
+    }).then(function (r) {
+      H5.st.foraGravando = false;
+      const erro = (r && r.error && r.error.message) || (r && r.data && r.data.erro) || null;
+      if (erro) { if (ok) { ok.disabled = false; ok.textContent = 'Registrar'; } return H5.toast(e('Não gravei: ' + erro), 4000); }
+      fechar();
+      if (GV2.FORA && GV2.FORA.por && HJ4.st.rep) delete GV2.FORA.por[HJ4.st.rep.ownerId];
+      const rot = (H5.FORA_TIPOS.filter(function (t) { return t[0] === tipo; })[0] || [0, 'Atividade'])[1];
+      H5.toast(e(rot + ' registrada · ' + rest));
+    }, function (er) {
+      H5.st.foraGravando = false;
+      if (ok) { ok.disabled = false; ok.textContent = 'Registrar'; }
+      H5.toast(e('Não gravei: ' + ((er && er.message) || 'sem conexão')), 4000);
+    });
+  } });
+  if (!ov) return;
+  ov.querySelectorAll('input[name="h5ForaTipo"]').forEach(function (rb) { rb.addEventListener('change', function () { const l = ov.querySelector('#h5ForaTelL'); if (l) l.hidden = rb.value !== 'indicacao' || !rb.checked; }); });
+  const r0 = ov.querySelector('#h5ForaRest'); if (r0) r0.focus();
+};
 /* FIM DO BLOCO GV2 (17/10/26): o login pode ter chegado antes deste script carregar; ele deixa
    o e-mail anotado e as leituras do gestor saem agora, com tudo do GV2 já definido. */
 if (typeof window !== 'undefined' && window.__gv2PreEmail && GV2.preler && !GV2.preLeitura && !(typeof v5VisaoExecutivo === 'function' && v5VisaoExecutivo())) { try { GV2.preler(window.__gv2PreEmail); } catch (e) {} }
