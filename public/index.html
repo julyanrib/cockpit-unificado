@@ -9589,6 +9589,9 @@ button.h5-p:hover{background:var(--gv2-hov);}
 .h5-vazio{display:flex;flex-direction:column;gap:4px;padding:16px 0;border-top:1px solid var(--gv2-line);}
 .h5-vazio b{font:700 15px/1.3 var(--gv2-font);color:var(--gv2-ink);}
 .h5-vazio span{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-mute);}
+.h5-on{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 0 2px;border-top:1px solid var(--gv2-line);font:700 11px/1.4 var(--gv2-font);letter-spacing:.04em;text-transform:uppercase;color:var(--gv2-rota);}
+.h5-on small{font:500 11.5px/1.4 var(--gv2-font);letter-spacing:0;text-transform:none;color:var(--gv2-mute);}
+.h5-on .h5-on-l{flex-basis:100%;text-align:left;padding:4px 0;border:0;background:none;font:600 13px/1.35 var(--gv2-font);letter-spacing:0;text-transform:none;color:var(--gv2-ink);cursor:pointer;}
 .h5-dia-pe{margin-top:auto;display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--gv2-line);min-height:40px;}
 .h5-dia-pe span{font:500 12px/1.35 var(--gv2-font);color:var(--gv2-mute);min-width:0;}
 .h5-ps + .h5-dia-pe{margin-top:auto;}
@@ -48676,7 +48679,7 @@ PLV3.dados = function (rep) {
     todos.forEach(function (l) {
       if (!naGrade[l.id] || !PLV3.casaBusca(qk, PLV3.chaveDaConta(l))) return;
       for (let di = 0; di < cartoes.length; di++) {
-        const c = cartoes[di].planejados.filter(function (x) { return x.ref === l.id; })[0];
+        const c = [].concat(cartoes[di].planejados, cartoes[di].online || []).filter(function (x) { return x.ref === l.id; })[0];
         if (c) { noPlano.push({ ref: l.id, nome: l.nome, di: di, si: c.si, quando: PLV3.rotDia(dias[di]), passou: dias[di].passou, feita: c.feita }); return; }
       }
     });
@@ -49588,7 +49591,7 @@ PLV3.camadaHTML = function (D) {
       const corpo = '<label class="pv3-hora"><span>hora fixa</span><input type="time" data-pv3-hora="g:' + chave + '" value="' + e(st.hora['g:' + chave] || c.hora || c.fixo || '') + '"></label>'
         + '<button type="button" class="pv3-dar" data-pv3-acao="mudarhora:' + chave + '">gravar a hora</button>'
         + '<small class="pv3-painel-sec">mover para</small>' + PLV3.diasListaHTML(D, 'moverum:' + chave + ':', c, false, di)
-        + (c.dealId ? '<button type="button" class="pv3-link pv3-modo" data-pv3-acao="modo:' + chave + '">' + (c.online ? 'virar visita · conta como porta' : 'virar reunião online · não conta como porta') + '</button>' : '')
+        + (c.dealId && !c.saiu && !c.feita ? '<button type="button" class="pv3-link pv3-modo" data-pv3-acao="modo:' + chave + '">' + (c.online ? 'virar visita · conta como porta' : 'virar reunião online · não conta como porta') + '</button>' : '')
         + '<button type="button" class="pv3-link" data-pv3-acao="tirar:' + chave + '">tirar do dia</button>';
       p = PLV3.painelHTML({ tipo: 'cmenu', tit: 'Mudar a hora ou o dia', sub: 'a ordem e a hora do dia são do app', corpo: corpo, w: 280, ancora: '[data-pv3-acao="cmenu:' + chave + '"]', origem: 'dia' });
     }
@@ -49994,7 +49997,7 @@ PLV3.moverCartoes = async function (di, cs, para) {
     try {
       if (l && l.tipo === 'c' && l.dealId && typeof criarTarefaVisitaNoHubspot === 'function') {
         const horaT = c.hora || (typeof PL6_HORAS !== 'undefined' && PL6_HORAS[0]) || '09:00';
-        await criarTarefaVisitaNoHubspot({ id: l.dealId, name: l.nome, nome: l.nome }, rep.ownerId, horaT, { silencioso: true, origem: 'planejamento', dealId: l.dealId }, destino.iso);
+        await criarTarefaVisitaNoHubspot({ id: l.dealId, name: l.nome, nome: l.nome }, rep.ownerId, horaT, Object.assign({ silencioso: true, origem: 'planejamento', dealId: l.dealId }, c.online ? { tipo: 'reuniao' } : {}), destino.iso);
 
         if (typeof registrarAgendamentoLocal === 'function') registrarAgendamentoLocal({ id: l.dealId, nome: l.nome }, destino.iso, horaT, rep.ownerId);
       }
@@ -50020,7 +50023,7 @@ PLV3.moverCartoes = async function (di, cs, para) {
 };
 PLV3.moverUm = function (di, si, para) {
   const D = PLV3.D;
-  const c = D && D.cartoes[di] ? D.cartoes[di].planejados.filter(function (x) { return x.si === si; })[0] : null;
+  const c = D && D.cartoes[di] ? [].concat(D.cartoes[di].planejados, D.cartoes[di].online || []).filter(function (x) { return x.si === si; })[0] : null;
   if (!c) { PLV3.toast('Esse cartão mudou enquanto você escolhia. A semana foi relida.', 'atencao'); return PLV3.pintar(); }
   if (di === para) return PLV3.pintar();
   return PLV3.moverCartoes(di, [c], para);
@@ -50069,11 +50072,24 @@ PLV3.mudarModo = async function (di, si) {
   const base = typeof v === 'object' ? v : { id: v };
   const c = D.cartoes[di] ? [].concat(D.cartoes[di].planejados, D.cartoes[di].online || []).filter(function (x) { return x.si === si; })[0] : null;
   const virarOnline = !(c && c.online);
+  if (c && c.saiu) { PLV3.toast('Esse item já tem desfecho · não muda mais de modo', 'atencao'); return false; }
   if (st.ocupado) return false;
   st.cMenu = null;
-  g[di][si] = Object.assign({}, base, { a: virarOnline ? 'online' : 'reuniao', p: 'funil' });
-  const ok = await PLV3.mutar({ grade: g });
-  if (ok) { PLV3.salvo(); PLV3.toast((c ? c.nome : 'O item') + (virarOnline ? ' · virou reunião online · não conta como porta' : ' · voltou a ser visita · conta como porta')); }
+
+  const DO_P = { rua: 'prosp', nova: 'prosp', follow: 'follow', cobrar: 'cobrar', relac: 'rel', funil: 'reuniao' };
+  let novo;
+  if (virarOnline) novo = Object.assign({}, base, { a: 'online', p: 'funil', a0: base.a && base.a !== 'online' ? base.a : null, p0: base.p || null });
+  else {
+    const p = base.p0 || (base.p === 'funil' ? 'funil' : base.p) || 'funil';
+    novo = Object.assign({}, base, { a: base.a0 || DO_P[p] || 'reuniao', p: p });
+    delete novo.a0; delete novo.p0;
+  }
+  g[di][si] = novo;
+  st.ocupado = virarOnline ? 'Virando reunião online…' : 'Voltando a visita…';
+  PLV3.pintar();
+  let ok = false;
+  try { ok = await PLV3.mutar({ grade: g }); } finally { st.ocupado = false; }
+  if (ok) { PLV3.salvo(); PLV3.toast((c ? c.nome : 'O item') + (virarOnline ? ' · virou reunião online · não conta como porta' : ' · voltou a ser visita · conta como porta')); PL6_ROTA.em = 0; PLV3.reler(); }
   PLV3.pintar();
   return ok;
 };
@@ -50254,7 +50270,7 @@ PLV3.foto = function () {
   if (!D) return null;
   return D.cartoes.map(function (c) {
     const m = {};
-    [].concat(c.planejados, c.online || []).forEach(function (x, k) { if (x.ref) m[x.ref] = { feita: x.feita, pos: k, nome: x.nome, etapaIdx: x.etapaIdx, app: x.app, chk: x.chk, online: !!x.online }; });
+    [].concat(c.planejados, c.online || []).forEach(function (x, k) { if (x.ref) m[x.ref] = { feita: x.feita, pos: x.online ? 'on' : k, nome: x.nome, etapaIdx: x.etapaIdx, app: x.app, chk: x.chk, online: !!x.online }; });
     return m;
   });
 };
@@ -50854,13 +50870,13 @@ GV2.PLANO.linha = function (p) {
     .concat(n(F.remarcou) ? [GV2.pl(n(F.remarcou), 'remarcado', 'remarcados')] : []) : ['nenhum item do plano nos dias fechados'];
   const sem = n(F.sem_desfecho);
   const hoje = n(H.itens) ? 'hoje: ' + n(H.visita) + ' de ' + n(H.itens) + ' com visita' + (n(H.resolvido) ? ', ' + n(H.resolvido) + ' sem ir' : '') + (n(H.nao_vai) ? ', ' + n(H.nao_vai) + ' não vai' : '') + (n(H.aberto) ? ', ' + n(H.aberto) + ' em aberto' : '') : '';
-  const sl = (q.sem_desfecho_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.online ? ' · reunião online' : '')) + '</li>'; }).join('');
+  const sl = (q.sem_desfecho_lista || []).filter(function (x) { return !x.online; }).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta')) + '</li>'; }).join('');
 
   const SI = q.sem_ir || {}, ON = q.online || {};
   const taxa = SI.taxa == null ? null : n(SI.taxa);
   const alto = taxa != null && taxa > GV2.PLANO.LIMITE_SEM_IR && n(SI.resolvido) >= 2;
   const semIr = taxa == null ? '' : '<span class="pl-semir' + (alto ? ' is-alto' : '') + '">' + e('sem ir ' + taxa + '% · ' + n(SI.resolvido) + ' de ' + (n(SI.resolvido) + n(SI.visita)) + ' contatos do plano' + (alto ? ' · acima de ' + GV2.PLANO.LIMITE_SEM_IR + '%, a rua é o foco' : '')) + '</span>';
-  const onTxt = n(ON.itens) ? 'reuniões online: ' + n(ON.itens) + ' no plano · ' + n(ON.feitas) + ' feita' + (n(ON.feitas) === 1 ? '' : 's') + (n(ON.nao_aconteceu) ? ' · ' + n(ON.nao_aconteceu) + ' não aconteceu' + (n(ON.nao_aconteceu) === 1 ? '' : 'ram') : '') + (n(ON.aberto_hoje) ? ' · ' + n(ON.aberto_hoje) + ' hoje' : '') : '';
+  const onTxt = n(ON.itens) ? 'reuniões online: ' + n(ON.itens) + ' no plano · ' + n(ON.feitas) + ' feita' + (n(ON.feitas) === 1 ? '' : 's') + (n(ON.nao_aconteceu) ? ' · ' + n(ON.nao_aconteceu) + ' não aconteceu' + (n(ON.nao_aconteceu) === 1 ? '' : 'ram') : '') + (n(ON.aberto_hoje) ? ' · ' + n(ON.aberto_hoje) + ' hoje' : '') + (n(ON.sem_desfecho) ? ' · ' + n(ON.sem_desfecho) + ' sem desfecho' : '') : '';
   const ol = (q.online_lista || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.m === 'nao_aconteceu' ? ' · não aconteceu' : x.nota ? ' · ' + x.nota : '')) + '</li>'; }).join('');
   const rl = (q.resolvidos || []).map(function (x) { return '<li>' + e(ddmm(x.dia) + ' · ' + (x.nome || 'conta') + (x.nota ? ' · ' + x.nota : '')) + '</li>'; }).join('');
   return '<div class="rel-1a1"><b>' + e('Plano · desde ' + ddmm(q.de)) + '</b><span>' + e(partes.join(' · ')) + (sem ? ' · <em class="is-av">' + e(sem + ' sem desfecho') + '</em>' : '') + (hoje ? e(' · ' + hoje) : '') + '</span>'
@@ -56959,7 +56975,9 @@ H5.modelo = function () {
 
   const semFicha = Fx && vApp ? Array.from(new Set((vApp.clientes || []).map(String))).filter(function (id) { return !Fx.has(id); }).map(function (id) { return nomesV[id] || 'uma visita'; })
     : ps.filter(function (p) { return p.semComoFoi; }).map(function (p) { return p.nome; });
-  V.dia = { semFicha: semFicha, fichasLidas: !!Fx, semPlano: !plano.length, util: i >= 0, bairro: i >= 0 && D.bDia && D.bDia[i] && D.nomeB ? D.nomeB(D.bDia[i]) : '', total: plano.length, feitas: feitas, visitas: visitas, meta: (D && D.meta) || 6, demos: demosHoje.length, metaDemo: H5.META_DEMO,
+
+  const onlineHoje = cart && cart.online ? cart.online.filter(function (c) { return !c.saiu; }).map(function (c) { return { nome: c.nome, hora: c.hora || '', ref: c.ref }; }) : [];
+  V.dia = { online: onlineHoje, semFicha: semFicha, fichasLidas: !!Fx, semPlano: !plano.length, util: i >= 0, bairro: i >= 0 && D.bDia && D.bDia[i] && D.nomeB ? D.nomeB(D.bDia[i]) : '', total: plano.length, feitas: feitas, visitas: visitas, meta: (D && D.meta) || 6, demos: demosHoje.length, metaDemo: H5.META_DEMO,
     demosIds: demosHoje.map(function (x) { return x.id; }), visitasIds: vApp ? vApp.clientes || [] : [], semanaVis: semana && semana.eu ? (Number(semana.eu.visitas) || 0) + (Number(semana.eu.visitasForaDoTeto) || 0) : null,
     paradas: ps, rodape: H5.rodape(ps, V.hora, semFicha) };
   V.esperou = H5.st.esperas >= 12;
@@ -57013,6 +57031,7 @@ H5.diaHTML = function (V) {
       return p.ref && !p.rua ? '<button type="button" class="h5-p' + (p.est.k === 'prox' ? ' is-prox' : '') + '" data-h5="parada:' + e(p.ref) + '">' + dentro + '</button>' : '<div class="h5-p' + (p.est.k === 'prox' ? ' is-prox' : '') + '">' + dentro + '</div>';
     }).join('') + (resto > 0 ? '<button type="button" class="h5-p is-mais" data-h5="plan"><span class="h5-p-t"><b>' + e('+' + resto + ' no Planejamento') + '</b></span></button>' : '') + '</div>';
   }
+  if ((d.online || []).length) corpo += '<div class="h5-on"><b>' + e(d.online.length === 1 ? 'Reunião online' : d.online.length + ' reuniões online') + '</b><small>' + e('não conta como porta') + '</small>' + d.online.map(function (o) { return '<button type="button" class="h5-on-l" data-h5="plan">' + e((o.hora ? o.hora + ' · ' : '') + o.nome) + '</button>'; }).join('') + '</div>';
   const pe = d.semPlano ? '' : '<footer class="h5-dia-pe"><em class="h5-tag is-' + d.rodape.tom + '">' + e(d.rodape.rot) + '</em><span>' + e(d.rodape.t) + '</span></footer>';
   return H5.cab('O dia de hoje', ctx, H5.bt(d.semPlano && d.util ? 'Montar o dia →' : 'Planejamento →', 'plan')) + conts + H5.vesperaHTML(V) + corpo + pe;
 };
