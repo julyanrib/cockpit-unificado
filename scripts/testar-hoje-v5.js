@@ -49,7 +49,7 @@ checar('"Pôr em [dia]" e o desfazer são os de sempre (HJ4.por, HJ4.desfazer)',
 checar('Comissão e Bônus abrem as gavetas de Minha conversão', /GV2\.MC\.gaveta\('comissao'\)/.test(mod) && /GV2\.MC\.gaveta\('bonus'\)/.test(mod));
 checar('a parada abre a ficha do negócio de sempre', /GV2\.PLV3\.acao\('ficha', arg\)/.test(mod));
 checar('a comissão é a da tabela (comissaoDe), sem faixa cravada aqui', /comissaoDe\(cli\)/.test(mod) && !/\b(250|300|400|500|550)\b/.test(mod));
-checar('a parada da rota diz de que cliente é (o cruzamento com a ficha do dia)', /const info = \{ cid: st\.client_id \|\| null, pos:/.test(tpl));
+checar('a parada da rota diz de que cliente é (o cruzamento com a ficha do dia)', /const info = \{ (?:sid: st\.id \|\| null, )?cid: st\.client_id \|\| null, pos:/.test(tpl));
 checar('fonte fora mostra "—", nunca 0', /Fonte fora · /.test(mod) && /<b>—<\/b>/.test(mod));
 
 /* ── 2b · os dados que vieram do v4 (GV2.HJ4): o custo e as regras que a suíte dele guardava ── */
