@@ -5039,6 +5039,8 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
   .pc9f-acoes{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
   .pc9f-pdf{min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--pc9-verm);color:#fff;font:700 15px var(--font-body);cursor:pointer;}
   .pc9f-pdf:hover{background:var(--pc9-verm-esc);}
+  .pc9f-pdf-2{background:transparent;color:var(--pc9-verm);box-shadow:inset 0 0 0 1.5px var(--pc9-verm);}.pc9f-pdf-2:hover{background:transparent;}
+  .pc9f-pdf:disabled{opacity:.6;cursor:wait;}
   .pc9f-dica{font:400 13px var(--font-body);color:var(--ink-2,var(--ink));flex:1 1 200px;min-width:0;}
   .pc9f-previa{position:relative;overflow:hidden;border-radius:12px;background:#E9E7E4;}
   .pc9f-previa iframe{border:0;display:block;transform-origin:0 0;background:#E9E7E4;}
@@ -23760,8 +23762,8 @@ function pc9FormalHTML() {
     }).join('') + '</div></details></details>'
     + '<div class="pc9f-plano">' + pc9ConfigHTML() + '</div>'
     + '</div><div class="pc9-dir pc9f-dir">'
-    + '<div class="pc9f-acoes"><button type="button" class="pc9f-pdf prc5-toque" id="pc9fPdf">Baixar PDF</button>'
-    + '<span class="pc9f-dica"><b>Plano ' + esc(c.tierData.name) + ' · ' + pc9BRL(c.totalMonthly) + '/mês</b><br>Abre a proposta pronta: escolha "Salvar como PDF" para guardar ou anexar no e-mail.</span></div>'
+    + '<div class="pc9f-acoes"><button type="button" class="pc9f-pdf prc5-toque" id="pc9fZap">Enviar no WhatsApp</button><button type="button" class="pc9f-pdf pc9f-pdf-2 prc5-toque" id="pc9fPdf">Baixar PDF</button>'
+    + '<span class="pc9f-dica"><b>Plano ' + esc(c.tierData.name) + ' · ' + pc9BRL(c.totalMonthly) + '/mês</b><br>"Enviar no WhatsApp" gera o PDF e abre o compartilhar do aparelho. "Baixar PDF" abre a impressão para salvar ou mandar por e-mail.</span></div>'
     + '<div class="pc9f-previa" id="pc9fPrevia"><iframe id="pc9fFrame" title="Prévia da proposta formal" tabindex="-1"></iframe></div>'
     + '</div></div>';
 }
@@ -23791,6 +23793,86 @@ function pc9fBaixar() {
   const imprimir = function () { try { w.focus(); w.print(); } catch (e) {} };
   if (w.document.fonts && w.document.fonts.ready) w.document.fonts.ready.then(function () { setTimeout(imprimir, 150); });
   else setTimeout(imprimir, 800);
+}
+/* ENVIAR NO WHATSAPP (pedido do Julyan, 11/12/26): o PDF nasce no próprio aparelho (html-to-image + jsPDF,
+   carregados só no clique) a partir do MESMO pc9fDocumentoHTML da prévia, uma imagem A4 por página.
+   Celular: navigator.share com o arquivo abre o compartilhar e o executivo escolhe o WhatsApp e o cliente.
+   Sem compartilhar de arquivo (computador): baixa o PDF e abre o WhatsApp Web para anexar. */
+function pc9fCarregarScript(url) {
+  return new Promise(function (ok, erro) {
+    if (document.querySelector('script[src="' + url + '"]')) return ok();
+    const sc = document.createElement('script'); sc.src = url; sc.onload = function () { ok(); }; sc.onerror = function () { erro(new Error('sem rede')); };
+    document.head.appendChild(sc);
+  });
+}
+/* a Inter entra embutida (data URL): o desenho do html-to-image é uma imagem SVG e não busca fonte de fora;
+   sem isto o PDF sai com a fonte do sistema. Só os blocos latin e latin-ext do Google Fonts. */
+let PC9F_FONTE = null;
+async function pc9fFonteEmbutida() {
+  if (PC9F_FONTE) return PC9F_FONTE;
+  const css = await (await fetch('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap')).text();
+  const blocos = css.split('/* ').filter(function (b) { return /^latin(-ext)? \*\//.test(b); }).map(function (b) { return b.slice(b.indexOf('@font-face')); });
+  const partes = await Promise.all(blocos.map(async function (b) {
+    const m = b.match(/url\((https:[^)]+)\)/);
+    if (!m) return b;
+    const bin = await (await fetch(m[1])).blob();
+    const dado = await new Promise(function (ok) { const r = new FileReader(); r.onload = function () { ok(r.result); }; r.readAsDataURL(bin); });
+    return b.replace(m[1], dado);
+  }));
+  PC9F_FONTE = partes.join('\n');
+  return PC9F_FONTE;
+}
+async function pc9fGerarPDF() {
+  await pc9fCarregarScript('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js');
+  await pc9fCarregarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  const fr = document.createElement('iframe');
+  fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1200px;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  try {
+    await new Promise(function (ok) { fr.onload = ok; fr.srcdoc = pc9fDocumentoHTML(); });
+    const d = fr.contentDocument;
+    if (d.fonts && d.fonts.ready) await d.fonts.ready;
+    await new Promise(function (ok) { setTimeout(ok, 300); });
+    const fonte = await pc9fFonteEmbutida();
+    const paginas = d.querySelectorAll('section.pg');
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    for (let i = 0; i < paginas.length; i++) {
+      const p = paginas[i];
+      p.style.margin = '0'; p.style.boxShadow = 'none';
+      /* html-to-image desenha pelo próprio navegador (SVG foreignObject), com as fontes embutidas: o texto sai
+         igual à prévia. html2canvas foi testado e comia os espaços entre as palavras. */
+      const img = await window.htmlToImage.toJpeg(p, { quality: 0.9, pixelRatio: 2, fontEmbedCSS: fonte });
+      if (i) pdf.addPage();
+      pdf.addImage(img, 'JPEG', 0, 0, 210, 297);
+    }
+    return pdf.output('blob');
+  } finally { fr.remove(); }
+}
+async function pc9fEnviarZap(botao) {
+  if (botao.disabled) return;
+  const f = pc9fEstado();
+  const cliente = String(f.restaurante || '').trim() || 'seu restaurante';
+  const nome = 'Proposta Takeat - ' + cliente.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  const texto = 'Olá! Segue a proposta da Takeat para ' + cliente + '. Qualquer dúvida, é só me chamar por aqui.';
+  const rotulo = botao.textContent;
+  botao.disabled = true; botao.textContent = 'Gerando o PDF...';
+  try {
+    const blob = await pc9fGerarPDF();
+    const arq = new File([blob], nome, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], text: texto }); }
+      catch (e) { if (e && e.name !== 'AbortError') throw e; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
+      if (typeof mostrarToast === 'function') mostrarToast('PDF baixado. No WhatsApp, escolha o cliente e anexe o arquivo "' + nome + '".');
+    }
+  } catch (e) {
+    if (typeof mostrarToast === 'function') mostrarToast('Não consegui gerar o PDF agora. Confira a internet e tente de novo, ou use "Baixar PDF".');
+  } finally { botao.disabled = false; botao.textContent = rotulo; }
 }
 let PC9F_RESIZE = false;
 function pc9fLigar(slot) {
@@ -23833,6 +23915,8 @@ function pc9fLigar(slot) {
   });
   const pdf = document.getElementById('pc9fPdf');
   if (pdf) pdf.addEventListener('click', pc9fBaixar);
+  const zap = document.getElementById('pc9fZap');
+  if (zap) zap.addEventListener('click', function () { pc9fEnviarZap(zap); });
   if (!PC9F_RESIZE) { PC9F_RESIZE = true; window.addEventListener('resize', pc9fAjustarPrevia); }
   pc9fPintarPrevia();
 }
