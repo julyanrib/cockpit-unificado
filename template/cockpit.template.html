@@ -76915,7 +76915,29 @@ if (typeof GV2 !== 'undefined' && GV2.pintar && GV2.ABAS && GV2.render) {
 .ins-comb .n{font:800 13px Inter,system-ui,sans-serif;color:#D40000}
 .ins-erro{background:#fff;border:1px solid #F3C2C2;border-radius:14px;padding:16px 18px;color:#B00000}
 .ins-esq{height:14px;border-radius:7px;background:#EFEDE6;margin:12px 0}
-@media (max-width:1240px){.ins-g3{grid-template-columns:1fr 1fr}.ins-g2{grid-template-columns:1fr}.ins-comb{grid-template-columns:repeat(4,1fr)}}
+.ins-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ins-kpi{background:#fff;border:1px solid #E4E1D8;border-radius:16px;padding:16px 18px}
+.ins-kpi small{display:block;font:600 12px Inter,system-ui,sans-serif;color:#6B6B6B;text-transform:uppercase;letter-spacing:.06em}
+.ins-kpi b{display:block;font:800 32px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:6px 0 8px}
+.ins-kpi b span{font:600 14px Inter,system-ui,sans-serif;color:#9E9E9E}
+.ins-kpi .ins-mini{margin-top:8px}
+.ins-kpi.is-ok b{color:#17703F}
+.ins-g2b{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.ins-neg{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;min-height:52px;border-top:1px solid #EFEDE6;text-decoration:none;color:inherit}
+.ins-neg:first-of-type{border-top:0}
+.ins-neg>div{min-width:0}
+.ins-neg b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ins-neg:hover b{color:#D40000}
+.ins-neg .v{font:700 14px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ins-sq{width:100%;border-collapse:collapse}
+.ins-sq th{font:600 12px Inter,system-ui,sans-serif;color:#6B6B6B;text-align:left;padding:8px 10px;border-bottom:1px solid #E4E1D8;white-space:nowrap}
+.ins-sq td{padding:10px;border-bottom:1px solid #EFEDE6;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ins-sq tr[data-ins]{cursor:pointer}
+.ins-sq tr[data-ins]:hover td{background:#F7F6F1}
+.ins-sq tr.is-eu td{background:#FCE8E8}
+.ins-sq .nm{display:flex;align-items:center;gap:10px;font-weight:600}
+.ins-sq .bar{width:160px}
+@media (max-width:1240px){.ins-kpis{grid-template-columns:1fr 1fr}.ins-g2b{grid-template-columns:1fr}.ins-g3{grid-template-columns:1fr 1fr}.ins-g2{grid-template-columns:1fr}.ins-comb{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:760px){#insRaiz{grid-template-columns:1fr}.ins-nav{display:none}.ins-g3{grid-template-columns:1fr}.ins-hero{grid-template-columns:1fr}.ins-festa{grid-template-columns:1fr}.ins-comb{grid-template-columns:1fr 1fr}.ins-main{padding:18px}}
 </style>
 <div id="insRaiz" role="dialog" aria-label="Área Inside" aria-modal="true"></div>
@@ -76924,6 +76946,8 @@ const INS = {
   /* o Julyan entra na /gestao como outbound@takeat.app; o servidor (Edge cockpit-inside) tem a MESMA lista */
   LIBERADOS: ['outbound@takeat.app', 'julyan.takeat@gmail.com'],
   aba: 'dia',
+  /* de quem é o dia mostrado: o Caio é a referência; na aba Squad o líder escolhe outro */
+  owner: '92669210',
   dados: null,
   erro: null,
   carregando: false,
@@ -76992,7 +77016,7 @@ INS.carregar = async function (fresco) {
     const { data } = await supa.auth.getSession();
     const token = data && data.session ? data.session.access_token : null;
     if (!token) throw new Error('Sem sessão. Entre de novo.');
-    const resp = await fetch('/api/inside' + (fresco ? '?fresco=1' : ''), { headers: { Authorization: 'Bearer ' + token } });
+    const resp = await fetch('/api/inside?owner=' + encodeURIComponent(INS.owner) + (fresco ? '&fresco=1' : ''), { headers: { Authorization: 'Bearer ' + token } });
     const corpo = await resp.json().catch(function () { return null; });
     if (!resp.ok || !corpo || !corpo.ok) throw new Error((corpo && corpo.erro) || ('Resposta ' + resp.status));
     INS.dados = corpo; INS.erro = null;
@@ -77013,6 +77037,7 @@ INS.navHTML = function () {
     + '<span class="ins-sub">Inside Sales</span>'
     + '<button type="button" class="ins-it' + (INS.aba === 'dia' ? ' is-on' : '') + '" data-ins="aba:dia">' + INS.ic(INS.IC.sol) + 'Meu dia</button>'
     + '<button type="button" class="ins-it' + (INS.aba === 'vitorias' ? ' is-on' : '') + '" data-ins="aba:vitorias">' + INS.ic(INS.IC.trofeu) + 'Vitórias</button>'
+    + '<button type="button" class="ins-it' + (INS.aba === 'squad' ? ' is-on' : '') + '" data-ins="aba:squad">' + INS.ic(INS.IC.pessoas) + 'Squad · líder</button>'
     + '<div class="ins-pe">'
     + '<div class="ins-cartao-nav"><small>Squad no mês</small><b>' + (sq == null ? '—' : sq + ' de ' + INS.META_SQUAD_MES) + '</b><div class="ins-barra is-fina" style="background:#3A3A3A"><u style="width:' + INS.pct(sq || 0, INS.META_SQUAD_MES) + '%;background:#34C47C"></u></div></div>'
     + '<button type="button" class="ins-voltar" data-ins="fechar">' + INS.ic(INS.IC.seta) + 'Voltar ao Cockpit</button>'
@@ -77027,7 +77052,7 @@ INS.topoHTML = function (frase) {
   return '<div class="ins-topo"><div><div class="ins-oi">' + INS.e(hoje.charAt(0).toUpperCase() + hoje.slice(1)) + INS.e(medido) + '</div><h1 class="ins-h1">' + frase + '</h1></div>'
     + '<div style="display:flex;gap:10px;align-items:center">'
     + '<button type="button" class="ins-bt" data-ins="recarregar" title="Ler o HubSpot de novo">' + INS.ic(INS.IC.recarregar) + (INS.carregando ? 'Lendo…' : 'Atualizar') + '</button>'
-    + '<span class="ins-quem"><span class="ins-av">' + INS.e(INS.ini(nome)) + '</span><span><b>' + INS.e(nome) + '</b><br><span class="ins-mini">closer · referência</span></span></span></div></div>';
+    + '<span class="ins-quem"><span class="ins-av">' + INS.e(INS.ini(nome)) + '</span><span><b>' + INS.e(nome) + '</b><br><span class="ins-mini">' + (INS.owner === '92669210' ? 'closer · referência' : 'closer') + '</span></span></span></div></div>';
 };
 
 INS.heroHTML = function (d) {
@@ -77101,7 +77126,7 @@ INS.funilHTML = function (d) {
     + '<div class="ins-mes"><div class="ins-anel"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" stroke="#EFEDE6" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="42" stroke="' + (noRitmo ? '#17703F' : '#D40000') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - fr)).toFixed(1) + '"/></svg><b>' + d.mes.clientes + '<small>de ' + INS.META_MES_CLIENTES + '</small></b></div>'
     + '<div><b>Clientes no mês</b><div class="ins-mini" style="margin-top:2px">dia útil ' + J.uteisAteHoje + ' de ' + J.uteis + ' · o ritmo pede ' + ritmo + '</div>'
     + '<div class="ins-mini" style="margin-top:6px">' + d.mes.leads + ' leads · ' + d.mes.conversas + ' conversas · ' + d.mes.demos + ' demos' + (d.taxaFecha != null ? ' · <b style="color:#17703F">' + d.taxaFecha + '%</b> das demos fecham' : '') + '</div></div></div>'
-    + '<div class="ins-diz">' + INS.ic(INS.IC.graf) + '<span>' + (J.uteisAteHoje ? 'No ritmo de hoje, o mês fecha com ~' + proj + ' clientes.' : 'O mês começa hoje.') + '</span></div>'
+    + (function () { const g = INS.gargalo(d.mes); return '<div class="ins-diz">' + INS.ic(INS.IC.graf) + '<span>' + (J.uteisAteHoje ? 'No ritmo de hoje, o mês fecha com ~' + proj + ' clientes.' : 'O mês começa hoje.') + (g ? ' O gargalo é ' + g.rot + ': ' + g.taxa + '% contra ' + g.meta + '% da meta.' : '') + '</span></div>'; })()
     + '</div>';
 };
 
@@ -77171,19 +77196,95 @@ INS.pintar = function () {
   const raiz = document.getElementById('insRaiz');
   if (!raiz || !raiz.classList.contains('is-aberta')) return;
   const d = INS.dados;
+  const aviso = INS.erro && d ? '<div class="ins-erro">Não consegui atualizar agora: ' + INS.e(INS.erro) + '. Os números são da última leitura.</div>' : '';
   let corpo;
   if (!d) {
     corpo = INS.topoHTML(INS.erro ? 'Não consegui ler o HubSpot.' : 'Lendo o dia no HubSpot…')
       + (INS.erro ? '<div class="ins-erro">' + INS.e(INS.erro) + '</div>' : '<div class="ins-card"><div class="ins-esq" style="width:60%"></div><div class="ins-esq"></div><div class="ins-esq" style="width:80%"></div></div>');
   } else if (INS.aba === 'vitorias') {
-    corpo = INS.topoHTML('Vitórias da <em>squad</em>') + (INS.erro ? '<div class="ins-erro">Não consegui atualizar agora: ' + INS.e(INS.erro) + '. Os números são da última leitura.</div>' : '') + INS.vitoriasHTML(d);
+    corpo = INS.topoHTML('Vitórias da <em>squad</em>') + aviso + INS.vitoriasHTML(d);
+  } else if (INS.aba === 'squad') {
+    corpo = INS.topoHTML('A squad no <em>mês</em>') + aviso + INS.squadTabHTML(d);
   } else {
     const falta = Math.max(0, INS.META_DIA.demos - d.hoje.demos);
-    const frase = falta ? 'Falta' + (falta > 1 ? 'm' : '') + ' <em>' + falta + ' demo' + (falta > 1 ? 's' : '') + '</em> para o dia.' : 'As <em>' + INS.META_DIA.demos + ' demos</em> do dia estão na agenda.';
-    corpo = INS.topoHTML(frase) + (INS.erro ? '<div class="ins-erro">Não consegui atualizar agora: ' + INS.e(INS.erro) + '. Os números são da última leitura.</div>' : '')
-      + INS.heroHTML(d) + '<div class="ins-g3">' + INS.diaHTML(d) + INS.funilHTML(d) + INS.squadHTML(d) + '</div>';
+    const frase = falta ? 'Falta' + (falta > 1 ? 'm' : '') + ' <em>' + falta + ' demo' + (falta > 1 ? 's' : '') + '</em> para o dia.' : 'As <em>' + INS.META_DIA.demos + ' demos</em> do dia estão feitas.';
+    corpo = INS.topoHTML(frase) + aviso
+      + INS.heroHTML(d) + INS.kpisHTML(d)
+      + '<div class="ins-g2b">' + INS.paraFecharHTML(d) + INS.semPassoHTML(d) + '</div>'
+      + '<div class="ins-g3">' + INS.diaHTML(d) + INS.funilHTML(d) + INS.squadHTML(d) + '</div>';
   }
   raiz.innerHTML = INS.navHTML() + '<main class="ins-main">' + corpo + '</main>';
+};
+
+/* ── v2 (11/12/26, Julyan: "a tela tá muito pobre… tudo que precisamos para ter a melhor squad") ── */
+INS.kpisHTML = function (d) {
+  const M = INS.META_DIA, h = d.hoje;
+  const tile = function (rot, v, meta, dica) {
+    const ok = v >= meta;
+    return '<div class="ins-kpi' + (ok ? ' is-ok' : '') + '"><small>' + rot + '</small><b>' + INS.num(v) + ' <span>/ ' + INS.num(meta) + '</span></b>'
+      + '<div class="ins-barra is-fina"><u style="width:' + INS.pct(v, meta) + '%;background:' + (ok ? '#17703F' : '#D40000') + '"></u></div>'
+      + '<div class="ins-mini">' + dica + '</div></div>';
+  };
+  return '<div class="ins-kpis">'
+    + tile('Leads hoje', h.leads, M.leads, 'todo lead novo em 5 minutos')
+    + tile('Conversas', h.conversas, M.conversas, 'lead que qualificou (Oportunidade)')
+    + tile('Demos', h.demos, M.demos, '10h · 11h · 14h · 15h · 16h')
+    + tile('Clientes', h.clientes, M.clientes, 'toda demo pede o fechamento')
+    + '</div>';
+};
+INS.negHTML = function (c) {
+  const dias = c.diasNaEtapa == null ? '' : c.diasNaEtapa + (c.diasNaEtapa === 1 ? ' dia' : ' dias') + ' em ' + c.etapaNome;
+  const prox = c.semPasso ? '<span class="ins-tag is-al">sem próximo passo</span>'
+    : '<span class="ins-tag">' + INS.e(new Date(c.proximoPasso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })) + '</span>';
+  return '<a class="ins-neg" href="' + INS.HS + encodeURIComponent(c.id) + '" target="_blank" rel="noopener"><div><b>' + INS.e(c.nome) + '</b><span class="ins-mini">' + INS.e(dias) + '</span></div>'
+    + '<span class="v">' + (c.valor ? INS.reais(c.valor) : '') + '</span>' + prox + '</a>';
+};
+INS.paraFecharHTML = function (d) {
+  const L = d.carteira.filter(function (c) { return c.etapa === '88518916' || c.etapa === '115340338'; });
+  const total = L.reduce(function (s, c) { return s + (c.valor || 0); }, 0);
+  return '<div class="ins-card"><div class="ins-cab"><h2>' + INS.ic(INS.IC.trofeu) + 'Para fechar</h2><span class="ins-tag is-ouro">' + L.length + ' em Negociação e Pagamento' + (total ? ' · ' + INS.reais(total) : '') + '</span></div>'
+    + (L.slice(0, 6).map(INS.negHTML).join('') || '<div class="ins-vazio">Nada em Negociação ou Pagamento. A próxima demo é a próxima venda.</div>')
+    + (L.length > 6 ? '<div class="ins-mini" style="padding-top:8px">+ ' + (L.length - 6) + ' no HubSpot</div>' : '')
+    + '</div>';
+};
+INS.semPassoHTML = function (d) {
+  const L = d.carteira.filter(function (c) { return c.semPasso; }).sort(function (a, b) { return (b.diasNaEtapa || 0) - (a.diasNaEtapa || 0); });
+  return '<div class="ins-card"><div class="ins-cab"><h2>' + INS.ic(INS.IC.relogio) + 'Sem próximo passo</h2><span class="ins-tag' + (L.length ? ' is-al' : ' is-ok') + '">' + L.length + ' de ' + d.carteira.length + ' abertos</span></div>'
+    + (L.slice(0, 6).map(INS.negHTML).join('') || '<div class="ins-vazio">Todo negócio aberto tem próximo passo. Combinado 3 em dia.</div>')
+    + (L.length > 6 ? '<div class="ins-mini" style="padding-top:8px">+ ' + (L.length - 6) + ' sem tarefa futura no HubSpot</div>' : '')
+    + '</div>';
+};
+/* o gargalo: a passagem do funil do mês mais longe da meta (50% · 50% · 33%) */
+INS.gargalo = function (m) {
+  const P = [['de lead para conversa', m.leads, m.conversas, 50], ['de conversa para demo', m.conversas, m.demos, 50], ['de demo para cliente', m.demos, m.clientes, 33]]
+    .filter(function (p) { return p[1] > 0; })
+    .map(function (p) { const taxa = Math.round(100 * p[2] / p[1]); return { rot: p[0], taxa: taxa, meta: p[3], folga: taxa / p[3] }; })
+    .sort(function (a, b) { return a.folga - b.folga; });
+  return P[0] || null;
+};
+INS.squadTabHTML = function (d) {
+  const C = d.squad.closers;
+  const J = d.janelas;
+  const ritmo = Math.round(INS.META_SQUAD_MES * J.uteisAteHoje / J.uteis);
+  const proj = J.uteisAteHoje ? Math.round(d.squad.clientesMes / J.uteisAteHoje * J.uteis) : 0;
+  const demosSq = C.reduce(function (s, c) { return s + c.demos; }, 0);
+  const linhas = C.map(function (c) {
+    const conv = c.conversao == null ? '—' : c.conversao + '%';
+    const cor = c.conversao == null ? '#9E9E9E' : (c.conversao >= 33 ? '#17703F' : (c.conversao >= 20 ? '#8A5A00' : '#B00000'));
+    return '<tr data-ins="ver:' + INS.e(c.ownerId) + '" class="' + (c.ownerId === INS.owner ? 'is-eu' : '') + '" title="Ver o dia de ' + INS.e(c.nome || 'closer') + '">'
+      + '<td><span class="nm"><span class="ins-av" style="background:#191919">' + INS.e(INS.ini(c.nome)) + '</span>' + INS.e(c.nome || 'Closer') + '</span></td>'
+      + '<td>' + c.demos + '</td><td><b>' + c.clientes + '</b></td><td style="color:' + cor + ';font-weight:700">' + conv + '</td>'
+      + '<td class="bar"><div class="ins-barra is-fina"><u style="width:' + INS.pct(c.clientes, INS.META_MES_CLIENTES) + '%;background:#17703F"></u></div></td></tr>';
+  }).join('');
+  return '<div class="ins-kpis">'
+    + '<div class="ins-kpi' + (d.squad.clientesMes >= ritmo ? ' is-ok' : '') + '"><small>Clientes da squad</small><b>' + d.squad.clientesMes + ' <span>/ ' + INS.META_SQUAD_MES + '</span></b><div class="ins-barra is-fina"><u style="width:' + INS.pct(d.squad.clientesMes, INS.META_SQUAD_MES) + '%;background:#17703F"></u></div><div class="ins-mini">o ritmo pede ' + ritmo + ' até hoje</div></div>'
+    + '<div class="ins-kpi"><small>Projeção do mês</small><b>~' + proj + '</b><div class="ins-mini">no ritmo de hoje (dia útil ' + J.uteisAteHoje + ' de ' + J.uteis + ')</div></div>'
+    + '<div class="ins-kpi"><small>Demos da squad</small><b>' + demosSq + '</b><div class="ins-mini">' + (demosSq ? Math.round(100 * d.squad.clientesMes / demosSq) + '% viraram cliente · meta 33%' : 'nenhuma demo no mês') + '</div></div>'
+    + '<div class="ins-kpi"><small>Closers vendendo</small><b>' + C.filter(function (c) { return c.clientes; }).length + ' <span>/ ' + C.length + '</span></b><div class="ins-mini">de quem fez demo ou venda no mês</div></div>'
+    + '</div>'
+    + '<div class="ins-card"><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'Cada closer no mês</h2><span class="ins-mini">só para o líder · clique para ver o dia de cada um</span></div>'
+    + '<table class="ins-sq"><thead><tr><th>Closer</th><th>Demos</th><th>Clientes</th><th>Demo → cliente</th><th>Rumo aos 30</th></tr></thead><tbody>' + linhas + '</tbody></table>'
+    + '<div class="ins-diz">' + INS.ic(INS.IC.graf) + '<span>Reconheço em público, corrijo em particular. Esta tabela é sua: na frente da squad, só o pódio.</span></div></div>';
 };
 
 document.getElementById('insRaiz').addEventListener('click', function (ev) {
@@ -77193,6 +77294,7 @@ document.getElementById('insRaiz').addEventListener('click', function (ev) {
   if (p[0] === 'aba') { INS.aba = p[1]; return INS.pintar(); }
   if (p[0] === 'fechar') return INS.fechar();
   if (p[0] === 'recarregar') return INS.carregar(true);
+  if (p[0] === 'ver') { INS.owner = p[1]; INS.aba = 'dia'; INS.dados = null; INS.pintar(); return INS.carregar(false); }
 });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && document.getElementById('insRaiz').classList.contains('is-aberta')) INS.fechar(); });
 /* #/inside abre direto, depois que a sessão existir */

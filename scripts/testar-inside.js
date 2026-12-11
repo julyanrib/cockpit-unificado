@@ -90,6 +90,14 @@ const hsGet = async caminho => {
   ok(d.nome === 'Caio Caiado', 'nome do dono vem da API de owners quando ela responde');
   ok(d.squad.ranking.some(r => !r.eu && r.nome === null), 'sem escopo de owners, o colega fica sem nome (não quebra)');
 
+  // v2: carteira e a squad do líder
+  ok(d.carteira.every(c => !/teste|upsell|prospecta/i.test(c.nome)), 'carteira sem TESTE, upsell e Prospecta');
+  ok(d.carteira.length && d.carteira.every(c => c.semPasso === true), 'negócio sem notes_next_activity_date conta como sem próximo passo');
+  const caioSq = d.squad.closers.find(c => c.eu);
+  ok(caioSq && caioSq.clientes === 2, 'na tabela da squad, o Caio tem 2 clientes');
+  ok(d.squad.closers.every(c => c.conversao === null || (c.conversao >= 0)), 'conversão nunca negativa, e nula sem demo');
+  ok(chamadas.length <= 12, 'no máximo 12 buscas por leitura (429): ' + chamadas.length);
+
   // a busca do mês cabe no HubSpot: no máximo 5 grupos de filtro
   ok(chamadas.every(c => (c.corpo.filterGroups || []).length <= 5), 'nenhuma busca passa de 5 grupos de filtro');
 
