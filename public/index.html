@@ -9561,6 +9561,21 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 .h5-grade{display:grid;grid-template-columns:minmax(340px,1fr) minmax(300px,370px) minmax(300px,370px);gap:12px;align-items:stretch;}
 .h5-col{display:flex;flex-direction:column;gap:12px;min-width:0;}
 .h5-col > .h5-card:last-child{flex:1;}
+
+.h5-col.is-esq > .h5-dia{flex:1;}
+.h5-col.is-esq > .h5-risco{flex:none;}
+.h5-rcs{display:flex;flex-direction:column;}
+.h5-rc{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-top:1px solid var(--gv2-line);}
+.h5-rc .h5-dot{background:var(--gv2-av);}
+.h5-rc > b{flex:none;font:700 13px var(--gv2-font);color:var(--gv2-ink);white-space:nowrap;}
+.h5-rc.is-p .h5-cb-t small{color:var(--gv2-acao);}
+
+.h5-rc.is-p .h5-dot,.h5-vazio.is-critico b > .h5-dot{background:var(--gv2-acao);animation:h5-pisca 1.1s ease-in-out infinite;}
+.h5-vazio.is-critico b{display:flex;align-items:center;gap:8px;}
+.h5-card.is-critico{animation:h5-borda 1.6s ease-in-out infinite;}
+@keyframes h5-pisca{0%,100%{opacity:1;box-shadow:0 0 0 0 var(--gv2-acao);}50%{opacity:.35;box-shadow:0 0 0 5px transparent;}}
+@keyframes h5-borda{0%,100%{box-shadow:inset 0 0 0 1px var(--gv2-acao);}50%{box-shadow:inset 0 0 0 2px var(--gv2-acao);}}
+@media (prefers-reduced-motion:reduce){.h5-rc.is-p .h5-dot,.h5-vazio.is-critico b > .h5-dot,.h5-card.is-critico{animation:none;}}
 .h5-card{position:relative;background:var(--gv2-card);border:1px solid var(--gv2-line);border-radius:16px;padding:14px 16px;min-width:0;display:flex;flex-direction:column;}
 .h5-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;margin-bottom:6px;}
 .h5-cab > div{display:flex;align-items:baseline;gap:8px;min-width:0;}
@@ -9741,6 +9756,7 @@ button.h5-p:hover{background:var(--gv2-hov);}
 @media (max-width:1050px){
   .h5-grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
   .h5-dia{grid-column:1 / -1;}
+  .h5-col.is-esq{grid-column:1 / -1;}
 }
 @media (max-width:760px){
   .h5{padding:12px 16px 20px;}
@@ -24708,14 +24724,14 @@ function formatarValorFicha(campo, lead) {
 
 function propsFichaHTML(lead, idxAtual) {
   const visiveis = PROPS_FICHA.filter(c => idxAtual >= c.desde || (lead[c.prop] != null && lead[c.prop] !== ''));
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
     ${visiveis.map(c => {
       const mostrado = formatarValorFicha(c, lead);
 
       return `<div class="ficha-prop${c.largo ? '' : ''}" data-prop="${c.prop}" data-tipo="${c.tipo}" data-min="${c.min || ''}" data-prefixo="${esc(c.prefixo || '')}" data-sufixo="${esc(c.sufixo || '')}"
-        style="grid-column:${c.largo ? '1/-1' : 'auto'};background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:9px 12px;cursor:pointer;transition:background var(--t-rapido) var(--ease),border-color var(--t-rapido) var(--ease);">
-        <label style="display:block;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ter);margin-bottom:3px;">${esc(c.label)}</label>
-        <span class="ficha-prop-valor">${mostrado ? `<b style="font-size:12px;font-weight:700;line-height:1.35;">${mostrado}</b>` : '<span style="color:var(--amber-ink);font-weight:700;font-size:11px;">— não preenchido · toque pra preencher</span>'}</span>
+        style="grid-column:${c.largo ? '1/-1' : 'auto'};background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:6px 10px;cursor:pointer;transition:background var(--t-rapido) var(--ease),border-color var(--t-rapido) var(--ease);">
+        <label style="display:block;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ter);margin-bottom:1px;">${esc(c.label)}</label>
+        <span class="ficha-prop-valor">${mostrado ? `<b style="font-size:12px;font-weight:700;line-height:1.35;">${mostrado}</b>` : '<span style="color:var(--amber-ink);font-weight:700;font-size:11px;">— toque pra preencher</span>'}</span>
       </div>`;
     }).join('')}
   </div>`;
@@ -24875,21 +24891,21 @@ function fichaLeadFunilBodyHTML(l) {
   const recomendacao = proximaMelhorAcaoLead(l);
   return `
     ${fichaPassoTopoHTML(l)}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel2)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${esc(l.stage || l.label || STAGE_LABELS[l.stageId] || '')}${slaDias ? ` · SLA ${slaDias}d` : ''}</span>
-      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel2)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${l.dias}d na etapa${l.slaBreach ? ' · SLA estourado' : ''}</span>
-      ${l.vendedor ? `<span style="background:var(--panel2);color:var(--muted2);border-radius:var(--r-pill);padding:4px 12px;font-size:11px;">${esc(l.vendedor)}</span>` : ''}
+    <!-- ETAPA NO TOPO (10/12/26, Julyan: "o mover de etapa fica lá em cima"). Etapa, SLA,
+         trilha e as duas ações moram num cartão só, logo abaixo do próximo passo. Antes o
+         Mover de etapa era o último botão da ficha, depois de umas quatro telas de rolagem. -->
+    <div class="ficha-etapa-bloco" style="background:var(--panel2);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:10px 12px;margin:0 0 12px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${esc(l.stage || l.label || STAGE_LABELS[l.stageId] || '')}${slaDias ? ` · SLA ${slaDias}d` : ''}</span>
+      <span style="background:${l.slaBreach ? 'var(--red-soft)' : 'var(--panel)'};color:${l.slaBreach ? 'var(--red)' : 'var(--muted)'};border-radius:var(--r-pill);padding:4px 12px;font-size:11px;font-weight:700;">${l.dias}d na etapa${l.slaBreach ? ' · SLA estourado' : ''}</span>
+      ${l.vendedor ? `<span style="background:var(--panel);color:var(--muted2);border-radius:var(--r-pill);padding:4px 12px;font-size:11px;">${esc(l.vendedor)}</span>` : ''}
     </div>
-    <details class="ficha-recomendacao" style="--rec-color:${recomendacao.cor};">
-      <summary><div class="ficha-recomendacao-label">Próxima melhor ação</div><h3>${esc(recomendacao.titulo)}</h3></summary>
-      <p>${esc(recomendacao.texto)}</p>
-    </details>
-    ${idxAtual >= 0 ? `
+      ${idxAtual >= 0 ? `
     <!-- BLOCO 42 (14/08/26) — a trilha era só visual; virou clicável. Cada segmento
          chama mudarEtapaNegocio, que escreve no HubSpot de verdade (api/mudar-etapa-
          negocio.js). Continua mostrando o progresso do jeito que já mostrava — só
          ganhou data-etapa-idx pra saber em qual etapa o clique caiu. -->
-    <div class="ficha-trilha" data-lead-id="${l.id}" data-owner-id="${l.ownerId || ''}" style="display:grid;grid-template-columns:repeat(${ORDEM_FUNIL_FICHA.length},1fr);gap:4px;font-size:9px;text-align:center;color:var(--muted2);margin-bottom:16px;">
+    <div class="ficha-trilha" data-lead-id="${l.id}" data-owner-id="${l.ownerId || ''}" style="display:grid;grid-template-columns:repeat(${ORDEM_FUNIL_FICHA.length},1fr);gap:4px;font-size:9px;text-align:center;color:var(--muted2);margin-bottom:10px;">
       ${ORDEM_FUNIL_FICHA.map((sid, i) => {
 
         const bloqueado = sid !== l.stageId && !fn2PodeMover(l.stageId, sid);
@@ -24901,34 +24917,16 @@ function fichaLeadFunilBodyHTML(l) {
         </button>
       `; }).join('')}
     </div>` : ''}
-    <!-- BLOCO 50 (14/08/26) — handoff HANDOFF-MEU-FUNIL.md §6: propriedades reais do
-         negócio, editáveis inline (toque no campo → vira input → ✓ ou Enter grava no
-         HubSpot). Aparecem progressivamente por etapa (PROPS_FICHA), nunca some um
-         valor que já existe mesmo que o negócio tenha pulado etapa fora de ordem. -->
-    <div style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);margin:0 0 8px;">Dados do negócio · HubSpot <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted2);">— toque num campo pra editar</span></div>
-    <div class="ficha-props-grade">${propsFichaHTML(l, idxAtual)}</div>
-    ${fichaTarefasHTML(l)}
-    <!-- ══ AS INTERAÇÕES DO EXPOGO, DO PWA E DO HUBSPOT (04/09/26, Julyan) ═══════════
-         "tem q puxar tudo q ele escreveu para o cockpit e os leads, tudo, tem q aparecer
-         ja q aparece no hubspot as interações."
-         Nada de fonte nova: touchpointsDoLead ja juntava os eventos de agenda (com a
-         origem marcada) e as notas do negócio que carregam sinal de contato. Medido na
-         carteira do Bruno: 38 de 86 contas com toque, 50 no total, e o check-in do Expogo
-         em texto. A ficha simplesmente não olhava.
-         A função é a MESMA da ficha do Planejamento — ela nasceu sem prefixo de tela na
-         prancha 6c justamente para este momento. -->
-    ${typeof historicoDeToquesHTML === 'function'
-      ? historicoDeToquesHTML(l, l.ownerId || (sessaoAtual && sessaoAtual.ownerId), 8)
-      : ''}
-    <div style="margin:16px 0 8px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);">Última nota</div>
-    ${(() => {
-      const notas = Array.isArray(l.notas) ? l.notas : null;
-      const textoBruto = notas && notas[0] ? (notas[0].texto || '').trim() : '';
-      if (!textoBruto) return `<div style="background:var(--amber-soft);border-left:3px solid var(--amber);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--amber-ink);font-weight:600;line-height:1.5;">Nenhuma nota registrada — este lead está "sem interação" no CRM.</div>`;
-      const quando = notas[0].data ? new Date(notas[0].data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
-
-      return `<div style="background:var(--panel2);border-left:3px solid var(--line-btn);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--ink);line-height:1.55;">${esc(textoBruto)}${quando ? `<span style="display:block;margin-top:6px;font-size:10px;color:var(--ter);">${quando}</span>` : ''}</div>`;
-    })()}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="ficha-mover-abrir btn-prim" data-lead-id="${l.id}" style="padding:8px 16px;">Mover de etapa</button>
+        <!-- proposta pela conta: nome, telefone, dor e sistema vão prontos (29/08/26) -->
+        <button type="button" class="ficha-gerar-proposta btn-sec" data-lead-id="${l.id}" style="padding:8px 16px;">Gerar proposta</button>
+      </div>
+    </div>
+    <details class="ficha-recomendacao" style="--rec-color:${recomendacao.cor};">
+      <summary><div class="ficha-recomendacao-label">Próxima melhor ação</div><h3>${esc(recomendacao.titulo)}</h3></summary>
+      <p>${esc(recomendacao.texto)}</p>
+    </details>
 
     <!-- BLOCO 42 (14/08/26) — editar direto do Cockpit: nota e próximo passo escrevem
          de verdade no HubSpot (associados a este negócio). O que muda aqui NÃO aparece
@@ -25000,19 +24998,35 @@ function fichaLeadFunilBodyHTML(l) {
       </div>
     </div>
 
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:6px;">
-      <button type="button" class="ficha-mover-abrir btn-prim" data-lead-id="${l.id}" style="padding:9px 18px;">Mover de etapa</button>
-      <!-- ENTRADA DA PROPOSTA PELA CONTA (29/08/26). Nome, telefone, dor registrada e
-           sistema atual vão prontos — o executivo digitava os dois primeiros à mão, com
-           o dono olhando, de dados que o cockpit já tinha. -->
-      <button type="button" class="ficha-gerar-proposta btn-sec" data-lead-id="${l.id}" style="padding:9px 18px;">Gerar proposta</button>
-      <!-- BLOCO 51 — "o crm agora é o cockpit... pode até ter, mas nao explicito assim"
-           (Julyan). O acesso ao HubSpot continua existindo pra depuração, mas como
-           link discreto de rodapé, não mais como botão do mesmo peso da ação principal. -->
-      <span style="flex:1;"></span>
-      <!-- v5 (28/09/26): "Nenhum Abrir no HubSpot" — o link do rodapé saiu; o Abrir no mapa
-           é o topo do painel. -->
-    </div>
+    <div id="gv2ArmasFicha"></div>
+    <div style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);margin:14px 0 6px;">Dados do negócio · HubSpot <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted2);">— toque num campo pra editar</span></div>
+    <div class="ficha-props-grade">${propsFichaHTML(l, idxAtual)}</div>
+    <div style="margin:14px 0 6px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ter);">Última nota</div>
+    ${(() => {
+      const notas = Array.isArray(l.notas) ? l.notas : null;
+      const textoBruto = notas && notas[0] ? (notas[0].texto || '').trim() : '';
+      if (!textoBruto) return `<div style="background:var(--amber-soft);border-left:3px solid var(--amber);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--amber-ink);font-weight:600;line-height:1.5;">Nenhuma nota registrada — este lead está "sem interação" no CRM.</div>`;
+      const quando = notas[0].data ? new Date(notas[0].data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+
+      return `<div style="background:var(--panel2);border-left:3px solid var(--line-btn);border-radius:0 var(--r-md) var(--r-md) 0;padding:11px 13px;font-size:12px;color:var(--ink);line-height:1.55;">${esc(textoBruto)}${quando ? `<span style="display:block;margin-top:6px;font-size:10px;color:var(--ter);">${quando}</span>` : ''}</div>`;
+    })()}
+    ${fichaTarefasHTML(l)}
+    <!-- As interações repetem boa parte das tarefas acima: ficam a um toque, fechadas (10/12/26). -->
+    <details class="ficha-hist-dobra" style="margin:12px 0;">
+      <summary style="cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted2);padding:6px 0;">Interações · Expogo, PWA e HubSpot</summary>
+      <!-- ══ AS INTERAÇÕES DO EXPOGO, DO PWA E DO HUBSPOT (04/09/26, Julyan) ═══════════
+         "tem q puxar tudo q ele escreveu para o cockpit e os leads, tudo, tem q aparecer
+         ja q aparece no hubspot as interações."
+         Nada de fonte nova: touchpointsDoLead ja juntava os eventos de agenda (com a
+         origem marcada) e as notas do negócio que carregam sinal de contato. Medido na
+         carteira do Bruno: 38 de 86 contas com toque, 50 no total, e o check-in do Expogo
+         em texto. A ficha simplesmente não olhava.
+         A função é a MESMA da ficha do Planejamento — ela nasceu sem prefixo de tela na
+         prancha 6c justamente para este momento. -->
+    ${typeof historicoDeToquesHTML === 'function'
+      ? historicoDeToquesHTML(l, l.ownerId || (sessaoAtual && sessaoAtual.ownerId), 8)
+      : ''}
+    </details>
   `;
 }
 
@@ -26036,7 +26050,7 @@ function abrirFichaLeadFunilDrawer(l, voltarPara, foco) {
     ? `<button id="stageFichaVoltar" class="btn-txt">Voltar ao funil</button>`
     : '';
 
-  stageModalBody.innerHTML = v5TopoDoPainel(l) + '<div id="gv2ArmasFicha"></div>' + fichaLeadFunilBodyHTML(l) + '<div id="v5FichaApp"></div><div id="v5FichaRua"></div>';
+  stageModalBody.innerHTML = v5TopoDoPainel(l) + fichaLeadFunilBodyHTML(l) + '<div id="v5FichaApp"></div><div id="v5FichaRua"></div>';
   if (typeof GV2 !== 'undefined' && GV2.armasNaFicha) GV2.armasNaFicha(l, document.getElementById('gv2ArmasFicha'));
   v5CarregarAnotacoesDoApp(l);
   v5CarregarRuaDoNegocio(l);
@@ -56959,7 +56973,7 @@ H5.frase = function (V) {
 
 H5.dinheiro = function (cm, meta, total) {
   if (!cm) return null;
-  const n = cm.clientes, topo = Math.max(meta || 0, n + 1);
+  const n = cm.clientes, topo = Math.max(meta || 0, n + 1, cm.degrau && cm.degrau.clientes ? cm.degrau.clientes : 0);
   const escada = [];
   for (let i = 1; i <= Math.min(topo, 16); i++) escada.push({ n: i, k: i <= n ? 'feita' : i === n + 1 ? 'prox' : 'futura' });
   const naMeta = meta && n < meta ? { clientes: meta, total: total(meta), rende: total(meta) - total(meta - 1) } : null;
@@ -57100,7 +57114,7 @@ H5.diaHTML = function (V) {
   const subD = V.hora === 'fecho' ? (d.demos ? GV2.pl(d.demos, 'demo hoje', 'demos hoje') : 'nenhuma demo hoje') : d.demos >= d.metaDemo ? 'meta do dia batida' : 'a meta é ' + d.metaDemo + ' por dia';
   const conts = '<div class="h5-conts">' + cont('Visitas com prova', d.visitas, d.meta, subV, 'visitas', V.hora === 'fecho' && faltaV ? 'av' : 'ok') + cont('Demos', d.demos, d.metaDemo, subD, 'demos', 'ok') + '</div>';
   let corpo;
-  if (d.semPlano) corpo = '<div class="h5-vazio"><b>' + e(d.util ? 'Sem plano para hoje' : 'Hoje não é dia de rua') + '</b><span>' + e(d.util ? 'Sem parada no plano, o dia fica sem ordem e sem horário. Monte agora: leva dois minutos.' : 'O plano da semana está no Planejamento.') + '</span></div>';
+  if (d.semPlano) corpo = '<div class="h5-vazio' + (H5.semPlanoCritico(V) ? ' is-critico' : '') + '"><b>' + (H5.semPlanoCritico(V) ? '<i class="h5-dot"></i>' : '') + e(d.util ? 'Sem plano para hoje' : 'Hoje não é dia de rua') + '</b><span>' + e(d.util ? 'Sem parada no plano, o dia fica sem ordem e sem horário. Monte agora: leva dois minutos.' : 'O plano da semana está no Planejamento.') + '</span></div>';
   else {
     const vis = d.paradas.slice(0, H5.VISTAS), resto = d.paradas.length - vis.length;
     corpo = '<div class="h5-ps">' + vis.map(function (p) {
@@ -57187,6 +57201,27 @@ H5.cobrarHTML = function (V) {
   }).join('');
   return H5.cab('O que cobrar', c.total + ' para cobrar', btF) + '<div class="h5-cbs">' + linhas + '</div><p class="h5-leg">' + e('o dinheiro mais perto primeiro · "Pôr em" mantém o desfazer') + '</p>';
 };
+
+H5.semPlanoCritico = function (V) { return !!(V && V.dia && V.dia.semPlano && V.dia.util && V.hora !== 'fecho'); };
+
+H5.risco = function () {
+  const rep = HJ4.st.rep;
+  if (!rep || !GV2.RISCO || !GV2.RISCO.lista) return null;
+  try { return GV2.RISCO.lista(rep.ownerId); } catch (x) { return null; }
+};
+H5.riscoHTML = function (L) {
+  const e = H5.e;
+  if (!L.length) return H5.cab('Meus clientes em risco', '', '') + '<p class="h5-emdia"><i></i>' + e('Nenhum cliente seu em risco no pós-venda.') + '</p>';
+  const p = L.filter(function (c) { return c.prova; }).length;
+  const mrr = L.reduce(function (s, c) { return s + (Number(c.mrr) || 0); }, 0);
+  const linhas = L.slice(0, 3).map(function (c) {
+    return '<div class="h5-rc' + (c.prova ? ' is-p' : '') + '"><i class="h5-dot"></i><span class="h5-cb-t"><b>' + e(c.nome) + '</b><small>'
+      + e((c.etapa || 'Risco') + ' · dia ' + c.d + (c.prova ? ' · conta no score' : '')) + '</small></span><b class="num">' + e(H5.rs(c.mrr)) + '</b></div>';
+  }).join('');
+  const resto = L.length > 3 ? '<p class="h5-leg">' + e('+' + (L.length - 3) + ' na lista completa') + '</p>' : '';
+  return H5.cab('Meus clientes em risco', GV2.pl(L.length, 'cliente', 'clientes') + ' · ' + H5.rs(mrr) + '/mês' + (p ? ' · ' + p + ' antes do dia 90' : ''), H5.bt('Ver e mandar', 'conv'))
+    + '<div class="h5-rcs">' + linhas + '</div>' + resto;
+};
 H5.semanaHTML = function (V) {
   const e = H5.e, S = V.semana;
   const btB = H5.bt('Bônus', 'bonus');
@@ -57209,7 +57244,8 @@ H5.html = function (V) {
   const frase = H5.frase(V);
   return '<div class="h5-tit"><div><h1>Hoje</h1><p>' + e([HJ4.diaSem(V.hoje) + ' ' + HJ4.ddmm(V.hoje), hm, V.nome, V.hub].filter(Boolean).join(' · ')) + '</p></div>' + chave + '</div>'
     + '<button type="button" class="h5-frase' + (frase.length > 96 ? ' is-longa' : '') + '" data-h5="conv">' + e(frase) + '</button>'
-    + '<div class="h5-grade"><section class="h5-card h5-dia">' + H5.diaHTML(V) + (H5.foraLink ? H5.foraLink() : '') + '</section>'
+    + '<div class="h5-grade"><div class="h5-col is-esq"><section class="h5-card h5-dia' + (H5.semPlanoCritico(V) ? ' is-critico' : '') + '">' + H5.diaHTML(V) + (H5.foraLink ? H5.foraLink() : '') + '</section>'
+    + (function () { const L = H5.risco(); if (!L) return ''; const crit = L.some(function (c) { return c.prova; }); return '<section class="h5-card h5-risco' + (crit ? ' is-critico' : '') + '">' + H5.riscoHTML(L) + '</section>'; })() + '</div>'
     + '<div class="h5-col"><section class="h5-card h5-din">' + H5.dinheiroHTML(V) + '</section><section class="h5-card h5-meta">' + H5.metaHTML(V) + '</section><section class="h5-card h5-missao">' + H5.missaoHTML(V) + '</section></div>'
     + '<div class="h5-col"><section class="h5-card h5-cobrar">' + H5.cobrarHTML(V) + '</section><section class="h5-card h5-sem">' + H5.semanaHTML(V) + '</section></div></div>';
 };
