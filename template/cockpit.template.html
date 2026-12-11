@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Cockpit — HubSpot + Daily</title>
 <script>
+/* SEM LOGIN ANTIGO NA PORTA (10/12/26, Julyan: "qdo clicar em gestao sempre vai aparecer o login antigo?").
+   A página tem 4 MB e quem decide se a pessoa já está logada roda no fim dela. Até lá a tela de login ficava
+   à vista: 0,3 s com a página no cache, vários segundos depois de cada publicação. Aqui, antes da primeira
+   pintura: se o aparelho já guarda a sessão do Supabase (a mesma do app), o login nem aparece; fica
+   "Abrindo o Cockpit" até o app entrar. Sessão vencida de verdade continua caindo no login (mostrarLogin
+   tira a marca). Nenhum dado é lido: só se a chave existe e tem o token de renovação. */
+(function () {
+  try {
+    var s = JSON.parse(localStorage.getItem('sb-mxyjvijclhlxrlafqcrz-auth-token') || 'null');
+    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) document.documentElement.classList.add('tem-sessao');
+  } catch (e) {}
+})();
+</script>
+<script>
 /* TEMA v5 ANTES DA PRIMEIRA PINTURA (28/09/26). A chave v5-tema e a do mapa (mesmo
    dominio no PWA): aparelho | escuro | sol. Quem so tinha a chave antiga do mapa
    (takeat-modo-sol) herda a escolha dela. Aparelho segue o sistema e muda junto com ele;
@@ -62,6 +76,10 @@
      pedida (que é como um texto cai em Arial sem ninguém notar). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Archivo:wght@400..900&family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
+/* sem login antigo na porta (10/12/26): ver o script do <head> */
+html.tem-sessao #loginGate{display:none;}
+html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:0;display:grid;place-items:center;
+  font:600 13px var(--font-body, sans-serif);color:var(--muted, #8A8A8A);pointer-events:none;}
   :root{
     /* IDENTIDADE DO GESTOR (31/08/26). Migração de token da prancha de design: o canvas
        global passa a ser o mesmo do painel do executivo (#F4F1EA) — antes o produto tinha
@@ -14356,6 +14374,7 @@ function encontrarUsuario(email) {
 }
 
 function mostrarApp() {
+  document.documentElement.classList.remove('tem-sessao');
   document.getElementById('loginGate').style.display = 'none';
   document.getElementById('appRoot').style.display = 'block';
   aplicarVisaoPorPapel();
@@ -14366,6 +14385,7 @@ function mostrarApp() {
 }
 
 function mostrarLogin(mensagem, estado) {
+  document.documentElement.classList.remove('tem-sessao');
   // 'grid', não 'block': .login-shell é um grid de 2 colunas (arte | formulário) — mostrar
   // com display:block atropela o grid inline e empilha as colunas (era por isso que a tela
   // de login real não ficava lado a lado, mesmo o CSS estando certo).
