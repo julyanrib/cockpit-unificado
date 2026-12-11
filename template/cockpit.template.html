@@ -13112,6 +13112,33 @@ button.mc-g-l:hover{background:var(--gv2-hov);}
 .gv2 .ts-b-pl{position:relative;z-index:1;}
 .gv2 .ts-pl-it .ts-num.is-sem{border-color:transparent;}
 /* ts:css:fim */
+/* MEU FUNIL MAIS BONITO (10/12/26). Julyan pediu o funil bonito sem perder nada e quis manter as linhas verticais.
+   Os trilhos (etapa vazia) ficam: ganham a cor da etapa em cima, o nome em tinta cheia e o número legível. O cartão
+   respira (mais folga, coluna até 420 para não virar faixa vazia em tela larga). O valor sobe de peso onde o dinheiro
+   está perto. O topo da coluna fica maior. E o vermelho de reciclar grita só nos 3 primeiros de cada coluna. */
+.kb7-col{max-width:420px;}
+body.exec-v3 .kb7-col.is-vazia{max-width:44px;}
+.kb7-col.is-vazia{flex:0 0 44px;min-width:44px;max-width:44px;border-top:3px solid var(--cor);padding-top:10px;cursor:default;}
+.kb7-col.is-vazia.is-perdido{border-top-color:var(--line2);}
+.kb7-col.is-vazia .kb7-col-l1 b{font:700 12.5px var(--font-body);color:var(--ink);letter-spacing:.01em;}
+.kb7-col.is-vazia .kb7-num{background:var(--panel);border:1px solid var(--line);}
+.kb7-col.is-vazia .kb7-q{font-size:11px;padding:1px 6px;}
+.kb7-col.is-vazia:hover{border-color:var(--line2);border-top-color:var(--cor);background:var(--panel);}
+.kb7-col{padding:10px 9px;gap:8px;}
+.kb7-col-cab{gap:4px;padding-bottom:8px;}
+.kb7-col-l1 b{font:800 14px var(--font-body);}
+.kb7-col-l2 b{font:700 13px/16px var(--font-body);}
+.kb7-col-l2 small,.kb7-col-l2 span{font-size:11.5px;line-height:16px;}
+.kb7-saude{height:3px;}
+.kb7-cards{gap:8px;}
+.kb7-card{gap:6px;padding:10px 12px;border-radius:12px;}
+.kb7-nome{font-size:13.5px;line-height:17px;}
+.kb7-dias{font-size:11px;}
+.kb7-l2{height:18px;font-size:11.5px;line-height:18px;}
+.kb7-card.is-dinheiro .kb7-valor{font:800 13.5px/18px var(--font-body);color:var(--ink);}
+.kb7-passo{min-height:26px;}
+.kb7-passo.is-recicla.is-calmo b{color:var(--muted);font-weight:600;}
+@media (max-width:760px){.kb7-col{max-width:none;}}
 /* ENCAIXE DAS TELAS DO EXECUTIVO (10/12/26). Julyan: "encaixar todas as telas do executivo, alinhado, e do gestor".
    O gestor ocupa a largura inteira, com o título colado no menu; o executivo vivia numa caixa de 1440 no meio da tela,
    e em tela larga sobrava um vão branco dos dois lados, com cada aba começando num ponto. Agora o executivo segue o gestor:
@@ -13122,7 +13149,6 @@ body.exec-v3 .app-main{max-width:none;margin-inline:0;}
 body.exec-v3 .app-header{padding-left:var(--respiro);padding-right:var(--respiro);}
 body.exec-v3 #viewPDIs #pdisContent{width:100%;margin:0;}
 body.exec-v3 #viewPDIs #pdisContent > *{margin-left:0;margin-right:0;}
-body.exec-v3 .kb7-col{max-width:none;}
 body.exec-v3 .pc9-h1{font:700 24px/1.25 var(--font-display);letter-spacing:0;}
 @media (max-width:760px){body.exec-v3 .app-header{padding-left:var(--respiro-celular);padding-right:var(--respiro-celular);}}
 /* h5:css:ini */
@@ -20176,11 +20202,16 @@ function kb7Coluna(col, itens, acesos) {
     + '<div class="kb7-col-l2">' + (mrr ? '<b>' + kb7Rs(mrr) + '</b><small>/mês</small>' : '<small>sem valor</small>') + '<span' + (quaseToda ? ' class="is-fora" title="régua de ' + regua + (regua === 1 ? ' dia' : ' dias') + '"' : '') + '>' + esc(regra) + '</span></div>'
     + '<div class="kb7-saude" title="' + ok + ' dentro, ' + aviso + ' perto, ' + erro + ' fora da régua">' + saude + '</div>'
     + '<span class="kb7-dica" aria-hidden="true"></span></div>'
-    + '<div class="kb7-cards">' + (filtrados.length ? visiveis.map(x => kb7Card(x, acesos, { semAlarme: quaseToda })).join('') + mais : '<div class="kb7-vazio">' + vazio + '</div>') + '</div>'
+    + '<div class="kb7-cards">' + (filtrados.length ? (function () { let fortes = 0; return visiveis.map(function (x) {
+      const et0 = String(x.stageId), r0 = et0 !== KB7_RECIC && x.lead && typeof reciclagemEm === 'function' ? reciclagemEm(x.lead) : null;
+      const pp0 = r0 != null && typeof v5ProximoPasso === 'function' ? v5ProximoPasso(x.lead) : null;
+      const recicla = r0 != null && pp0 && (pp0.falta || pp0.vencido);
+      const calmo = recicla && fortes >= 3; if (recicla && !calmo) fortes++;
+      return kb7Card(x, acesos, { semAlarme: quaseToda, calmo: calmo }); }).join(''); })() + mais : '<div class="kb7-vazio">' + vazio + '</div>') + '</div>'
     + '</div>';
 }
 
-function kb7PassoHTML(l, et) {
+function kb7PassoHTML(l, et, calmo) {
   const pp = v5ProximoPasso(l);
   const txt = pp.vencido ? pp.texto : pp.falta ? (et === KB7_RECIC ? 'sem retorno marcado' : 'sem próximo passo') : pp.texto;
   /* NOTA 10 (01/12/26): o passo vencido diz o tamanho do atraso ("há 40 d"), não a data que obriga a fazer conta */
@@ -20189,7 +20220,9 @@ function kb7PassoHTML(l, et) {
   /* 02/12/26: perto da Reciclagem automática o cartão diz isso no lugar de "sem próximo passo" (ver reciclagemEm) */
   const rec = (pp.falta || pp.vencido) && et !== KB7_RECIC ? reciclagemEm(l) : null;
   if (rec != null) {
-    return '<div class="kb7-passo is-vencido is-recicla" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis e sem próximo passo: ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>Recicla em ' + rec + ' d</b></div>'; /* sozinho na faixa: com "sem passo" ao lado o aviso cortava (visto em 176 px) */
+    /* MENOS VERMELHO (10/12/26, Julyan: "vermelho em tudo"): o aviso grita só nos 3 primeiros da coluna; nos outros
+     é o mesmo texto, em cinza com o ponto vermelho (calmo), para o olho achar o que é primeiro */
+    return '<div class="kb7-passo is-vencido is-recicla' + (calmo ? ' is-calmo' : '') + '" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis e sem próximo passo: ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>Recicla em ' + rec + ' d</b></div>'; /* sozinho na faixa: com "sem passo" ao lado o aviso cortava (visto em 176 px) */
   }
   /* 01/12/26: no cartão o vencido diz só "vencido há 40 d" ("passo vencido" cortava com 5 colunas cheias); a dica tem a frase inteira */
   return '<div class="kb7-passo' + (pp.falta ? ' is-falta' : '') + (pp.vencido ? ' is-vencido' : '') + '" title="' + esc(txt + (pp.data ? ' · ' + pp.data : '')) + '"><b>' + esc(pp.vencido ? 'vencido' : txt) + '</b>'
@@ -20256,7 +20289,7 @@ function kb7Card(item, acesos, opts) {
   } else if (et === KB7_ONB) {
     passo = '<div class="kb7-passo"><b>Com o onboarding</b><span>' + (dias ? 'há ' + dias + ' d' : 'hoje') + '</span></div>';
   } else {
-    passo = kb7PassoHTML(l, et);
+    passo = kb7PassoHTML(l, et, !!(opts && opts.calmo));
   }
   const sem = v5DiasSemToque(l);
   const toque = (v5ToqueEhSoTarefa(l) || kb7EhNovo(l)) ? '' : sem == null ? 'sem toque' : sem === 0 ? 'tocado hoje' : 'toque ' + sem + ' d';
@@ -20270,7 +20303,7 @@ function kb7Card(item, acesos, opts) {
   const arrasta = et !== KB7_ONB && !item.naFila;
   const destaque = KB7.destaque.get(id);
   const aceso = !acesos || acesos.has(id);
-  return '<article class="kb7-card' + (item.pendente || item.naFila ? ' is-pendente' : '') + (estaGravando(id) ? ' is-gravando' : '') + (destaque && Date.now() - destaque < 1500 ? ' is-destaque' : '') + (aceso ? '' : ' is-fora') + '"'
+  return '<article class="kb7-card' + (KB7_ESCADA.indexOf(et) >= 3 ? ' is-dinheiro' : '') + (item.pendente || item.naFila ? ' is-pendente' : '') + (estaGravando(id) ? ' is-gravando' : '') + (destaque && Date.now() - destaque < 1500 ? ' is-destaque' : '') + (aceso ? '' : ' is-fora') + '"'
     + ' data-kb7-card="' + esc(id) + '" data-kb7-de="' + esc(et) + '"' + (arrasta ? ' draggable="true"' : '')
     + ' tabindex="0" role="button" aria-label="Abrir a ficha de ' + esc(l.name || 'negócio') + '">'
     + '<div class="kb7-l1"><b class="kb7-nome" title="' + esc(l.name || '') + '">' + esc(l.name || 'sem nome') + '</b>'
