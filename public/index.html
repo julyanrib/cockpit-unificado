@@ -8,8 +8,14 @@
 
 (function () {
   try {
+
+    if (/[?&#]type=recovery/.test(location.href)) return;
     var s = JSON.parse(localStorage.getItem('sb-mxyjvijclhlxrlafqcrz-auth-token') || 'null');
-    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) document.documentElement.classList.add('tem-sessao');
+    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) {
+      document.documentElement.classList.add('tem-sessao');
+
+      setTimeout(function () { var a = document.getElementById('appRoot'); if (!a || a.style.display !== 'block') document.documentElement.classList.remove('tem-sessao'); }, 20000);
+    }
   } catch (e) {}
 })();
 </script>
@@ -1556,8 +1562,6 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
     border:1px solid var(--line);padding:20px 24px 0;display:flex;flex-direction:column;
     gap:16px;box-shadow:var(--shadow);overflow:hidden;}
 
-  ;}
-
   .fn2-ctx{display:flex;align-items:center;gap:12px;background:var(--red-soft);
     border:1px solid rgba(229,26,49,.28);border-radius:var(--r-md);padding:10px 14px;}
   .fn2-ctx-rot{flex:none;font:800 10px var(--font-display);letter-spacing:.1em;color:var(--red);}
@@ -2451,8 +2455,6 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
 
   @media (max-width:760px){
     .pb7{padding:12px;}
-
-  }
 
   }
 
@@ -4524,6 +4526,8 @@ html.gv2-on, html.gv2-on body{overflow:hidden !important;}
 #gv2Raiz{position:fixed;inset:0;z-index:40;}
 
 body.gv2-visita .app-header{display:none !important;}
+
+body.gv2-visita #updatedLine,body.gv2-visita #footerText{display:none;}
 body.gv2-visita #gv2Raiz{right:auto;width:220px;}
 body.gv2-visita #gv2Raiz .gv2{grid-template-columns:100%;}
 body.gv2-visita #gv2Raiz .gv2-main{display:none;}
@@ -9584,6 +9588,8 @@ body.exec-v3 .kb7-col.is-vazia{max-width:44px;}
 
 html:not(.gv2-on){scrollbar-gutter:stable;}
 body.exec-v3 .app-main{max-width:none;margin-inline:0;}
+
+body.exec-v3 #updatedLine{display:none;}
 body.exec-v3 .app-header{padding-left:var(--respiro);padding-right:var(--respiro);}
 body.exec-v3 #viewPDIs #pdisContent{width:100%;margin:0;}
 body.exec-v3 #viewPDIs #pdisContent > *{margin-left:0;margin-right:0;}
@@ -10912,6 +10918,7 @@ async function iniciarAuth() {
 }
 
 function mostrarFormulario(idParaMostrar) {
+  document.documentElement.classList.remove('tem-sessao');
   ['loginForm', 'resetForm', 'novaSenhaForm'].forEach(id => {
     document.getElementById(id).style.display = (id === idParaMostrar) ? 'block' : 'none';
   });
@@ -14531,7 +14538,7 @@ function kb7PassoHTML(l, et, calmo) {
   const rec = (pp.falta || pp.vencido) && et !== KB7_RECIC ? reciclagemEm(l) : null;
   if (rec != null) {
 
-    return '<div class="kb7-passo is-vencido is-recicla' + (calmo ? ' is-calmo' : '') + '" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis e sem próximo passo: ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>Recicla em ' + rec + ' d</b></div>';
+    return '<div class="kb7-passo is-vencido is-recicla' + (calmo ? ' is-calmo' : '') + '" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis ' + (pp.vencido ? 'com o próximo passo vencido' : 'e sem próximo passo') + ': ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>' + (Number(l.dias) > RECICLA_DIAS ? 'Na fila da reciclagem' : 'Recicla em ' + rec + ' d') + '</b></div>';
   }
 
   return '<div class="kb7-passo' + (pp.falta ? ' is-falta' : '') + (pp.vencido ? ' is-vencido' : '') + '" title="' + esc(txt + (pp.data ? ' · ' + pp.data : '')) + '"><b>' + esc(pp.vencido ? 'vencido' : txt) + '</b>'
@@ -14612,7 +14619,7 @@ function kb7Card(item, acesos, opts) {
     + ' tabindex="0" role="button" aria-label="Abrir a ficha de ' + esc(l.name || 'negócio') + '">'
     + '<div class="kb7-l1"><b class="kb7-nome" title="' + esc(l.name || '') + '">' + esc(l.name || 'sem nome') + '</b>'
     + (kb7EhNovo(l) ? '<span class="kb7-novo" title="Criado nas últimas 72 horas: fica no topo da coluna · ' + (dias === 0 ? 'chegou hoje' : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + '">novo</span>'
-      : '<span class="kb7-dias ' + (opts && opts.semAlarme ? '' : kb7TomDaRegua(dias, regua)) + '" title="' + (et === KB7_GANHO ? 'Pago no Asaas há ' + dias + (dias === 1 ? ' dia' : ' dias') : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + (regua != null ? ' · régua de ' + regua + ' dias' : '') + (toque ? ' · ' + toqueDica : '') + '">' + (dias === 0 ? 'hoje' : dias + ' d') + '</span>')
+      : '<span class="kb7-dias ' + (opts && opts.semAlarme ? '' : kb7TomDaRegua(dias, regua)) + '" title="' + (et === KB7_GANHO ? 'Pago no Asaas há ' + dias + (dias === 1 ? ' dia' : ' dias') : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + (regua != null ? ' · régua de ' + regua + (regua === 1 ? ' dia' : ' dias') : '') + (toque ? ' · ' + toqueDica : '') + '">' + (dias === 0 ? 'hoje' : dias + ' d') + '</span>')
     + '</div>'
     + (l2 ? '<div class="kb7-l2" title="' + esc(sub + (semPino ? ' · sem pino no mapa' : '') + ' · nota ' + nota) + '">' + l2 + '</div>' : '')
     + '<div class="kb7-l3">' + passo
@@ -32410,7 +32417,7 @@ function abrirFichaProspeccaoDrawer(l) {
     + '<div class="fp-grid">'
     +   campo('CNPJ', esc(l.cnpj || ''), 'a fonte desta conta não traz CNPJ')
     +   campo('Abertura', l.data_abertura
-          ? esc(new Date(l.data_abertura).toLocaleDateString('pt-BR'))
+          ? esc(new Date(String(l.data_abertura).length === 10 ? l.data_abertura + 'T12:00:00' : l.data_abertura).toLocaleDateString('pt-BR'))
             + (idadeEmpresa ? ' <small>· ' + esc(idadeEmpresa) + '</small>' : '')
           : null, 'a fonte desta conta não traz data de abertura')
     +   campo('Categoria', esc(prospeccaoRotuloCategoria(l.categoria, l.nome) || ''),
@@ -33965,7 +33972,7 @@ async function carregarUmAUm(r, root, idPrefix) {
   const salvarBtn = root.querySelector(`#${idPrefix}UmAUmSalvar`);
   if (salvarBtn) {
     salvarBtn.addEventListener('click', async () => {
-      const data = root.querySelector(`#${idPrefix}UmAUmData`).value || new Date().toISOString().slice(0, 10);
+      const data = root.querySelector(`#${idPrefix}UmAUmData`).value || dataBRT(new Date());
       const resumo = root.querySelector(`#${idPrefix}UmAUmResumo`).value.trim();
       const compromissosTexto = root.querySelector(`#${idPrefix}UmAUmCompromissos`).value.trim();
       const compromissos = compromissosTexto ? compromissosTexto.split('\n').map(s => s.trim()).filter(Boolean) : [];
@@ -35527,6 +35534,7 @@ GV2.ligado = function () {
 GV2.raiz = function () { return document.getElementById('gv2Raiz'); };
 
 GV2.ligar = function () {
+  GV2.saindo = false;
   const raiz = GV2.raiz();
   if (!raiz) return;
   const souGestor = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.role === 'manager';
@@ -50887,7 +50895,7 @@ HJ4.por = async function (ref, di) {
   const p = PL.porNoDia(ref, di);
   HJ4.pintarFunil();
   let ok = false;
-  try { ok = await p; } finally { delete st.indo[ref]; }
+  try { ok = await p; } catch (e) { ok = false; PL.toast('Não gravou. Tente de novo.', 'atencao'); } finally { delete st.indo[ref]; }
   if (ok) {
     const rot = PL.rotCurto(F.D.dias[di]);
     st.posted[ref] = { linha: l, rot: rot, di: di, iso: F.D.dias[di].iso, vencido: eraVencido };
