@@ -1545,8 +1545,10 @@ function checarChavesDoEstilo() {
   /* O TETO E O ESTADO MEDIDO DE HOJE, e nao zero: as tres chaves orfas e o saldo -2 sao
      heranca de limpezas anteriores, conferidos no navegador (as ultimas regras do bloco
      continuam sendo parseadas). O que nao pode e PIORAR — abertura sobrando come regra. */
-  const TETO_SALDO = -2;
-  const TETO_SOBRANDO = 3;
+  /* 11/12/26: as duas chaves soltas sairam (apagavam .fn2-ctx e .ficha-recomendacao); o teto agora e zero,
+     e um "}" solto volta a reprovar. */
+  const TETO_SALDO = 0;
+  const TETO_SOBRANDO = 0;
   if (d > TETO_SALDO || sobrando > TETO_SOBRANDO) {
     console.error('GUARD REPROVADO — o bloco de estilo tem regra deixada aberta.');
     console.error('  saldo abre-fecha: ' + d + ' (teto ' + TETO_SALDO + ')');

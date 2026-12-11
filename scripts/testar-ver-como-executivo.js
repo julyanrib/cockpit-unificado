@@ -197,7 +197,9 @@ const gestor = montar(Object.assign({ role: 'manager' }, PESSOA));
     if (/^(\/\/|\/\*|\*)/.test(t)) return;
     if (/visaoDeGestor|v5VisaoExecutivo\(\)|V5_VISAO_CHAVE|'v6-visao'/.test(l)) donos.push(fn + '@' + (i + 1));
   });
-  const PERMITIDOS = ['v5PintarConta', 'v5PintarMenu', 'v5VisaoExecutivo', 'v5EnderecoDosDados', 'v5TrocarVisao', 'hidratarSessao', 'v5Iniciais', 'GV2.preler', 'GV2.pv2Acao'];
+  const PERMITIDOS = ['v5PintarConta', 'v5PintarMenu', 'v5VisaoExecutivo', 'v5EnderecoDosDados', 'v5TrocarVisao', 'hidratarSessao', 'v5Iniciais', 'GV2.preler', 'GV2.pv2Acao',
+    /* trava do #1219 (o gestor nunca fica na tela antiga): leem o modo para sair dele, de propósito */
+    'renderMeuPainel', 'GV2.vigiar'];
   const fora = donos.filter((d) => {
     const nome = d.split('@')[0];
     if (PERMITIDOS.indexOf(nome) >= 0) return false;

@@ -140,7 +140,9 @@ console.log('3 · QUEM ESCREVE — o trecho do template, rodando');
      estourou com "PL6_ETAPA_AG_PGTO is not defined" dentro da função recortada. */
   const montar = function (l, horaEscolhida) {
     const c = { String: String, Number: Number, Array: Array, Object: Object, Date: Date,
-      Math: Math, isNaN: isNaN, l: l, horaEscolhida: horaEscolhida, valorDoSlot: null };
+      Math: Math, isNaN: isNaN, l: l, horaEscolhida: horaEscolhida, valorDoSlot: null,
+      /* 10/12/26: a reunião online lê gk.acao logo antes do recorte; aqui é a visita comum */
+      online: false };
     vm.createContext(c);
     vm.runInContext(tpl.match(/const PL6_ETAPA_AG_PGTO = '[^']+';/)[0], c);
     ['pl6AtrasoDoPasso', 'pl6PropositoDoLead'].forEach(function (f) {
