@@ -23373,6 +23373,69 @@ const PC9F_SISTEMAS = [
   { id: 'fiscal', nome: 'Emissor de nota fiscal', re: /fiscal|nfc/i },
   { id: 'totem', nome: 'Totem de autoatendimento', re: /totem|autoatend/i }
 ];
+/* PÁGINA 2 NA LÍNGUA DO DONO (pedido do Julyan, 11/12/26: "imagina você recebendo uma proposta dessa.
+   SUBSTITUI O QUÊ?"). O bloco "Substitui" listava funções do sistema; agora diz o que o dono larga.
+   Cada nome de pricing_config ganha uma frase curta; o que não tiver frase aqui sai com o nome de lá,
+   para nada sumir da proposta quando entrar funcionalidade nova. null = não repetir (já está no resumo). */
+const PC9F_LARGA = {
+  pdv: 'Sistema de caixa à parte', cardapio: 'Cardápio impresso e em PDF', delivery: 'Um tablet para cada aplicativo',
+  garcom: 'Bloquinho e comanda de papel', kds: 'Pedido em papel na cozinha', financeiro: 'Planilha de contas a pagar',
+  estoque: 'Estoque contado no caderno', fidelidade: 'Cartão fidelidade de carimbo', whatsapp: 'WhatsApp sem resposta no pico',
+  fiscal: 'Emissor de nota separado', totem: 'Fila para pedir no caixa'
+};
+const PC9F_EM_PORTUGUES = [
+  [/usu[aá]rios ilimit/i, null],
+  [/delivery pr[oó]prio/i, 'Delivery próprio, iFood, 99Food e Keeta num lugar só'],
+  [/pdv balc/i, 'Caixa do balcão'],
+  [/pdv mesa/i, 'Controle das mesas'],
+  [/card[aá]pio digital/i, 'Cardápio digital com QR Code'],
+  [/app gar/i, 'App do garçom no celular ou tablet'],
+  [/comandas? individ/i, 'Comanda individual por cliente'],
+  [/gar[cç]om digital/i, 'O cliente pede pelo QR Code da mesa'],
+  [/kds setor/i, 'Tela da cozinha separada por setor'],
+  [/kds/i, 'Tela da cozinha no lugar do papel'],
+  [/etiqueta/i, 'Etiqueta de validade dos insumos'],
+  [/maquininha/i, 'Maquininha ligada ao caixa'],
+  [/cupom/i, 'Cupons de desconto'],
+  [/pagamento delivery online/i, 'Pagamento online no delivery'],
+  [/pagamento presencial online/i, 'Pagamento online também no salão'],
+  [/gest[aã]o financeira/i, 'Contas a pagar e a receber'],
+  [/estoque/i, 'Estoque e os pratos que mais vendem'],
+  [/cmv/i, 'Custo de cada prato na hora'],
+  [/\bdre\b/i, 'DRE pronta, sem planilha'],
+  [/precifica/i, 'Preço de venda calculado pelo custo'],
+  [/reserva/i, 'Reserva de mesa'],
+  [/concilia/i, 'Conferência automática com o extrato do banco'],
+  [/multilojas|franquia/i, 'Todas as lojas num painel só'],
+  [/fiscal.*simples/i, 'Nota fiscal para o Simples Nacional'],
+  [/fiscal.*presumido/i, 'Nota fiscal para Lucro Presumido e Real'],
+  [/manifesto/i, 'Notas dos fornecedores entram sozinhas'],
+  [/nfc-?e|nf-?e/i, 'NFC-e e NF-e sem limite'],
+  [/relat[oó]rios? de clientes/i, 'Quem são os seus clientes e quanto gastam'],
+  [/avalia/i, 'A nota do cliente em cada pedido'],
+  [/relat[oó]rio de caixa/i, 'Resumo do caixa no seu WhatsApp'],
+  [/cashback/i, 'Cashback para o cliente voltar'],
+  [/crm|segmenta/i, 'Campanhas para cada grupo de clientes'],
+  [/anivers/i, 'Lista de aniversariantes'],
+  [/campanhas de mensagem/i, 'Mensagens em massa no WhatsApp'],
+  [/inativos/i, 'Chamar de volta quem sumiu'],
+  [/suporte no chat/i, 'Atendimento por chat e WhatsApp'],
+  [/grupo exclusivo/i, 'Grupo exclusivo no WhatsApp'],
+  [/gerente de contas/i, 'Um gerente de contas só seu'],
+  [/treinamento individual/i, 'Treinamento individual da equipe'],
+  [/teka/i, 'TEKA atende o seu WhatsApp 24 horas'],
+  [/gerente financeiro/i, 'Gerente Financeiro explica os seus números']
+];
+function pc9fEmPortugues(nome) {
+  const par = PC9F_EM_PORTUGUES.find(function (p) { return p[0].test(String(nome)); });
+  return par ? par[1] : String(nome);
+}
+/* "Trimestral Parceiros (-20%)" é nome de tabela; o cliente lê "Trimestral, com 20% de desconto" */
+function pc9fPeriodoEmPortugues(p) {
+  const m = Number(p && p.months) || 1, d = Math.round((Number(p && p.discount) || 0) * 100);
+  const nome = m === 12 ? 'Anual' : m === 6 ? 'Semestral' : m === 3 ? 'Trimestral' : m === 1 ? 'Mensal' : 'A cada ' + m + ' meses';
+  return d > 0 ? nome + ', com ' + d + '% de desconto' : nome;
+}
 /* uma frase do que o dono ganha, por família de funcionalidade (o título vem de pricing_config) */
 function pc9fBeneficio(titulo) {
   const t = String(titulo || '').toLowerCase();
@@ -23477,17 +23540,23 @@ function pc9fDocumentoHTML() {
     ? '<table class="sis"><thead><tr><th>O que você paga hoje</th><th>Por mês</th><th>Na Takeat</th></tr></thead><tbody>'
       + linhasPagas.map(function (l) { return '<tr><td>' + esc(l.nome) + '</td><td>' + pc9BRL(l.valor) + '</td>' + celTakeat(l.st) + '</tr>'; }).join('')
       + '</tbody></table>'
-    : (substitui.length ? '<p class="k sec sub-k">Substitui</p><ul class="subs">' + substitui.map(function (s) { return '<li>' + esc(s.nome) + '</li>'; }).join('') + '</ul>' : '');
+    : (substitui.length ? '<p class="k sec sub-k">O que sai da sua rotina</p><ul class="larga">' + substitui.map(function (s) { return '<li>' + esc(PC9F_LARGA[s.id] || s.nome) + '</li>'; }).join('') + '</ul>' : '');
   const familia = function (s) {
-    const ben = pc9fBeneficio(s.title);
+    /* no plano Delivery e Balcão não tem salão: a frase da família Operacional não pode prometer */
+    const ben = (e.tipoPlano === PC9_TIPO_DELIVERY && /operac/i.test(s.title)) ? 'Balcão e delivery rodando juntos, com o pedido indo direto para a cozinha.' : pc9fBeneficio(s.title);
+    const itens = [];
+    s.items.forEach(function (n) { const t = pc9fEmPortugues(n); if (t && itens.indexOf(t) < 0) itens.push(t); });
     return '<div class="fam"><h4><i style="background:' + pc9fCorDaFamilia(s.title) + '"></i>' + esc(s.title) + '</h4>'
       + (ben ? '<p class="fam-b">' + ben + '</p>' : '')
-      + '<p class="fam-i">' + s.items.map(function (n) { return esc(n); }).join(' · ') + '</p></div>';
+      + (itens.length ? '<ul class="fam-i">' + itens.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   };
+  const resumo = function (k, v) { return '<div><span>' + k + '</span><b>' + esc(v) + '</b></div>'; };
+  const ondeAtende = e.tipoPlano === PC9_TIPO_DELIVERY ? 'Balcão e delivery' : 'Salão, balcão e delivery';
   const plano = '<section class="pg pg-plano">' + cab('02', 'O seu plano')
-    + '<p class="k">Solução proposta</p><h2>Plano ' + esc(c.tierData.name) + '</h2>'
-    + '<ul class="chips"><li>' + esc(c.plano.label) + '</li><li>' + esc(c.periodo.label) + '</li><li>Usuários ilimitados</li></ul>'
-    + '<p class="lead">Um sistema no lugar de vários: caixa, cardápio, delivery, financeiro e atendimento conversam entre si, numa mensalidade só e com um suporte só.</p>'
+    + '<p class="k">A nossa proposta para ' + esc(cliente) + '</p><h2>Plano ' + esc(c.tierData.name) + '</h2>'
+    + '<div class="resumo">' + resumo('Para atender', ondeAtende) + resumo('Pagamento', pc9fPeriodoEmPortugues(c.periodo))
+    + resumo('Equipe', 'Todos usam, sem custo por usuário') + '</div>'
+    + '<p class="lead">Tudo o que o restaurante precisa para vender, servir e cuidar do dinheiro, num sistema só. Uma mensalidade, um suporte e nenhum programa que não conversa com o outro.</p>'
     + blocoHoje
     + '<p class="k sec">O que vem no plano</p><div class="fams">' + secoes.map(familia).join('') + '</div>'
     + (extras.length ? '<p class="k sec">Adicionais desta proposta</p><ul class="tags is-ad">' + extras.map(function (a) { return '<li>' + esc(a.name) + (a.perUnit && a.qty > 1 ? ' (' + a.qty + 'x)' : '') + '</li>'; }).join('') + '</ul>' : '')
@@ -23634,11 +23703,17 @@ function pc9fDocumentoHTML() {
     + '.cns{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cn:last-child:nth-child(odd){grid-column:span 2}.cn{background:' + OFF + ';border-radius:16px;padding:5mm}.cn b{font-size:10.5pt}.cn p{margin:1.5mm 0 0;font-size:9pt;color:' + CINZA + '}'
     + '.fams{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.fam{border:1px solid ' + LINHA + ';border-radius:16px;padding:3.5mm 4.5mm;break-inside:avoid}'
     + '.fam h4{display:flex;align-items:center;gap:2mm;font:600 8pt Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1.5mm}.fam h4 i{width:2.4mm;height:2.4mm;border-radius:50%;flex:none}'
-    + '.fam-b{margin:0 0 1mm;font-size:9.5pt;font-weight:600;line-height:1.35}.fam-i{margin:0;font-size:7.8pt;line-height:1.4;color:' + CINZA + '}'
+    + '.fam-b{margin:0 0 2mm;font-size:10pt;font-weight:600;line-height:1.35}'
+    + '.fam-i{list-style:none;margin:0;padding:0;font-size:8.6pt;line-height:1.35;color:#3A3835}.fam-i li{position:relative;padding-left:4mm;margin-top:.8mm}'
+    + '.fam-i li:before{content:"";position:absolute;left:.4mm;top:1.3mm;width:2mm;height:1mm;border-left:1.4px solid ' + V + ';border-bottom:1.4px solid ' + V + ';transform:rotate(-45deg)}'
     + '.pg-plano .cab{margin-bottom:7mm}.pg-plano h2{margin-bottom:3mm}.pg-plano .chips{margin-bottom:4mm}.pg-plano .lead{margin-bottom:5mm}.pg-plano .k.sec{margin:6mm 0 3mm}.pg-plano .sis td{padding:2.2mm 0}'
-    + '.sub-k{margin-top:0}.subs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2mm}'
-    + '.subs li{background:' + OFF + ';border-radius:99px;padding:1.2mm 4mm 1.2mm 7mm;font:500 9pt Inter,sans-serif;position:relative}'
-    + '.subs li:before{content:"";position:absolute;left:3mm;top:2.3mm;width:2.2mm;height:1.1mm;border-left:1.6px solid ' + V + ';border-bottom:1.6px solid ' + V + ';transform:rotate(-45deg)}'
+    + '.sub-k{margin-top:0}.larga{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2mm 4mm}'
+    + '.larga li{position:relative;padding:0 0 0 5mm;font:500 9.5pt Inter,sans-serif;color:#3A3835;text-decoration:line-through;text-decoration-color:rgba(212,0,0,.55);text-decoration-thickness:1px}'
+    + '.larga li:before{content:"";position:absolute;left:0;top:.9mm;width:3.2mm;height:3.2mm;border-radius:50%;background:rgba(212,0,0,.1)}'
+    + '.larga li:after{content:"";position:absolute;left:.9mm;top:2.4mm;width:1.4mm;height:1.4px;background:' + V + '}'
+    + '.resumo{display:grid;grid-template-columns:.85fr 1.2fr 1.2fr;border:1px solid ' + LINHA + ';border-radius:12px;margin:0 0 5mm}'
+    + '.resumo div{padding:2.6mm 3.5mm}.resumo div+div{border-left:1px solid ' + LINHA + '}'
+    + '.resumo span{display:block;font:600 7pt Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:' + CINZA + ';margin-bottom:.8mm}.resumo b{font-size:10pt;font-weight:600}'
     + '@media print{html,body{background:#fff}.pg{margin:0;box-shadow:none}}';
   /* CADA PÁGINA CABE NA FOLHA: o miolo de cada página vai num .in; se passar do A4 (Enterprise com muitos
      adicionais), um script da própria página encolhe só aquele miolo até caber, com piso de 72%. Roda quando
