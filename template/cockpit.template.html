@@ -13,8 +13,14 @@
    tira a marca). Nenhum dado é lido: só se a chave existe e tem o token de renovação. */
 (function () {
   try {
+    /* link de "esqueci minha senha" mostra o formulário de nova senha: nada de esconder o login (auditoria 11/12/26) */
+    if (/[?&#]type=recovery/.test(location.href)) return;
     var s = JSON.parse(localStorage.getItem('sb-mxyjvijclhlxrlafqcrz-auth-token') || 'null');
-    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) document.documentElement.classList.add('tem-sessao');
+    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) {
+      document.documentElement.classList.add('tem-sessao');
+      /* prazo de segurança: se a montagem falhar, em 20 s volta a tela de login em vez de "Abrindo" para sempre */
+      setTimeout(function () { var a = document.getElementById('appRoot'); if (!a || a.style.display !== 'block') document.documentElement.classList.remove('tem-sessao'); }, 20000);
+    }
   } catch (e) {}
 })();
 </script>
@@ -3258,7 +3264,7 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
      moldura dos "3 MOVIMENTOS DE HOJE". O que os substitui e estilo inline, copiado do
      DOM renderizado da prancha — e o piso de 44px perdeu .fn2-mov e .fn2-seg, porque
      area de dedo reservada para botao que a tela nao desenha e o defeito que a guarda 21
-     existe para impedir. */;}
+     existe para impedir. */
 
   /* ── a barra de contexto do movimento ativo ─────────────────────────────────────── */
   .fn2-ctx{display:flex;align-items:center;gap:12px;background:var(--red-soft);
@@ -4634,7 +4640,7 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
 
     /* "ver mais N" no pé da coluna do kanban: media 24px, e é ele que revela o resto
        dos negócios da etapa — sem ele o executivo acha que a coluna tem só quatro. */
-  }
+  /* (11/12/26) aqui havia um "}" solto, que apagava a regra seguinte (.ficha-recomendacao) */
 
   /* ── A LINHA RESPONDE À CAIXA, NÃO À JANELA (01/09/26) ──────────────────────────
      Ver a NOTA no topo do patch: a mesma lista vive sozinha e dentro do painel de etapa,
@@ -13164,6 +13170,8 @@ body.exec-v3 .kb7-col.is-vazia{max-width:44px;}
    (a barra de rolagem aparecia numa e não na outra). Trilha e Hubia seguem centradas: são de leitura e de conversa. */
 html:not(.gv2-on){scrollbar-gutter:stable;}
 body.exec-v3 .app-main{max-width:none;margin-inline:0;}
+/* 11/12/26: o "HubSpot atualizado" já está no rodapé do menu e no subtítulo do Hoje; aparecia em 5 das 8 abas */
+body.exec-v3 #updatedLine{display:none;}
 body.exec-v3 .app-header{padding-left:var(--respiro);padding-right:var(--respiro);}
 body.exec-v3 #viewPDIs #pdisContent{width:100%;margin:0;}
 body.exec-v3 #viewPDIs #pdisContent > *{margin-left:0;margin-right:0;}
@@ -14584,6 +14592,7 @@ async function iniciarAuth() {
 }
 
 function mostrarFormulario(idParaMostrar) {
+  document.documentElement.classList.remove('tem-sessao');
   ['loginForm', 'resetForm', 'novaSenhaForm'].forEach(id => {
     document.getElementById(id).style.display = (id === idParaMostrar) ? 'block' : 'none';
   });
@@ -20242,7 +20251,7 @@ function kb7PassoHTML(l, et, calmo) {
   if (rec != null) {
     /* MENOS VERMELHO (10/12/26, Julyan: "vermelho em tudo"): o aviso grita só nos 3 primeiros da coluna; nos outros
      é o mesmo texto, em cinza com o ponto vermelho (calmo), para o olho achar o que é primeiro */
-    return '<div class="kb7-passo is-vencido is-recicla' + (calmo ? ' is-calmo' : '') + '" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis e sem próximo passo: ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>Recicla em ' + rec + ' d</b></div>'; /* sozinho na faixa: com "sem passo" ao lado o aviso cortava (visto em 176 px) */
+    return '<div class="kb7-passo is-vencido is-recicla' + (calmo ? ' is-calmo' : '') + '" title="' + esc('Parado há ' + Number(l.dias) + ' dias úteis ' + (pp.vencido ? 'com o próximo passo vencido' : 'e sem próximo passo') + ': ' + reciclagemFrase(rec) + ', sozinho. Marque o próximo passo ou ponha no plano para ele ficar.') + '"><b>' + (Number(l.dias) > RECICLA_DIAS ? 'Na fila da reciclagem' : 'Recicla em ' + rec + ' d') + '</b></div>'; /* sozinho na faixa: com "sem passo" ao lado o aviso cortava (visto em 176 px) */
   }
   /* 01/12/26: no cartão o vencido diz só "vencido há 40 d" ("passo vencido" cortava com 5 colunas cheias); a dica tem a frase inteira */
   return '<div class="kb7-passo' + (pp.falta ? ' is-falta' : '') + (pp.vencido ? ' is-vencido' : '') + '" title="' + esc(txt + (pp.data ? ' · ' + pp.data : '')) + '"><b>' + esc(pp.vencido ? 'vencido' : txt) + '</b>'
@@ -20328,7 +20337,7 @@ function kb7Card(item, acesos, opts) {
     + ' tabindex="0" role="button" aria-label="Abrir a ficha de ' + esc(l.name || 'negócio') + '">'
     + '<div class="kb7-l1"><b class="kb7-nome" title="' + esc(l.name || '') + '">' + esc(l.name || 'sem nome') + '</b>'
     + (kb7EhNovo(l) ? '<span class="kb7-novo" title="Criado nas últimas 72 horas: fica no topo da coluna · ' + (dias === 0 ? 'chegou hoje' : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + '">novo</span>'
-      : '<span class="kb7-dias ' + (opts && opts.semAlarme ? '' : kb7TomDaRegua(dias, regua)) + '" title="' + (et === KB7_GANHO ? 'Pago no Asaas há ' + dias + (dias === 1 ? ' dia' : ' dias') : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + (regua != null ? ' · régua de ' + regua + ' dias' : '') + (toque ? ' · ' + toqueDica : '') + '">' + (dias === 0 ? 'hoje' : dias + ' d') + '</span>')
+      : '<span class="kb7-dias ' + (opts && opts.semAlarme ? '' : kb7TomDaRegua(dias, regua)) + '" title="' + (et === KB7_GANHO ? 'Pago no Asaas há ' + dias + (dias === 1 ? ' dia' : ' dias') : dias + (dias === 1 ? ' dia' : ' dias') + ' nesta etapa') + (regua != null ? ' · régua de ' + regua + (regua === 1 ? ' dia' : ' dias') : '') + (toque ? ' · ' + toqueDica : '') + '">' + (dias === 0 ? 'hoje' : dias + ' d') + '</span>')
     + '</div>'
     + (l2 ? '<div class="kb7-l2" title="' + esc(sub + (semPino ? ' · sem pino no mapa' : '') + ' · nota ' + nota) + '">' + l2 + '</div>' : '')
     + '<div class="kb7-l3">' + passo
@@ -45628,7 +45637,7 @@ function abrirFichaProspeccaoDrawer(l) {
     + '<div class="fp-grid">'
     +   campo('CNPJ', esc(l.cnpj || ''), 'a fonte desta conta não traz CNPJ')
     +   campo('Abertura', l.data_abertura
-          ? esc(new Date(l.data_abertura).toLocaleDateString('pt-BR'))
+          ? esc(new Date(String(l.data_abertura).length === 10 ? l.data_abertura + 'T12:00:00' : l.data_abertura).toLocaleDateString('pt-BR'))
             + (idadeEmpresa ? ' <small>· ' + esc(idadeEmpresa) + '</small>' : '')
           : null, 'a fonte desta conta não traz data de abertura')
     +   campo('Categoria', esc(prospeccaoRotuloCategoria(l.categoria, l.nome) || ''),
@@ -48151,7 +48160,7 @@ async function carregarUmAUm(r, root, idPrefix) {
   const salvarBtn = root.querySelector(`#${idPrefix}UmAUmSalvar`);
   if (salvarBtn) {
     salvarBtn.addEventListener('click', async () => {
-      const data = root.querySelector(`#${idPrefix}UmAUmData`).value || new Date().toISOString().slice(0, 10);
+      const data = root.querySelector(`#${idPrefix}UmAUmData`).value || dataBRT(new Date());
       const resumo = root.querySelector(`#${idPrefix}UmAUmResumo`).value.trim();
       const compromissosTexto = root.querySelector(`#${idPrefix}UmAUmCompromissos`).value.trim();
       const compromissos = compromissosTexto ? compromissosTexto.split('\n').map(s => s.trim()).filter(Boolean) : [];
@@ -49927,6 +49936,7 @@ GV2.raiz = function () { return document.getElementById('gv2Raiz'); };
 
 /* chamado no fim de aplicarVisaoPorPapel: mostra a casca para o gestor com a flag */
 GV2.ligar = function () {
+  GV2.saindo = false;
   const raiz = GV2.raiz();
   if (!raiz) return;
   const souGestor = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.role === 'manager';
@@ -66456,7 +66466,7 @@ HJ4.por = async function (ref, di) {
   const p = PL.porNoDia(ref, di);
   HJ4.pintarFunil();   /* o "gravando…" aparece já */
   let ok = false;
-  try { ok = await p; } finally { delete st.indo[ref]; }
+  try { ok = await p; } catch (e) { ok = false; PL.toast('Não gravou. Tente de novo.', 'atencao'); } finally { delete st.indo[ref]; }
   if (ok) {
     const rot = PL.rotCurto(F.D.dias[di]);
     st.posted[ref] = { linha: l, rot: rot, di: di, iso: F.D.dias[di].iso, vencido: eraVencido };
