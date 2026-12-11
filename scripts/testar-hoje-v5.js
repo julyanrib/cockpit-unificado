@@ -68,7 +68,7 @@ checar('desfazer só no "sem passo" (no vencido apagaria a tarefa antiga)', /if 
 checar('QUENTE é a regra do Planejamento (quenteCadencia), não o termômetro', /HJ4\.temp = function \(l\) \{ return l && l\.n && GV2\.quenteCadencia\(l\.n\)/.test(hj4) && !/tempFaixa/.test(hj4));
 
 /* ── 3 · o visual que não pode escorregar ── */
-checar('três colunas: 1fr · 370 · 370, e as de 370 encolhem até 300 antes de espremer a do dia', /\.h5-grade\{display:grid;grid-template-columns:minmax\(340px,1fr\) minmax\(300px,370px\) minmax\(300px,370px\);gap:12px;/.test(css));
+checar('três colunas proporcionais (1,4 · 1 · 1, encaixe de 10/12/26), nenhuma abaixo de 300', /\.h5-grade\{display:grid;grid-template-columns:minmax\(340px,1\.4fr\) minmax\(300px,1fr\) minmax\(300px,1fr\);gap:12px;/.test(css));
 checar('menos de 1050 vira duas, menos de 760 vira uma', /@media \(max-width:1050px\)\{\s*\.h5-grade\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\);\}\s*\.h5-dia\{grid-column:1 \/ -1;\}/.test(css) && /@media \(max-width:760px\)\{[\s\S]*\.h5-grade\{grid-template-columns:minmax\(0,1fr\);\}/.test(css));
 const hex = (css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g) || []).filter(function (x) { return x.toLowerCase() !== '#fff'; });
 checar('cor só pelos tokens (claro e escuro saem deles)', !hex.length, 'achei ' + hex.join(', '));
