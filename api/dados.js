@@ -28,6 +28,12 @@ const PLAYBOOK = require('../data/field-sales-playbook.compiled.json');
 const CAPITULO_DE_GESTOR = 'Liderança';
 const PRECIFICACAO = require('../data/precificacao.json');
 const REALIZADO = require('../lib/realizado.js');
+const INSIDE = require('../lib/inside.js');
+/* Quem vê a área Inside enquanto ela é teste, e de quem é o dia mostrado por padrão
+   (Caio Caiado, closer do Inside, owner 92669210 no HubSpot). */
+const INSIDE_TESTE = ['julyan.takeat@gmail.com'];
+const INSIDE_REFERENCIA = '92669210';
+const INSIDE_CACHE = {};
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -85,6 +91,41 @@ module.exports = async function handler(req, res) {
       categorias: (PLAYBOOK.categorias || []).filter(c => c !== CAPITULO_DE_GESTOR)
     });
     return res.status(200).json({ ok: true, playbook: semLideranca, papel: 'rep' });
+  }
+  /* ══ ÁREA INSIDE EM TESTE (11/12/26, Julyan: "quero a aba de inside só no meu login pra
+     ir testando, e já puxe o Caio Caiado como referência") ═══════════════════════════
+     O corte é AQUI: a tela também esconde o botão, mas esconder no navegador não protege
+     nada. Só lê o HubSpot (lib/inside.js). Cache de 60 s por dono para não martelar a API
+     a cada repintura. */
+  if (req.query && req.query.recurso === 'inside') {
+    if (!INSIDE_TESTE.includes(emailLogado)) return res.status(403).json({ erro: 'A área Inside ainda está em teste.' });
+    const hsToken = process.env.HUBSPOT_TOKEN;
+    if (!hsToken) return res.status(503).json({ erro: 'Servidor sem HUBSPOT_TOKEN.' });
+    const ownerId = /^\d+$/.test(String(req.query.owner || '')) ? String(req.query.owner) : INSIDE_REFERENCIA;
+    const guardado = INSIDE_CACHE[ownerId];
+    if (guardado && Date.now() - guardado.em < 60000 && req.query.fresco !== '1') {
+      return res.status(200).json(Object.assign({ ok: true, cache: true }, guardado.dados));
+    }
+    const hsSearch = async (tipo, body) => {
+      const r = await fetch('https://api.hubapi.com/crm/v3/objects/' + tipo + '/search', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + hsToken, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      if (!r.ok) throw new Error('HubSpot ' + tipo + ' respondeu ' + r.status);
+      return r.json();
+    };
+    const hsGet = async caminho => {
+      const r = await fetch('https://api.hubapi.com' + caminho, { headers: { Authorization: 'Bearer ' + hsToken } });
+      if (!r.ok) throw new Error('HubSpot ' + r.status);
+      return r.json();
+    };
+    try {
+      const dados = await INSIDE.diaDoCloser(hsSearch, hsGet, ownerId, Date.now());
+      dados.medidoEm = new Date().toISOString();
+      INSIDE_CACHE[ownerId] = { em: Date.now(), dados };
+      return res.status(200).json(Object.assign({ ok: true }, dados));
+    } catch (e) {
+      return res.status(502).json({ erro: 'Não foi possível ler o HubSpot agora: ' + e.message });
+    }
   }
   if (req.query && req.query.recurso === 'precificacao') {
     return res.status(200).json({ ok: true, precificacao: PRECIFICACAO });
