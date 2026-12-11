@@ -1,16 +1,15 @@
-// scripts/testar-inside.js — a área Inside (lib/inside.js + o corte em api/dados.js).
+// scripts/testar-inside.js — a área Inside (lib/inside.mjs, que a Edge cockpit-inside do APP importa).
 //
 // Prova, com um HubSpot de mentira que responde negócios conhecidos:
 //   1. lead = negócio criado no dia, sem Prospecta IA, sem TESTE e sem UPSELL;
 //   2. conversa = entrou em Oportunidade; demo = entrou em Demonstração (o Inside não marca
 //      demo como reunião); cliente = a PRIMEIRA entrada em Ganho/Onboarding cair na janela;
 //   3. a squad só conta venda do mês (Onboarding em dezembro de um Ganho de novembro não conta);
-//   4. o servidor recusa quem não está na lista de teste, ANTES de ler o HubSpot.
+//   4. o módulo só lê: nenhum PATCH/PUT/DELETE.
 // Rode: node scripts/testar-inside.js
 
 const fs = require('fs');
 const path = require('path');
-const INSIDE = require('../lib/inside.js');
 
 let falhas = 0;
 const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA') + ' ' + msg); if (!cond) falhas++; };
@@ -70,6 +69,7 @@ const hsGet = async caminho => {
 };
 
 (async () => {
+  const INSIDE = await import('../lib/inside.mjs');
   const d = await INSIDE.diaDoCloser(hsSearch, hsGet, CAIO, AGORA);
 
   ok(d.hoje.leads === 3, 'leads de hoje = 3 (sem Prospecta, sem TESTE, sem UPSELL): ' + d.hoje.leads);
@@ -97,14 +97,7 @@ const hsGet = async caminho => {
   ok(J.uteis === 23 && J.uteisAteHoje === 9, 'dezembro/26: 23 dias úteis, hoje é o 9º: ' + J.uteis + ' / ' + J.uteisAteHoje);
   ok(new Date(J.hoje).toISOString() === '2026-12-11T03:00:00.000Z', 'o dia começa à meia-noite de São Paulo');
 
-  // o corte do servidor: a lista e o 403 vêm antes de qualquer leitura do HubSpot
-  const api = fs.readFileSync(path.join(__dirname, '..', 'api', 'dados.js'), 'utf8');
-  const bloco = api.slice(api.indexOf("req.query.recurso === 'inside'"));
-  const i403 = bloco.indexOf('INSIDE_TESTE.includes(emailLogado)');
-  const iHs = bloco.indexOf('api.hubapi.com');
-  ok(i403 > 0 && iHs > 0 && i403 < iHs, 'api/dados.js recusa quem não está em INSIDE_TESTE antes de ler o HubSpot');
-  ok(/const INSIDE_TESTE = \['julyan\.takeat@gmail\.com'\];/.test(api), 'só o login do Julyan está na lista de teste');
-  ok(!/method: '(PATCH|PUT|DELETE)'/.test(fs.readFileSync(path.join(__dirname, '..', 'lib', 'inside.js'), 'utf8')), 'lib/inside.js não escreve no HubSpot');
+  ok(!/method: '(PATCH|PUT|DELETE)'/.test(fs.readFileSync(path.join(__dirname, '..', 'lib', 'inside.mjs'), 'utf8')), 'lib/inside.js não escreve no HubSpot');
 
   console.log(falhas ? '\n' + falhas + ' falha(s).' : '\nÁrea Inside: tudo certo.');
   process.exit(falhas ? 1 : 0);
