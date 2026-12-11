@@ -76956,6 +76956,8 @@ INS.num = function (n) { return n == null ? '—' : Number(n).toLocaleString('pt
 INS.reais = function (n) { return n == null ? null : 'R$ ' + Math.round(n).toLocaleString('pt-BR'); };
 INS.pct = function (a, b) { return b ? Math.max(0, Math.min(100, Math.round(100 * a / b))) : 0; };
 INS.ini = function (nome) { return String(nome || '?').split(' ').filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); };
+/* empate divide a posição: quem tem 4 empatado com o 4º é 4º, não 5º */
+INS.posicao = function (r, x) { return 1 + r.filter(function (o) { return o.clientes > x.clientes; }).length; };
 INS.primeiro = function (nome) { return nome ? String(nome).split(' ')[0] : null; };
 
 INS.abrir = function () {
@@ -76972,7 +76974,8 @@ INS.abrir = function () {
   INS.pintar();
   INS.carregar(false);
   clearInterval(INS.timer);
-  INS.timer = setInterval(function () { INS.carregar(false); }, 90000);
+  /* 5 min: a cota de busca do HubSpot é da conta inteira (429 em 11/12) */
+  INS.timer = setInterval(function () { INS.carregar(false); }, 300000);
   clearInterval(INS.tic);
   INS.tic = setInterval(function () { if (INS.aba === 'dia' && INS.dados && INS.dados.leadNovo) INS.pintar(); }, 1000);
 };
@@ -77109,12 +77112,12 @@ INS.squadHTML = function (d) {
   if (eu >= 3) mostrar.push(r[eu]);
   const cores = ['#B7791F', '#8A8A8A', '#9A5B13'];
   const lin = mostrar.map(function (x) {
-    const pos = r.indexOf(x) + 1;
+    const pos = INS.posicao(r, x);
     const nome = x.eu ? 'Você' : (INS.primeiro(x.nome) || 'Closer');
     return '<div class="ins-pd' + (x.eu ? ' is-eu' : '') + '"><span class="pos" style="color:' + (cores[pos - 1] || '#9E9E9E') + '">' + pos + '</span><span class="ins-av" style="background:' + (x.eu ? '#D40000' : '#191919') + '">' + INS.e(INS.ini(x.eu ? d.nome : x.nome)) + '</span><b>' + INS.e(nome) + '</b><em>' + x.clientes + '</em></div>';
   }).join('');
   const meu = eu >= 0 ? r[eu].clientes : 0;
-  return '<div class="ins-card" style="display:flex;flex-direction:column"><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'A squad no mês</h2>' + (eu >= 0 ? '<span class="ins-tag is-ouro">' + (eu + 1) + 'º lugar</span>' : '') + '</div>'
+  return '<div class="ins-card" style="display:flex;flex-direction:column"><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'A squad no mês</h2>' + (eu >= 0 ? '<span class="ins-tag is-ouro">' + INS.posicao(r, r[eu]) + 'º lugar</span>' : '') + '</div>'
     + '<div class="ins-total"><b>' + d.squad.clientesMes + '</b><span class="ins-mini">clientes do Inside · meta ' + INS.META_SQUAD_MES + '</span></div>'
     + '<div class="ins-barra"><u style="width:' + INS.pct(d.squad.clientesMes, INS.META_SQUAD_MES) + '%;background:#17703F"></u></div>'
     + '<div class="ins-mini" style="margin:14px 0 6px">Quem mais trouxe cliente · só o total de cada um</div>'
@@ -77141,7 +77144,7 @@ INS.vitoriasHTML = function (d) {
   const euI = r.findIndex(function (x) { return x.eu; });
   const visiveis = r.slice(0, 3).concat(euI >= 3 ? [r[euI]] : []);
   const lista = visiveis.map(function (x) {
-    const i = r.indexOf(x);
+    const i = INS.posicao(r, x) - 1;
     return '<div class="ins-pd' + (x.eu ? ' is-eu' : '') + '"><span class="pos">' + (i + 1) + '</span><span class="ins-av" style="background:' + (x.eu ? '#D40000' : '#191919') + '">' + INS.e(INS.ini(x.eu ? d.nome : x.nome)) + '</span><b>' + INS.e(x.eu ? 'Você' : (x.nome || 'Closer')) + '</b><em>' + x.clientes + '</em></div>';
   }).join('');
   const C7 = [
