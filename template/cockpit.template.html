@@ -5011,6 +5011,23 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
   .pc9-editar,.pc9e-voltar{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:600 13px var(--font-body);color:var(--ink);cursor:pointer;}
   .pc9-editar:hover,.pc9e-voltar:hover{background:var(--panel2);}
   .pc9-grade{display:flex;gap:24px;align-items:flex-start;}
+  /* PROPOSTA FORMAL (11/12/26): as duas sub-abas e a tela do documento. Só tokens do Cockpit. */
+  .pc9-vistas{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);align-self:flex-start;}
+  .pc9-vista{min-height:40px;padding:0 18px;border:0;border-radius:9px;background:transparent;font:600 14px var(--font-body);color:var(--ink-2,var(--ink));cursor:pointer;}
+  .pc9-vista.is-on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow-sm);}
+  .pc9f .pc9-esq{flex:0 0 360px;display:flex;flex-direction:column;gap:16px;min-width:0;}
+  .pc9f-dir{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;}
+  .pc9f-campo{display:flex;flex-direction:column;gap:6px;}
+  .pc9f-campo span{font:600 12px var(--font-body);color:var(--ink-2,var(--ink));}
+  .pc9f-campo input,.pc9f-campo textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:400 14px var(--font-body);color:var(--ink);box-sizing:border-box;resize:vertical;}
+  .pc9f-campo input:focus,.pc9f-campo textarea:focus{outline:2px solid var(--pc9-verm);outline-offset:1px;}
+  .pc9f-linha{margin:0;font:400 14px var(--font-body);color:var(--ink);}
+  .pc9f-acoes{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .pc9f-pdf{min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--pc9-verm);color:#fff;font:700 15px var(--font-body);cursor:pointer;}
+  .pc9f-pdf:hover{background:var(--pc9-verm-esc);}
+  .pc9f-dica{font:400 13px var(--font-body);color:var(--ink-2,var(--ink));flex:1;min-width:200px;}
+  .pc9f-previa{position:relative;overflow:hidden;border-radius:12px;background:#E9E7E4;}
+  .pc9f-previa iframe{border:0;display:block;transform-origin:0 0;background:#E9E7E4;}
   .pc9-esq{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:20px;}
   .pc9-dir{flex:none;width:540px;position:sticky;top:16px;}
   /* ══ DAILY v3 (handoff "Conduzir a Daily v3", 03/11/26) — tokens só da camada; escuro nesta fase ══ */
@@ -5523,6 +5540,7 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
   }
   @media (max-width:1050px){
     .pc9-grade{flex-direction:column;}
+    .pc9f .pc9-esq,.pc9f-dir{flex:none;width:100%;}
     .pc9-dir{width:100%;position:static;}
     .pc9-doca{position:static;display:flex;padding:14px;box-shadow:none;}
     .pc9-doca > .pc9-acoes-sec{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -23225,6 +23243,8 @@ function pc9TelaHTML() {
     + '<div class="pc9-topo is-calc"><div><h1 class="pc9-h1">Calculadora de Planos</h1>'
     + '<p class="pc9-sub">Simule a proposta comercial do cliente em tempo real</p></div>'
     + (pc9EhGestor() ? '<button type="button" class="pc9-editar" id="pc9Editar">Editar preços e planos</button>' : '') + '</div>'
+    + pc9fVistasHTML()
+    + (PC9.vista === 'formal' ? pc9FormalHTML() + '</div>' : (''
     + pc9PromoHTML()
     + '<div class="pc9-grade"><div class="pc9-esq">' + pc9ConfigHTML() + '</div>'
     /* O ENVIO LOGO ABAIXO DA PROPOSTA (30/11/26, Julyan: "esse botão de whatsapp tem que estar logo embaixo da
@@ -23245,8 +23265,268 @@ function pc9TelaHTML() {
     + (prcModoCliente ? '<div class="pc9-cliente"><div class="pc9-cliente-peca">' + pc9PropostaHTML().replace('id="pc9Proposta"', 'id="pc9PropostaCliente"') + '</div>'
       + '<div class="pc9-cliente-acoes"><button type="button" id="prcCopiarPng" class="pc9-cliente-copiar">Copiar PNG para colar no WhatsApp</button>'
       + '<button type="button" id="prcSairModoCliente" class="pc9-cliente-sair">Voltar (Esc)</button></div></div>' : '')
-    + '</div>';
+    + '</div>'));
 }
+
+/* ══ PROPOSTA FORMAL (11/12/26) ═══════════════════════════════════════════════════════
+   Pedido do Julyan: "na aba proposta quero ter uma sub aba com uma proposta formal,
+   descrevendo tudo, com identidade visual, a logo nova... para aqueles clientes formais".
+   A Calculadora continua sendo a fonte do plano, do valor e dos adicionais: a sub-aba
+   lê o mesmo PC9.estado e o mesmo pc9Calcular, então o PDF nunca diz um preço que a
+   tela não diz. O documento é uma página A4 inteira, com CSS próprio, montada como texto:
+   a prévia é um iframe com ela e o "Baixar PDF" abre a mesma página e chama a impressão
+   (Salvar como PDF). Os textos sobre a Takeat vêm do site takeat.app, lido em 11/12/26:
+   +4.500 restaurantes, +1.400 cidades, 4,9 em +130 mil avaliações, implantação assistida
+   de 7 a 14 dias, suporte 7 dias por semana, maquininhas integradas. Nada de preço no
+   código: tudo vem de pricing_config, como na Calculadora. */
+/* PC9F-INICIO */
+const PC9F_LOGO = '<svg role="img" aria-label="Takeat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 57"><path fill="currentColor" d="M14.01 55.26L22.68 55.26C23.80 55.26 24.70 54.33 24.64 53.20C24.50 50.63 24.37 45.94 24.30 44.37C29.99 42.73 36.29 39.83 36.29 32.28C36.29 31.74 36.34 31.27 36.28 30.90L35.15 1.94C35.11 1.12 34.70 0.28 33.90 0.28L28.38 0.21L28.32 0.23C27.83 0.39 27.49 0.85 27.51 1.37L28.03 26.81C28.03 26.99 27.96 27.16 27.83 27.29C27.71 27.41 27.58 27.51 27.37 27.48L22.96 27.45C22.61 27.45 22.31 27.16 22.31 26.80L22.15 5.72C22.15 5.34 21.97 5.00 21.66 4.78C21.38 4.57 21.03 4.50 20.69 4.59L15.36 4.43L15.29 4.45C14.81 4.61 14.48 5.05 14.48 5.56L14.33 26.79C14.32 27.15 14.03 27.44 13.67 27.44L9.27 27.44C9.09 27.44 8.93 27.38 8.80 27.25C8.68 27.12 8.61 26.95 8.61 26.78L8.98 9.95C8.99 9.57 8.82 9.21 8.51 8.98C8.23 8.77 7.86 8.70 7.53 8.79L2.29 8.66L2.23 8.69C1.76 8.83 1.44 9.26 1.42 9.75L0.38 30.75C0.31 31.22 0.27 31.72 0.27 32.29C0.27 32.37 0.27 32.46 0.28 32.54L0.29 32.66L0.27 33.15L0.32 33.38L0.34 33.40C0.90 40.15 6.69 42.76 12.38 44.39C12.32 45.95 12.19 50.63 12.05 53.20C11.99 54.33 12.89 55.26 14.01 55.26Z"/><path fill="currentColor" d="M72.36 46.29C71.92 46.33 71.55 46.36 71.39 46.36C69.63 46.36 68.32 45.93 67.44 45.05C66.56 44.17 66.12 42.83 66.12 41.01L66.12 37.70L66.12 20.29L72.32 20.29C73.68 20.29 74.79 19.19 74.79 17.83L74.79 14.60C74.79 13.24 73.68 12.14 72.32 12.14L66.12 12.14L66.12 2.69C66.12 1.32 65.01 0.21 63.64 0.21L57.14 0.21C55.77 0.21 54.66 1.32 54.66 2.69L54.66 12.14L50.34 12.14C49.58 12.14 48.97 12.75 48.97 13.51L48.97 18.92C48.97 19.67 49.58 20.29 50.34 20.29L54.66 20.29L54.66 38.72L54.66 43.39C54.66 47.64 55.75 50.82 57.93 52.94C60.11 55.07 63.29 56.13 67.48 56.13C68.84 56.13 70.16 56.04 71.43 55.88L71.47 55.87C73.47 55.60 74.96 53.90 74.96 51.88L74.96 48.62C74.96 47.23 73.75 46.14 72.36 46.29Z"/><path fill="currentColor" d="M102.14 36.64L94.76 37.70C92.77 37.93 91.33 38.48 90.42 39.36C89.52 40.23 89.07 41.41 89.07 42.88C89.07 44.47 89.53 45.70 90.47 46.57C91.40 47.45 92.69 47.89 94.33 47.89C95.86 47.89 97.19 47.58 98.32 46.96C99.45 46.34 100.37 45.44 101.08 44.28C101.79 43.12 102.14 41.72 102.14 40.08L102.14 36.64ZM109.19 15.45C112.08 18.11 113.53 22.10 113.53 27.42L113.53 52.31C113.53 54.00 112.16 55.37 110.47 55.37L107.92 55.37C106.23 55.37 104.86 54.00 104.86 52.31L105.05 50.55C105.21 49.77 103.95 49.42 103.59 50.02C102.51 51.77 100.96 53.23 98.92 54.39C96.88 55.55 94.27 56.13 91.10 56.13C88.33 56.13 85.95 55.63 83.97 54.64C81.99 53.65 80.50 52.27 79.51 50.48C78.52 48.70 78.02 46.62 78.02 44.24C78.02 40.56 79.18 37.61 81.51 35.41C83.83 33.20 87.39 31.73 92.21 30.99L99.75 29.93C101.12 29.74 102.14 28.56 102.14 27.17C102.14 24.68 101.62 22.84 100.57 21.65C99.52 20.46 97.98 19.87 95.94 19.87C93.85 19.87 92.28 20.45 91.23 21.61C90.51 22.41 90.02 23.49 89.77 24.85C89.56 25.99 88.56 26.83 87.40 26.83L81.27 26.83C79.82 26.83 78.69 25.56 78.87 24.12C79.34 20.40 80.83 17.48 83.33 15.36C86.42 12.76 90.74 11.46 96.28 11.46C102.00 11.46 106.31 12.79 109.19 15.45Z"/><path fill="currentColor" d="M128.08 0.21L121.42 0.21C120.09 0.21 119.02 1.28 119.02 2.61L119.02 51.94C119.02 53.77 120.50 55.26 122.34 55.26L127.16 55.26C128.99 55.26 130.48 53.77 130.48 51.94L130.48 36.24L130.48 30.04L130.48 2.61C130.48 1.28 129.41 0.21 128.08 0.21Z"/><path fill="currentColor" d="M143.35 33.67C142.95 33.07 142.96 32.27 143.39 31.68L153.85 17.02C155.28 14.90 155.59 12.03 153.03 12.03L146.74 12.03C145.04 12.03 143.44 12.86 142.46 14.24C142.46 14.24 138.68 19.57 135.15 24.55C131.56 29.64 131.47 36.41 134.94 41.58L142.55 52.94C143.53 54.39 145.16 55.26 146.91 55.26L153.51 55.26C156.03 55.26 155.70 52.47 154.32 50.37C150.14 43.99 143.35 33.67 143.35 33.67Z"/><path fill="currentColor" d="M180.58 28.70C180.47 27.12 180.27 25.73 179.96 24.58C179.48 22.79 178.77 21.51 177.84 20.71C176.91 19.92 175.67 19.53 174.15 19.53C172.50 19.53 171.19 20.01 170.20 20.97C169.20 21.93 168.46 23.43 167.95 25.47C167.71 26.41 167.53 27.49 167.41 28.70L180.58 28.70ZM189.26 35.58L167.22 35.58C167.30 38.03 167.54 40.04 167.95 41.61C168.46 43.59 169.23 45.05 170.28 45.98C171.33 46.91 172.67 47.38 174.32 47.38C176.18 47.38 177.66 46.82 178.73 45.68C179.57 44.80 180.15 43.65 180.47 42.22C180.64 41.47 181.30 40.93 182.07 40.93L190.10 40.93C191.12 40.93 191.91 41.85 191.73 42.85C191.06 46.60 189.41 49.65 186.76 52.01C183.67 54.76 179.44 56.13 174.06 56.13C169.93 56.13 166.50 55.30 163.78 53.62C161.07 51.95 159.00 49.46 157.58 46.15C156.17 42.84 155.46 38.75 155.46 33.88C155.46 29.01 156.23 24.89 157.75 21.52C159.28 18.15 161.48 15.63 164.34 13.96C167.19 12.29 170.63 11.46 174.65 11.46C178.50 11.46 181.73 12.26 184.34 13.88C186.94 15.49 188.88 17.88 190.15 21.05C191.43 24.23 192.07 28.15 192.06 32.81C192.06 34.34 190.80 35.58 189.26 35.58Z"/><path fill="currentColor" d="M219.79 36.64L212.40 37.70C210.42 37.93 208.97 38.48 208.07 39.36C207.16 40.23 206.71 41.41 206.71 42.88C206.71 44.47 207.18 45.70 208.11 46.57C209.05 47.45 210.33 47.89 211.97 47.89C213.50 47.89 214.83 47.58 215.97 46.96C217.10 46.34 218.02 45.44 218.73 44.28C219.43 43.12 219.79 41.72 219.79 40.08L219.79 36.64ZM226.84 15.45C229.73 18.11 231.17 22.10 231.17 27.42L231.17 53.05C231.17 54.33 230.13 55.37 228.85 55.37L224.82 55.37C223.54 55.37 222.51 54.33 222.51 53.05L222.51 52.31L222.69 50.55C222.86 49.77 221.60 49.42 221.23 50.02C220.16 51.77 218.60 53.23 216.56 54.39C214.52 55.55 211.92 56.13 208.75 56.13C205.97 56.13 203.60 55.63 201.61 54.64C199.63 53.65 198.15 52.27 197.15 50.48C196.16 48.70 195.67 46.62 195.67 44.24C195.67 40.56 196.83 37.61 199.15 35.41C201.47 33.20 205.04 31.73 209.85 30.99L217.39 29.93C218.77 29.74 219.79 28.56 219.79 27.17C219.79 24.68 219.26 22.84 218.22 21.65C217.17 20.46 215.63 19.87 213.59 19.87C211.49 19.87 209.92 20.45 208.88 21.61C208.20 22.36 207.72 23.36 207.46 24.60C207.19 25.88 206.10 26.83 204.78 26.83L199.27 26.83C197.63 26.83 196.32 25.39 196.56 23.78C197.07 20.22 198.55 17.41 200.98 15.36C204.06 12.76 208.38 11.46 213.93 11.46C219.65 11.46 223.95 12.79 226.84 15.45Z"/><path fill="currentColor" d="M259.05 51.88C259.05 53.90 257.56 55.60 255.56 55.87L255.52 55.88C254.25 56.05 252.93 56.13 251.57 56.13C247.38 56.13 244.20 55.07 242.02 52.95C239.84 50.82 238.75 47.64 238.75 43.39L238.75 38.72L238.75 21.38C238.75 20.78 238.26 20.29 237.66 20.29L235.32 20.29C234.07 20.29 233.06 19.28 233.06 18.02L233.06 14.40C233.06 13.15 234.07 12.14 235.32 12.14L237.66 12.14C238.26 12.14 238.75 11.65 238.75 11.05L238.75 2.66C238.75 1.30 239.85 0.21 241.20 0.21L247.76 0.21C249.12 0.21 250.21 1.30 250.21 2.66L250.21 11.05C250.21 11.65 250.70 12.14 251.30 12.14L256.61 12.14C257.86 12.14 258.88 13.15 258.88 14.40L258.88 18.02C258.88 19.28 257.86 20.29 256.61 20.29L251.30 20.29C250.70 20.29 250.21 20.78 250.21 21.38L250.21 37.70L250.21 41.01C250.21 42.83 250.65 44.17 251.53 45.05C252.41 45.93 253.72 46.36 255.48 46.36C255.64 46.36 256.01 46.33 256.45 46.29C257.84 46.14 259.05 47.23 259.05 48.62L259.05 51.88Z"/></svg>';
+function pc9fEstado() {
+  if (!PC9.formal) PC9.formal = { restaurante: '', razao: '', cnpj: '', responsavel: '', cidade: '', validade: 7, obs: '' };
+  const f = PC9.formal;
+  if (!f.restaurante && precificacaoEstado && precificacaoEstado.cliente) f.restaurante = precificacaoEstado.cliente;
+  return f;
+}
+function pc9fDataLonga(d) {
+  return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: 'long', year: 'numeric' });
+}
+function pc9fNumero(f) {
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).replace(/-/g, '');
+  let h = 0; String(f.restaurante || 'takeat').split('').forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 46656; });
+  return 'TK-' + hoje + '-' + h.toString(36).toUpperCase().padStart(3, '0');
+}
+function pc9fVistasHTML() {
+  const v = PC9.vista === 'formal' ? 'formal' : 'calc';
+  const b = function (id, txt) {
+    return '<button type="button" role="tab" class="pc9-vista prc5-toque' + (v === id ? ' is-on' : '') + '" data-pc9-vista="' + id + '" aria-selected="' + (v === id) + '">' + txt + '</button>';
+  };
+  return '<div class="pc9-vistas" role="tablist" aria-label="Tipo de proposta">' + b('calc', 'Calculadora') + b('formal', 'Proposta formal') + '</div>';
+}
+
+/* O documento que vai ao cliente: capa, quem é a Takeat, a solução, o investimento e o aceite. */
+function pc9fDocumentoHTML() {
+  const cfg = PC9.cfg, e = PC9.estado, f = pc9fEstado();
+  const c = pc9Calcular(cfg, e);
+  const hoje = new Date();
+  const validade = new Date(hoje.getTime() + Math.max(1, Number(f.validade) || 7) * 86400000);
+  const cliente = String(f.restaurante || '').trim() || 'seu restaurante';
+  const consultor = (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.nome) || '';
+  const emailConsultor = (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.email) || '';
+  const dor = typeof prcDor === 'function' ? prcDor() : null;
+  const secoes = pc9FuncionalidadesDoPlano(cfg.funcionalidades, { tier: c.tier, tipoPlano: e.tipoPlano });
+  const extras = c.adicionaisDetail.filter(function (a) { return !a.included; });
+  const inclusos = c.adicionaisDetail.filter(function (a) { return a.included; });
+  const numero = pc9fNumero(f);
+  const rodape = function (n) {
+    return '<footer class="rp"><span>Takeat Tecnologia LTDA · takeat.app · atendimento@takeat.app</span><span>Proposta ' + esc(numero) + ' · ' + n + '</span></footer>';
+  };
+  const meta = function (k, v) { return v ? '<div class="mt"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>' : ''; };
+
+  const capa = '<section class="pg capa"><div class="capa-faixa"><div class="logo branco">' + PC9F_LOGO + '</div>'
+    + '<p class="capa-k">Proposta comercial</p>'
+    + '<h1>Takeat para ' + esc(cliente) + '</h1>'
+    + '<p class="capa-sub">Do pedido à gestão: o sistema completo, com inteligência artificial, para o seu restaurante.</p></div>'
+    + '<div class="capa-meta">'
+    + meta('Proposta nº', numero) + meta('Emitida em', pc9fDataLonga(hoje)) + meta('Válida até', pc9fDataLonga(validade))
+    + meta('Preparada para', String(f.razao || '').trim() || cliente) + meta('CNPJ', String(f.cnpj || '').trim())
+    + meta('Aos cuidados de', String(f.responsavel || '').trim()) + meta('Cidade', String(f.cidade || '').trim())
+    + meta('Consultor Takeat', consultor) + meta('Contato', emailConsultor)
+    + '</div>'
+    + '<div class="capa-pe"><div class="selo"><b>+4.500</b><span>restaurantes ativos</span></div><div class="selo"><b>+1.400</b><span>cidades atendidas</span></div>'
+    + '<div class="selo"><b>4,9</b><span>de 5 em +130 mil avaliações</span></div><div class="selo"><b>7 dias</b><span>por semana de suporte humano</span></div></div>'
+    + rodape(1) + '</section>';
+
+  const pilar = function (t, d) { return '<div class="pl"><h3>' + t + '</h3><p>' + d + '</p></div>'; };
+  const sobre = '<section class="pg"><header class="cab"><div class="logo">' + PC9F_LOGO + '</div><span>01 · Quem somos</span></header>'
+    + '<h2>Menos sistemas, mais lucro</h2>'
+    + '<p class="lead">A Takeat nasceu da frustração de um dono de restaurante que não aguentava mais gerenciar quatro sistemas que não conversavam entre si. '
+    + 'Hoje é o ecossistema que mais de 4.500 restaurantes, em mais de 1.400 cidades, usam para crescer com menos esforço: PDV, delivery, cardápio digital, CRM e financeiro num sistema só, '
+    + 'deixando mais tempo para cuidar da comida e do cliente.</p>'
+    + (dor ? '<div class="dor"><span>O que você nos contou</span><b>' + esc(dor.nome) + '</b><p>Esta proposta foi montada para resolver esse ponto da sua operação, com os recursos descritos a seguir.</p></div>' : '')
+    + '<h3 class="sec">Por que a Takeat</h3><div class="pls">'
+    + pilar('Tudo em um só sistema', 'Salão, balcão, delivery próprio e marketplaces (iFood, 99Food e Keeta), cozinha, estoque e financeiro conversando entre si, sem retrabalho.')
+    + pilar('Inteligência artificial no dia a dia', 'A TEKA atende seus clientes no WhatsApp 24 horas e o Agente Financeiro explica os seus números em português, com insights direto na DRE.')
+    + pilar('Implantação assistida', 'Um especialista configura a Takeat e treina a sua equipe. A implantação acontece em 7 a 14 dias, no ritmo da sua operação.')
+    + pilar('Suporte 100% humanizado', 'Atendimento 7 dias por semana, no chat e no WhatsApp, com gente que entende de restaurante.')
+    + pilar('Integrado ao que você já usa', 'Maquininhas Stone, Getnet, Rede, PagBank e Cielo, nota fiscal NFC-e e NF-e e os principais marketplaces de delivery.')
+    + pilar('Cresce junto com você', 'Totem, tablet de mesa, fiscal ou mais lojas entram no plano quando chegar a hora, sem trocar de sistema.')
+    + '</div>' + rodape(2) + '</section>';
+
+  const colunas = pc9DividirEmColunas(secoes);
+  const lista = function (s) { return '<div class="fs"><h4>' + esc(s.title) + '</h4><ul>' + s.items.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>'; };
+  const solucao = '<section class="pg"><header class="cab"><div class="logo">' + PC9F_LOGO + '</div><span>02 · Solução proposta</span></header>'
+    + '<h2>Plano ' + esc(c.tierData.name) + '</h2>'
+    + '<p class="lead">' + esc(c.plano.label) + ' · ' + esc(c.periodo.label) + '. Abaixo, tudo o que está incluído para ' + esc(cliente) + ', com usuários ilimitados.</p>'
+    + '<div class="fcols"><div>' + colunas[0].map(lista).join('') + '</div><div>' + colunas[1].map(lista).join('') + '</div></div>'
+    + (inclusos.length ? '<h3 class="sec">Já incluído no plano</h3><ul class="tags">' + inclusos.map(function (a) { return '<li>' + esc(a.name) + '</li>'; }).join('') + '</ul>' : '')
+    + (extras.length ? '<h3 class="sec">Recursos adicionais contratados</h3><ul class="tags is-ad">' + extras.map(function (a) { return '<li>' + esc(a.name) + (a.perUnit && a.qty > 1 ? ' (' + a.qty + 'x)' : '') + '</li>'; }).join('') + '</ul>' : '')
+    + rodape(3) + '</section>';
+
+  const linha = function (nome, det, valor) { return '<tr><td><b>' + esc(nome) + '</b>' + (det ? '<span>' + esc(det) + '</span>' : '') + '</td><td>' + valor + '</td></tr>'; };
+  const descontoPlano = c.planMonthly < c.basePrice ? 'de ' + pc9BRL(c.basePrice) + ' por ' : '';
+  let pagamento;
+  if (c.periodo.creditCard) pagamento = c.periodo.months + 'x de ' + pc9BRL(c.totalMonthly) + ' no cartão de crédito, total de ' + pc9BRL(c.totalContract) + ' pelo período de ' + c.periodo.months + ' meses.';
+  else if (c.periodo.months > 1) pagamento = pc9BRL(c.totalMonthly) + ' por mês, total de ' + pc9BRL(c.totalContract) + ' pelo período de ' + c.periodo.months + ' meses.';
+  else pagamento = 'Mensalidade de ' + pc9BRL(c.totalMonthly) + '.';
+  const passo = function (n, t, d) { return '<li><i>' + n + '</i><div><b>' + t + '</b><span>' + d + '</span></div></li>'; };
+  const obs = String(f.obs || '').trim();
+  const investimento = '<section class="pg"><header class="cab"><div class="logo">' + PC9F_LOGO + '</div><span>03 · Investimento</span></header>'
+    + '<h2>Investimento</h2>'
+    + (c.periodo.promo ? '<p class="promo">' + esc(c.periodo.selo || 'Condição promocional') + '</p>' : '')
+    + '<table class="inv"><thead><tr><th>Item</th><th>Valor mensal</th></tr></thead><tbody>'
+    + linha('Plano ' + c.tierData.name, c.plano.label + ' · ' + c.periodo.label, (descontoPlano ? '<s>' + pc9BRL(c.basePrice) + '</s> ' : '') + pc9BRL(c.planMonthly))
+    + extras.map(function (a) { return linha(a.name + (a.perUnit && a.qty > 1 ? ' (' + a.qty + 'x)' : ''), 'Recurso adicional', pc9BRL(a.monthly)); }).join('')
+    + '</tbody><tfoot><tr><td>Total mensal</td><td>' + pc9BRL(c.totalMonthly) + '</td></tr></tfoot></table>'
+    + '<div class="pgto"><div><span>Forma de pagamento</span><b>' + esc(pagamento) + '</b></div>'
+    + (c.economia > 0 ? '<div class="eco"><span>Sua economia no período</span><b>' + pc9BRL(c.economia) + '</b></div>' : '') + '</div>'
+    + '<h3 class="sec">Condições</h3><ul class="cond">'
+    + '<li>Valores em reais. Esta proposta é válida até ' + esc(pc9fDataLonga(validade)) + '.</li>'
+    + '<li>Implantação assistida por um especialista Takeat, com configuração do sistema e treinamento da equipe. Prazo combinado conforme a operação.</li>'
+    + '<li>Suporte humanizado 7 dias por semana, no chat e no WhatsApp.</li>'
+    + '<li>Novos recursos e lojas podem ser incluídos a qualquer momento, com o valor revisto na mesma proporção.</li>'
+    + (obs ? '<li>' + esc(obs) + '</li>' : '')
+    + '</ul>'
+    + '<h3 class="sec">Próximos passos</h3><ol class="passos">'
+    + passo(1, 'Aceite', 'Assinatura desta proposta.') + passo(2, 'Cadastro', 'Dados do restaurante e da cobrança.')
+    + passo(3, 'Implantação', 'Configuração e treinamento com o especialista.') + passo(4, 'No ar', 'Sua operação rodando na Takeat.') + '</ol>'
+    + '<div class="aceite"><div><i></i><b>' + esc(String(f.razao || '').trim() || cliente) + '</b><span>' + esc(String(f.responsavel || '').trim() || 'Contratante') + '</span></div>'
+    + '<div><i></i><b>Takeat Tecnologia LTDA</b><span>' + esc(consultor || 'Consultor Takeat') + '</span></div></div>'
+    + rodape(4) + '</section>';
+
+  const css = '@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#E9E7E4}'
+    + 'body{font:400 10.5pt/1.55 Inter,system-ui,sans-serif;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.pg{width:210mm;min-height:297mm;margin:0 auto 8mm;background:#fff;padding:18mm 18mm 24mm;position:relative;break-after:page;box-shadow:0 2px 14px rgba(0,0,0,.08)}'
+    + '.pg:last-child{break-after:auto}'
+    + '.logo svg{height:22px;width:auto;display:block;color:#D40000}.logo.branco svg{color:#fff;height:34px}'
+    + 'h1,h2,h3,h4{font-family:Poppins,Inter,sans-serif;margin:0;color:#1a1a1a}'
+    + '.capa{padding:0;display:flex;flex-direction:column}'
+    + '.capa-faixa{background:#C8131B;background:linear-gradient(135deg,#D40000 0%,#9D0207 100%);color:#fff;padding:26mm 18mm 22mm;border-radius:0 0 0 28mm}'
+    + '.capa-k{margin:22mm 0 4mm;font:600 10pt Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.85}'
+    + '.capa h1{color:#fff;font-weight:800;font-size:30pt;line-height:1.12;letter-spacing:-.01em}'
+    + '.capa-sub{margin:6mm 0 0;font-size:12.5pt;max-width:140mm;opacity:.92}'
+    + '.capa-meta{display:grid;grid-template-columns:1fr 1fr;gap:5mm 10mm;padding:14mm 18mm 0}'
+    + '.mt span{display:block;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#71717A}.mt b{font:600 11pt Poppins,Inter,sans-serif;color:#1a1a1a}'
+    + '.capa-pe{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin:auto 18mm 22mm;padding-top:10mm;border-top:1px solid #EEE}'
+    + '.selo b{display:block;font:800 17pt Poppins,Inter,sans-serif;color:#D40000}.selo span{font-size:8.5pt;color:#52525B}'
+    + '.cab{display:flex;justify-content:space-between;align-items:center;padding-bottom:5mm;margin-bottom:9mm;border-bottom:2px solid #D40000}'
+    + '.cab span{font:600 8.5pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#71717A}'
+    + 'h2{font-size:22pt;font-weight:800;letter-spacing:-.01em;margin-bottom:4mm}'
+    + '.lead{font-size:11.5pt;color:#3F3F46;margin:0 0 7mm}'
+    + '.sec{font-size:12pt;font-weight:700;margin:8mm 0 4mm;color:#D40000}'
+    + '.dor{background:#FFF4F4;border-left:4px solid #D40000;border-radius:6px;padding:5mm 6mm;margin:0 0 4mm}'
+    + '.dor span{font-size:8pt;letter-spacing:.12em;text-transform:uppercase;color:#9D0207}.dor b{display:block;font:700 13pt Poppins,Inter,sans-serif;margin:1mm 0}.dor p{margin:0;color:#52525B}'
+    + '.pls{display:grid;grid-template-columns:1fr 1fr;gap:5mm}'
+    + '.pl{border:1px solid #EEE;border-radius:10px;padding:5mm;break-inside:avoid}.pl h3{font-size:11pt;margin-bottom:1.5mm}.pl p{margin:0;font-size:9.5pt;color:#52525B}'
+    + '.fcols{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}'
+    + '.fs{break-inside:avoid;margin-bottom:5mm}.fs h4{font-size:9pt;letter-spacing:.08em;text-transform:uppercase;color:#71717A;margin-bottom:1.5mm}'
+    + '.fs ul{list-style:none;margin:0;padding:0}.fs li{position:relative;padding-left:5mm;font-size:9.5pt;margin:.6mm 0}'
+    + '.fs li:before{content:"";position:absolute;left:0;top:1.9mm;width:2.2mm;height:1.2mm;border-left:2px solid #27A84C;border-bottom:2px solid #27A84C;transform:rotate(-45deg)}'
+    + '.tags{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2mm}.tags li{border:1px solid #E4E4E7;border-radius:99px;padding:1mm 3.5mm;font-size:9pt}'
+    + '.tags.is-ad li{border-color:#D40000;color:#9D0207;background:#FFF4F4}'
+    + '.promo{display:inline-block;background:#D40000;color:#fff;font:700 9pt Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;border-radius:99px;padding:1.2mm 4mm;margin:0 0 5mm}'
+    + '.inv{width:100%;border-collapse:collapse;font-size:10.5pt}.inv th{text-align:left;font:600 8pt Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#71717A;padding:0 0 2.5mm;border-bottom:1px solid #E4E4E7}'
+    + '.inv th:last-child,.inv td:last-child{text-align:right;white-space:nowrap}.inv td{padding:3.5mm 0;border-bottom:1px solid #F1F1F1;vertical-align:top}'
+    + '.inv td span{display:block;font-size:8.5pt;color:#71717A}.inv s{color:#A1A1AA;font-size:9pt;margin-right:1.5mm}'
+    + '.inv tfoot td{border:0;padding-top:4mm;font:800 15pt Poppins,Inter,sans-serif;color:#D40000}'
+    + '.pgto{display:flex;gap:5mm;margin-top:5mm}.pgto>div{flex:1;background:#FAFAF9;border:1px solid #EEE;border-radius:10px;padding:4mm 5mm}'
+    + '.pgto span{display:block;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#71717A}.pgto b{font-size:10.5pt}.pgto .eco b{color:#1E8A3E;font:800 14pt Poppins,Inter,sans-serif}'
+    + '.cond{margin:0;padding-left:5mm;font-size:9.5pt;color:#3F3F46}.cond li{margin:1mm 0}'
+    + '.passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}'
+    + '.passos li{display:flex;gap:2.5mm;align-items:flex-start}.passos i{flex:none;width:7mm;height:7mm;border-radius:50%;background:#D40000;color:#fff;font:700 9pt/7mm Poppins,sans-serif;text-align:center;font-style:normal}'
+    + '.passos b{display:block;font-size:9.5pt}.passos span{font-size:8.5pt;color:#71717A}'
+    + '.aceite{display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:16mm;break-inside:avoid}'
+    + '.aceite i{display:block;border-top:1px solid #222;margin-bottom:2mm}.aceite b{display:block;font-size:10pt}.aceite span{font-size:9pt;color:#71717A}'
+    + '.rp{position:absolute;left:18mm;right:18mm;bottom:10mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#A1A1AA}'
+    + '@media print{html,body{background:#fff}.pg{margin:0;box-shadow:none}}';
+  const sty = 'sty' + 'le';
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta Takeat · ' + esc(cliente) + '</title>'
+    + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap">'
+    + '<' + sty + '>' + css + '</' + sty + '></head><body>' + capa + sobre + solucao + investimento + '</body></html>';
+}
+
+/* A tela da sub-aba: os dados que só a proposta formal pede, à esquerda; a prévia do documento, à direita. */
+function pc9FormalHTML() {
+  const f = pc9fEstado();
+  const c = pc9Calcular(PC9.cfg, PC9.estado);
+  const campo = function (id, rot, valor, dica, tipo) {
+    return '<label class="pc9f-campo"><span>' + rot + '</span><input type="' + (tipo || 'text') + '" data-pc9f="' + id + '" value="' + esc(valor == null ? '' : valor) + '" placeholder="' + esc(dica || '') + '"></label>';
+  };
+  return '<div class="pc9-grade pc9f"><div class="pc9-esq">'
+    + '<section class="pc9-card"><h2 class="pc9-h2">Para quem é a proposta</h2>'
+    + '<p class="pc9-envio-sub">Só o nome do restaurante é obrigatório. O que ficar em branco não aparece no documento.</p>'
+    + campo('restaurante', 'Restaurante', f.restaurante, 'Nome do restaurante')
+    + campo('razao', 'Razão social', f.razao, 'Como está no CNPJ')
+    + campo('cnpj', 'CNPJ', f.cnpj, '00.000.000/0000-00')
+    + campo('responsavel', 'Aos cuidados de', f.responsavel, 'Nome e cargo de quem decide')
+    + campo('cidade', 'Cidade', f.cidade, 'Cidade / UF')
+    + campo('validade', 'Validade (dias)', f.validade, '7', 'number')
+    + '<label class="pc9f-campo"><span>Condição específica</span><textarea data-pc9f="obs" rows="3" placeholder="Ex.: implantação em duas lojas na mesma semana">' + esc(f.obs || '') + '</textarea></label>'
+    + '</section>'
+    + '<section class="pc9-card pc9f-resumo"><h2 class="pc9-h2">O que vai no documento</h2>'
+    + '<p class="pc9f-linha"><b>Plano ' + esc(c.tierData.name) + '</b> · ' + esc(c.plano.label) + ' · ' + esc(c.periodo.label) + '</p>'
+    + '<p class="pc9f-linha">Total mensal <b>' + pc9BRL(c.totalMonthly) + '</b></p>'
+    + '<p class="pc9-envio-sub">Plano, período e adicionais vêm da Calculadora. Para mudar, volte a ela: a proposta formal acompanha.</p>'
+    + '<button type="button" class="pc9-editar prc5-toque" data-pc9-vista="calc">Ajustar plano na Calculadora</button></section>'
+    + '</div><div class="pc9-dir pc9f-dir">'
+    + '<div class="pc9f-acoes"><button type="button" class="pc9f-pdf prc5-toque" id="pc9fPdf">Baixar PDF</button>'
+    + '<span class="pc9f-dica">Abre a proposta pronta: escolha "Salvar como PDF" para guardar ou anexar no e-mail.</span></div>'
+    + '<div class="pc9f-previa" id="pc9fPrevia"><iframe id="pc9fFrame" title="Prévia da proposta formal" tabindex="-1"></iframe></div>'
+    + '</div></div>';
+}
+
+/* A prévia é o mesmo documento do PDF, reduzido para caber na coluna. */
+function pc9fPintarPrevia() {
+  const fr = document.getElementById('pc9fFrame'), caixa = document.getElementById('pc9fPrevia');
+  if (!fr || !caixa) return;
+  fr.onload = function () { pc9fAjustarPrevia(); setTimeout(pc9fAjustarPrevia, 400); };
+  fr.srcdoc = pc9fDocumentoHTML();
+}
+function pc9fAjustarPrevia() {
+  const fr = document.getElementById('pc9fFrame'), caixa = document.getElementById('pc9fPrevia');
+  if (!fr || !caixa || !fr.contentDocument || !fr.contentDocument.body) return;
+  /* a página A4 tem 794 px: em coluna larga o documento ocupa a largura e centraliza; em coluna estreita, encolhe */
+  const largura = Math.max(820, caixa.clientWidth), escala = caixa.clientWidth / largura;
+  fr.style.width = largura + 'px';
+  const alto = fr.contentDocument.documentElement.scrollHeight;
+  fr.style.height = alto + 'px';
+  fr.style.transform = 'scale(' + escala + ')';
+  caixa.style.height = Math.ceil(alto * escala) + 'px';
+}
+function pc9fBaixar() {
+  const w = window.open('', '_blank');
+  if (!w) { if (typeof mostrarToast === 'function') mostrarToast('O navegador bloqueou a janela da proposta. Libere pop-ups para o Cockpit e tente de novo.'); return; }
+  w.document.open(); w.document.write(pc9fDocumentoHTML()); w.document.close();
+  const imprimir = function () { try { w.focus(); w.print(); } catch (e) {} };
+  if (w.document.fonts && w.document.fonts.ready) w.document.fonts.ready.then(function () { setTimeout(imprimir, 150); });
+  else setTimeout(imprimir, 800);
+}
+let PC9F_RESIZE = false;
+function pc9fLigar(slot) {
+  slot.querySelectorAll('[data-pc9f]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      const f = pc9fEstado(), k = el.getAttribute('data-pc9f');
+      f[k] = k === 'validade' ? Math.max(1, Math.min(90, Number(el.value) || 7)) : el.value;
+      if (k === 'restaurante' && precificacaoEstado) precificacaoEstado.cliente = el.value;
+      clearTimeout(pc9fLigar.t); pc9fLigar.t = setTimeout(pc9fPintarPrevia, 250);
+    });
+  });
+  const pdf = document.getElementById('pc9fPdf');
+  if (pdf) pdf.addEventListener('click', pc9fBaixar);
+  if (!PC9F_RESIZE) { PC9F_RESIZE = true; window.addEventListener('resize', pc9fAjustarPrevia); }
+  pc9fPintarPrevia();
+}
+function pc9fLigarVistas(slot) {
+  slot.querySelectorAll('[data-pc9-vista]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      PC9.vista = b.getAttribute('data-pc9-vista');
+      renderPrecificacaoConfigurador();
+      const topo = document.querySelector('.pc9-vistas');
+      if (topo && topo.getBoundingClientRect().top < 0) topo.scrollIntoView({ block: 'start' });
+    });
+  });
+}
+/* PC9F-FIM */
 
 function pc9Redesenhar() {
   pc9Sincronizar();
@@ -23615,6 +23895,8 @@ function renderPrecificacaoConfigurador() {
   if (PC9.editando && PC9.rascunho && pc9EhGestor()) { slot.innerHTML = pc9EditorHTML(); pc9LigarEditor(slot); return; }
   slot.innerHTML = pc9TelaHTML();
   pc9Ligar(slot);
+  pc9fLigarVistas(slot);
+  if (PC9.vista === 'formal') { pc9fLigar(slot); return; }
 
   const campoCliente = document.getElementById('prcCliente');
   if (campoCliente) {
