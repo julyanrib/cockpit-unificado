@@ -119,6 +119,21 @@ const hsGet = async caminho => {
   ok(tentativas === 2, 'leadsNovos: depois de um 429, tenta de novo e lê');
   ok(novos.every(n => !/teste|upsell|prospecta/i.test(n.nome)), 'leadsNovos sem TESTE, upsell e Prospecta');
   ok(novos.every(n => n.ownerId === CAIO && n.criadoEm), 'leadsNovos traz o dono e a hora de criação');
+  ok(INSIDE.origemDoLead('REFERRALS') === 'indicação' && INSIDE.origemDoLead('ORGANIC_SEARCH') === 'site' && INSIDE.origemDoLead(null) === null && INSIDE.origemDoLead('XYZ') === null, 'origem do lead: indicação, site, e nada quando não sabe');
+  const T0 = AGORA - 3 * 3600000;
+  const est = INSIDE.estadosDaSquad([
+    { owner_id: 'c', tipo: 'liguei', em: new Date(AGORA - 30 * 3600000).toISOString() },   // ontem: não conta
+    { owner_id: 'c', tipo: 'turno_on', em: new Date(T0).toISOString() },
+    { owner_id: 'c', tipo: 'turno_on', em: new Date(T0 + 60000).toISOString() },             // repetido: mantém o 1º
+    { owner_id: 'c', tipo: 'em_demo', em: new Date(T0 + 3600000).toISOString() },
+    { owner_id: 'c', tipo: 'liguei', em: new Date(T0 + 1800000).toISOString() },
+    { owner_id: 'c', tipo: 'assumi', em: new Date(T0 + 1900000).toISOString() }
+  ], AGORA);
+  ok(est.c.turno && est.c.turnoDesde === T0, 'estado: no turno desde o PRIMEIRO turno_on');
+  ok(est.c.emDemo && est.c.emDemoDesde === T0 + 3600000, 'estado: em demo desde o toque em_demo (fora de ordem no banco)');
+  ok(est.c.feitos === 2, 'estado: feitos hoje conta liguei e assumi de hoje, não de ontem (' + est.c.feitos + ')');
+  const fim = INSIDE.estadosDaSquad([{ owner_id: 'c', tipo: 'turno_on', em: new Date(T0).toISOString() }, { owner_id: 'c', tipo: 'em_demo', em: new Date(T0 + 1).toISOString() }, { owner_id: 'c', tipo: 'turno_off', em: new Date(T0 + 2).toISOString() }], AGORA);
+  ok(!fim.c.turno && !fim.c.emDemo && fim.c.turnoDesde === null, 'estado: encerrar o turno tira de demo também');
   const porDono = await INSIDE.hojeDaSquad(async () => pagina(comDono), AGORA);
   ok(porDono[CAIO] && porDono[CAIO].leads === d.hoje.leads, 'hojeDaSquad bate com o dia do Caio nos leads (' + (porDono[CAIO] || {}).leads + ')');
   ok(porDono[CAIO].conversas === d.hoje.conversas && porDono[CAIO].demos === d.hoje.demos, 'hojeDaSquad bate nas conversas e demos');
