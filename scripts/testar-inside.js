@@ -107,6 +107,21 @@ const hsGet = async caminho => {
 
   ok(!/method: '(PATCH|PUT|DELETE)'/.test(fs.readFileSync(path.join(__dirname, '..', 'lib', 'inside.mjs'), 'utf8')), 'lib/inside.js não escreve no HubSpot');
 
+
+  // ── squad ao vivo (12/12): leads da última hora e o dia de cada dono ──
+  const comDono = negociosCaio.map(n => Object.assign({ hubspot_owner_id: CAIO }, n));
+  let tentativas = 0;
+  const hsSquad = async (tipo, corpo) => {
+    if (tentativas++ === 0) throw new Error('HubSpot deals respondeu 429');
+    return pagina(comDono);
+  };
+  const novos = await INSIDE.leadsNovos(hsSquad, AGORA);
+  ok(tentativas === 2, 'leadsNovos: depois de um 429, tenta de novo e lê');
+  ok(novos.every(n => !/teste|upsell|prospecta/i.test(n.nome)), 'leadsNovos sem TESTE, upsell e Prospecta');
+  ok(novos.every(n => n.ownerId === CAIO && n.criadoEm), 'leadsNovos traz o dono e a hora de criação');
+  const porDono = await INSIDE.hojeDaSquad(async () => pagina(comDono), AGORA);
+  ok(porDono[CAIO] && porDono[CAIO].leads === d.hoje.leads, 'hojeDaSquad bate com o dia do Caio nos leads (' + (porDono[CAIO] || {}).leads + ')');
+  ok(porDono[CAIO].conversas === d.hoje.conversas && porDono[CAIO].demos === d.hoje.demos, 'hojeDaSquad bate nas conversas e demos');
   console.log(falhas ? '\n' + falhas + ' falha(s).' : '\nÁrea Inside: tudo certo.');
   process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
