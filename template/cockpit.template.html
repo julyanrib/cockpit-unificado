@@ -77434,6 +77434,7 @@ INS.descobrir = async function () {
     const { data } = await supa.auth.getSession();
     if (!data || !data.session) { INS.descobrindo = false; return; }
     INS.eu = await INS.api('?modo=quem');
+    INS.euReal = INS.eu;
     if (INS.eu.papel !== 'gestor') INS.owner = INS.eu.ownerId;
     INS.aba = INS.eu.papel === 'sdr' ? 'fila' : (INS.eu.papel === 'gestor' ? 'aovivo' : 'dia');
     if (typeof GV2 !== 'undefined' && GV2.pintar) { try { GV2.pintar(); } catch (e) { /* tela do Field ainda montando */ } }
@@ -77613,7 +77614,10 @@ INS.navHTML = function () {
     + itens
     + '<div class="ins-pe">' + turno
     + '<div class="ins-cartao-nav"><small>Squad no mês</small><b>' + (sq == null ? '—' : sq + ' de ' + INS.META_SQUAD_MES) + '</b><div class="ins-barra is-fina"><u style="width:' + INS.pct(sq || 0, INS.META_SQUAD_MES) + '%;background:#16A34A"></u></div></div>'
-    + (papel === 'gestor' ? '<button type="button" class="ins-voltar" data-ins="fechar">' + INS.ic(INS.IC.seta) + 'Voltar ao Cockpit</button>' : '')
+    + (INS.euReal && INS.euReal.papel === 'gestor' ? '<div class="ins-cartao-nav"><small>Em teste · ver como</small><div style="display:flex;gap:6px;margin-top:6px">'
+      + [['gestor', 'Gestão'], ['closer', 'Closer'], ['sdr', 'SDR']].map(function (o) { return '<button type="button" class="ins-bt' + (papel === o[0] ? ' is-v' : '') + '" style="flex:1;height:34px;padding:0 6px;font-size:12px" data-ins="como:' + o[0] + '">' + o[1] + '</button>'; }).join('')
+      + '</div></div>' : '')
+    + (INS.euReal && INS.euReal.papel === 'gestor' ? '<button type="button" class="ins-voltar" data-ins="fechar">' + INS.ic(INS.IC.seta) + 'Voltar ao Cockpit</button>' : '')
     + '</div></nav>';
 };
 
@@ -77702,6 +77706,19 @@ INS.aoVivoHTML = function () {
     + '<div class="ins-diz">' + INS.ic(INS.IC.graf) + '<span>Só você vê esta tela. Na frente da squad, só vitória: corrija em particular.</span></div>';
 };
 
+/* EM TESTE (12/12, Julyan: "deixe só na minha aba todos os acessos"): o gestor vê os 3 espaços
+   pelo próprio login. Closer = o Caio (referência); SDR = cobre a squad inteira. Os toques
+   gravam com o login do gestor. */
+INS.verComo = function (papel) {
+  const real = INS.euReal;
+  if (!real || real.papel !== 'gestor') return;
+  INS.turno = false; INS.emDemo = false; INS.alarme();
+  if (papel === 'gestor') { INS.eu = real; INS.owner = '92669210'; INS.aba = 'aovivo'; }
+  else if (papel === 'closer') { INS.eu = Object.assign({}, real, { papel: 'closer', ownerId: '92669210', nome: 'Caio Caiado' }); INS.owner = '92669210'; INS.aba = 'dia'; }
+  else { INS.eu = Object.assign({}, real, { papel: 'sdr', ownerId: '-', nome: 'SDR (teste)' }); INS.aba = 'fila'; }
+  INS.dados = null; INS.pintar(); INS.carregar(false); INS.pulsoOn();
+};
+
 /* encaixa as telas novas no desenho que já existe */
 INS.pintarAntes = INS.pintar;
 INS.pintar = function () {
@@ -77734,7 +77751,7 @@ INS.abrir = function () {
 INS.fecharAntes = INS.fechar;
 INS.fechar = function () {
   /* closer e SDR não saem da área Inside: o Cockpit do Field não é deles */
-  if (INS.papel() !== 'gestor') return;
+  if (!INS.euReal || INS.euReal.papel !== 'gestor') { if (INS.papel() !== 'gestor') return; }
   INS.fecharAntes();
   INS.desligarPulso();
 };
@@ -77744,6 +77761,7 @@ document.getElementById('insRaiz').addEventListener('click', function (ev) {
   const p = alvo.getAttribute('data-ins').split(':');
   if (p[0] === 'turno') return p[1] === 'on' ? INS.comecarTurno() : INS.encerrarTurno();
   if (p[0] === 'demo') return INS.alternarDemo();
+  if (p[0] === 'como') return INS.verComo(p[1]);
 });
 </script>
 <!-- SQUAD-FIM -->
